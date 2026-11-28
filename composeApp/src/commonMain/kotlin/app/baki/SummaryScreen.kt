@@ -197,7 +197,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                         "/ WEEK CLOSE",
                         color = scheme.primary,
                         letterSpacing = 1.4.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalBakiMono.current,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     Text("${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}", color = scheme.onSurface, style = MaterialTheme.typography.titleSmall)
@@ -211,7 +211,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                     Text(
                         if (view.isClosed) "CLOSED" else "OPEN",
                         modifier = Modifier.padding(horizontal = Space.s, vertical = 4.dp),
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalBakiMono.current,
                         letterSpacing = 0.8.sp,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     )
@@ -686,7 +686,7 @@ private fun StatementCover(
             "/ MONTHLY STATEMENT",
             color = scheme.primary,
             letterSpacing = 1.4.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalBakiMono.current,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.height(Space.xs))

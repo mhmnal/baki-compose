@@ -50,7 +50,7 @@ fun VehicleEconomyCard(store: Store, modifier: Modifier = Modifier) {
             Text(
                 "/ VEHICLE ECONOMY",
                 color = scheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.2.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )

@@ -168,7 +168,7 @@ fun VehicleWearCard(store: Store, modifier: Modifier = Modifier, onAddReading: (
     ) {
         Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("/ ODOMETER WEAR", color = scheme.primary, fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                Text("/ ODOMETER WEAR", color = scheme.primary, fontFamily = LocalBakiMono.current, letterSpacing = 1.2.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
                 Text("${wear.anchors} anchors", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
             if (!wear.hasCoverage) {

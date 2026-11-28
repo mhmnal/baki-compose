@@ -17,6 +17,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.TextStyle
+import org.jetbrains.compose.resources.Font
+import baki_compose.composeapp.generated.resources.Res
+import baki_compose.composeapp.generated.resources.archivo_variable
+import baki_compose.composeapp.generated.resources.ibm_plex_mono_regular
+import baki_compose.composeapp.generated.resources.ibm_plex_mono_semibold
 import androidx.compose.ui.unit.dp
 
 /** MD3 Expressive shape scale. */
@@ -37,6 +46,45 @@ private val Md3Shapes = Shapes(
 
 /** Desktop motion can be removed without changing layout or contrast. */
 val LocalReducedMotion = staticCompositionLocalOf { false }
+
+/** One bundled mono so Android and desktop label typography match exactly. */
+val LocalBakiMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
+
+@Composable
+private fun bakiMonoFamily(): FontFamily = FontFamily(
+    Font(Res.font.ibm_plex_mono_regular, weight = FontWeight.Normal),
+    Font(Res.font.ibm_plex_mono_semibold, weight = FontWeight.SemiBold),
+)
+
+@Composable
+private fun bakiSansFamily(): FontFamily = FontFamily(
+    Font(Res.font.archivo_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400), FontVariation.width(100f))),
+    Font(Res.font.archivo_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.width(100f))),
+    Font(Res.font.archivo_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600), FontVariation.width(100f))),
+    Font(Res.font.archivo_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.width(100f))),
+    Font(Res.font.archivo_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.width(100f))),
+)
+
+private fun bakiTypography(sans: FontFamily): Typography {
+    val b = Typography()
+    return b.copy(
+        displayLarge = b.displayLarge.copy(fontFamily = sans),
+        displayMedium = b.displayMedium.copy(fontFamily = sans),
+        displaySmall = b.displaySmall.copy(fontFamily = sans),
+        headlineLarge = b.headlineLarge.copy(fontFamily = sans),
+        headlineMedium = b.headlineMedium.copy(fontFamily = sans),
+        headlineSmall = b.headlineSmall.copy(fontFamily = sans),
+        titleLarge = b.titleLarge.copy(fontFamily = sans),
+        titleMedium = b.titleMedium.copy(fontFamily = sans),
+        titleSmall = b.titleSmall.copy(fontFamily = sans),
+        bodyLarge = b.bodyLarge.copy(fontFamily = sans),
+        bodyMedium = b.bodyMedium.copy(fontFamily = sans),
+        bodySmall = b.bodySmall.copy(fontFamily = sans),
+        labelLarge = b.labelLarge.copy(fontFamily = sans),
+        labelMedium = b.labelMedium.copy(fontFamily = sans),
+        labelSmall = b.labelSmall.copy(fontFamily = sans),
+    )
+}
 
 /**
  * Baki's Roast & Pine signature is the default. Dynamic Material You remains an optional source.
@@ -65,10 +113,13 @@ fun BakiTheme(
     } else {
         dynamic ?: if (dark) BakiDarkColors else BakiLightColors
     }
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+    val sans = bakiSansFamily()
+    val mono = bakiMonoFamily()
+    val type = remember(sans) { bakiTypography(sans) }
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalBakiMono provides mono) {
     MaterialTheme(
         colorScheme = scheme,
-        typography = Typography(),
+        typography = type,
         shapes = Md3Shapes,
         motionScheme = if (reducedMotion) {
             MotionScheme.standard()

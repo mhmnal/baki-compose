@@ -913,15 +913,27 @@ private fun QuickMenuItem(label: String, icon: ImageVector, onClick: () -> Unit)
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecified, size: Int = 46) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (tint == Color.Unspecified) scheme.onSurface else tint
-    Column {
+    Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
-        EasedMoney(
-            cents = amountCents, color = ink,
-            // tabular figures: the hero number keeps its width as digits change
-            style = if (size >= 40) heroMoneyStyle(amountCents, MaterialTheme.typography) else MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-        )
+        Spacer(Modifier.height(Space.s))
+        BakiCoverBoard(Modifier.fillMaxWidth()) {
+            HeroAmount(
+                cents = amountCents,
+                reducedMotion = LocalReducedMotion.current,
+                fontFamily = archivoVariableFontFamily(800, 75f),
+                currencyFontFamily = archivoVariableFontFamily(350, 112f),
+                decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                background = BakiCover,
+                ink = BakiCoverInk,
+                decimalInk = BakiCoverInk.copy(alpha = 0.78f),
+                largeText = false,
+                height = 180.dp,
+                description = label.lowercase(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+        }
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -1049,7 +1061,7 @@ fun RowCard(
                         Text(
                             actionLabel,
                             color = scheme.primary,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = LocalBakiMono.current,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             modifier = Modifier
                                 .heightIn(min = Control.primary)
@@ -1545,7 +1557,7 @@ private fun SpendDayReceipt(
             Text(
                 "/ ${weekdayShort(date)} ${prettyDate(date).uppercase()}",
                 color = scheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.1.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f),
@@ -1600,7 +1612,7 @@ private fun ShiftWeekReceipt(
             Text(
                 "/ WEEK OF ${prettyDateShort(week).uppercase()}",
                 color = scheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.1.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f),

@@ -53,7 +53,7 @@ fun HoursHeatmap(store: Store) {
         Text(
             "/ NET BY HOUR",
             color = scheme.onSurfaceVariant,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalBakiMono.current,
             letterSpacing = 1.2.sp,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
         )

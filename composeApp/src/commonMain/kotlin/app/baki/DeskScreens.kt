@@ -91,7 +91,7 @@ internal fun DeskLabel(text: String, color: Color? = null) {
         if (text.startsWith("/")) text else "/ $text",
         color = color ?: MaterialTheme.colorScheme.onSurfaceVariant,
         letterSpacing = 1.3.sp,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = LocalBakiMono.current,
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
     )
 }
@@ -102,7 +102,7 @@ internal fun DeskMetric(label: String, value: String, tint: Color = MaterialThem
         Text(
             label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalBakiMono.current,
             letterSpacing = 1.1.sp,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         )
@@ -138,7 +138,7 @@ private fun DeskTableHead(vararg cells: Pair<String, Float>) {
                 label,
                 color = scheme.onSurfaceVariant,
                 letterSpacing = 0.9.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 textAlign = if (label == "AMOUNT" || label == "RUNNING") TextAlign.End else TextAlign.Start,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(weight),
@@ -232,7 +232,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
                     Text(
                         "/ 01  MONTH STATEMENT",
                         color = scheme.primary,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalBakiMono.current,
                         letterSpacing = 1.4.sp,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
@@ -271,7 +271,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
                         Text(
                             "/ ANALYSIS",
                             color = scheme.primary,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = LocalBakiMono.current,
                             letterSpacing = 1.4.sp,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
@@ -296,7 +296,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
             Text(
                 "/ 03  VEHICLE & CASH",
                 color = scheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.4.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )
@@ -374,7 +374,7 @@ private fun DeskLatestEntries(store: Store, entries: List<Entry>) {
             Text(
                 "/ 02  LATEST ENTRIES",
                 color = scheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.4.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )
@@ -525,7 +525,7 @@ internal fun DeskLedger(repo: BakiRepo, month: String) {
             Text(
                 "/ 01  LEDGER",
                 color = scheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.4.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )
@@ -633,7 +633,7 @@ internal fun DeskShifts(repo: BakiRepo, month: String) {
                 Text(
                     "/ 01  SHIFTS",
                     color = scheme.primary,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = LocalBakiMono.current,
                     letterSpacing = 1.4.sp,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
@@ -651,7 +651,7 @@ internal fun DeskShifts(repo: BakiRepo, month: String) {
                             Text(
                                 "WEEK OF ${prettyDate(week)}",
                                 color = scheme.onSurface,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = LocalBakiMono.current,
                                 letterSpacing = 1.1.sp,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             )
@@ -874,21 +874,21 @@ internal fun DeskCompare(repo: BakiRepo, month: String) {
         Text(
             "/ 01  COMPARE",
             color = scheme.primary,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalBakiMono.current,
             letterSpacing = 1.4.sp,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.Bottom) {
             Column {
-                Text("/ PERIOD A", color = scheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, letterSpacing = 1.1.sp, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                Text("/ PERIOD A", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, letterSpacing = 1.1.sp, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                 DeskMonthStepper(a, { a = it }, compact = true)
             }
             Spacer(Modifier.weight(1f))
-            Text("VERSUS", color = scheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, letterSpacing = 1.4.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            Text("VERSUS", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, letterSpacing = 1.4.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
-                Text("/ PERIOD B", color = scheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, letterSpacing = 1.1.sp, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                Text("/ PERIOD B", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, letterSpacing = 1.1.sp, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                 DeskMonthStepper(b, { b = it }, compact = true)
             }
         }
@@ -930,7 +930,7 @@ internal fun DeskYear(repo: BakiRepo, month: String) {
         Text(
             "/ 01  YEAR",
             color = scheme.primary,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalBakiMono.current,
             letterSpacing = 1.4.sp,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         )
@@ -1039,7 +1039,7 @@ internal fun DeskStatementPaper(
                     Text(
                         "/ STATEMENT · ${monthLabel(month).uppercase()}",
                         color = scheme.primary,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalBakiMono.current,
                         letterSpacing = 1.4.sp,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
@@ -1047,7 +1047,7 @@ internal fun DeskStatementPaper(
                     Text(
                         "NET",
                         color = scheme.onSurfaceVariant,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalBakiMono.current,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     DeskMoney("RM ${rm(t.net)}", if (t.net < 0) scheme.error else scheme.onSurface, MaterialTheme.typography.displayMedium)
@@ -1061,7 +1061,7 @@ internal fun DeskStatementPaper(
                 Text(
                     "/ 01  SHIFTS",
                     color = scheme.primary,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = LocalBakiMono.current,
                     letterSpacing = 1.2.sp,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 )
@@ -1077,7 +1077,7 @@ internal fun DeskStatementPaper(
                 Text(
                     "/ 02  ENTRIES",
                     color = scheme.primary,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = LocalBakiMono.current,
                     letterSpacing = 1.2.sp,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 )

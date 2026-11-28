@@ -165,15 +165,11 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(Space.xs))
                 if (largeText) {
-                    HeroAmount(
-                        cents = t.net, reducedMotion = repo.config.reducedMotion,
-                        fontFamily = archivoVariableFontFamily(800, 75f),
-                        currencyFontFamily = archivoVariableFontFamily(350, 112f),
-                        decimalFontFamily = archivoVariableFontFamily(550, 92f),
-                        background = BakiCover, ink = BakiCoverInk,
-                        decimalInk = BakiCoverInk.copy(alpha = 0.78f), largeText = true,
+                    TodayCover(
+                        cents = t.net,
+                        reducedMotion = repo.config.reducedMotion,
+                        largeText = true,
                         description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
                         "recorded net · running costs and payouts are separate",
@@ -183,16 +179,11 @@ fun TodayScreen(
                     Spacer(Modifier.height(Space.s))
                     FoodStrip(food, paidUntil, animate = !repo.config.reducedMotion, modifier = Modifier.fillMaxWidth())
                 } else {
-                    HeroAmount(
-                        cents = t.net, reducedMotion = repo.config.reducedMotion,
-                        fontFamily = archivoVariableFontFamily(800, 75f),
-                        currencyFontFamily = archivoVariableFontFamily(350, 112f),
-                        decimalFontFamily = archivoVariableFontFamily(550, 92f),
-                        background = BakiCover, ink = BakiCoverInk,
-                        decimalInk = BakiCoverInk.copy(alpha = 0.78f), largeText = false,
-                        height = 180.dp,
+                    TodayCover(
+                        cents = t.net,
+                        reducedMotion = repo.config.reducedMotion,
+                        largeText = false,
                         description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
                         "recorded net · running costs and payouts are separate",
@@ -528,7 +519,7 @@ private fun DayReceipt(
             Text(
                 "/ ${if (day == today) "TODAY" else day.uppercase()} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "LINE" else "LINES"}",
                 color = MaterialTheme.colorScheme.primary,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.1.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f),
@@ -681,7 +672,28 @@ fun RowCardIcon(
 }
 
 @Composable
-private fun HeroAmount(
+private fun TodayCover(cents: Long, reducedMotion: Boolean, largeText: Boolean, description: String) {
+    Column(Modifier.fillMaxWidth()) {
+        BakiCoverBoard(Modifier.fillMaxWidth()) {
+            HeroAmount(
+                cents = cents, reducedMotion = reducedMotion,
+                fontFamily = archivoVariableFontFamily(800, 75f),
+                currencyFontFamily = archivoVariableFontFamily(350, 112f),
+                decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                background = BakiCover, ink = BakiCoverInk,
+                decimalInk = BakiCoverInk.copy(alpha = 0.78f), largeText = largeText,
+                height = if (largeText) null else 180.dp,
+                description = description,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+internal fun HeroAmount(
     cents: Long,
     reducedMotion: Boolean,
     fontFamily: FontFamily,

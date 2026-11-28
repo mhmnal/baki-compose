@@ -228,3 +228,21 @@ Baki has four materials. Every visible surface must be one of them or plain page
 - Primary actions sit outside or beside the instrument as Action controls.
 - Secondary labels inside instruments are sentence-case sans, not `/` labels.
 - Only top-level section headers use the monospace `/` voice.
+
+## Type system
+
+- One bundled sans: Archivo variable, used for display, headings, body and UI.
+- One bundled mono: IBM Plex Mono, used for `/` labels, table heads and audit metadata.
+- No platform `Monospace`, no Roboto/system sans in the visual system.
+- Hero numerals remain the current Archivo width/weight composition.
+- Archivo Expanded is reserved for future display experiments, not body.
+
+## Board cover
+
+- one per top-level money screen: Today, Spend, Shifts
+- deep pine face, cut bottom-right corner, 6 dp lime board edge
+- no border, no blur shadow, no disc decoration
+- debossed cream starburst seal, top-right
+- no date, caption or secondary data inside Today's board
+- hero number stays in its current position
+- board edge is the only hard offset in the system; paper keeps its soft offset

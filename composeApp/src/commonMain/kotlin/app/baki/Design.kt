@@ -380,7 +380,7 @@ internal fun PhoneSectionLabel(
         label,
         modifier = modifier.semantics { heading() },
         color = color,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = LocalBakiMono.current,
         letterSpacing = 1.2.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
