@@ -9,10 +9,10 @@ Version       0.73.0
 Code          277
 Tests         253, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.73.0.apk
-SHA-256       pending
+SHA-256       60f1df199207da1c43a0028f90efb1cfde671d377b874bb7dbb99ef1bd8dbf4c
 Unminified    not built; R8 APK is the release
-Phone         0.72.0 installed; 0.73.0 pending
-Desktop       0.72.0 installed; 0.73.0 pending
+Phone         0.73.0 installed; stamps + ruled instruments
+Desktop       0.73.0 installed; stamps + ruled instruments
 ```
 
 Standing decisions:
