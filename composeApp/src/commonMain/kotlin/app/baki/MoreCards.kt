@@ -84,13 +84,16 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
                 }
                 val mark = store.statementMarks[st.weekStart]
                 val status = statuses.getValue(st.weekStart)
-                Text(
-                    "ALLOCATION ${if (status.allocated) "allocated" else "not allocated"} · " +
-                        "RECONCILED ${if (status.reconciled) "yes" else "no"} · " +
-                        "CLOSED ${if (status.closed) "yes" else "no"}",
-                    color = if (status.readyToClose) scheme.primary else scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                    BakiStamp(
+                        if (status.allocated) "ALLOCATED" else "UNALLOCATED",
+                        tone = if (status.allocated) StampTone.Pine else StampTone.Outline,
+                    )
+                    BakiStamp(
+                        if (status.closed) "CLOSED" else if (status.reconciled) "RECONCILED" else "OPEN",
+                        tone = if (status.closed) StampTone.Lime else if (status.reconciled) StampTone.Pine else StampTone.Outline,
+                    )
+                }
                 val matches = check.loggedShifts > 0 && kotlin.math.abs(gap) < 1.0 && check.insuranceMatches
                 Text(
                     when {

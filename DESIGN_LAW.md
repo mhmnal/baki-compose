@@ -246,3 +246,19 @@ Baki has four materials. Every visible surface must be one of them or plain page
 - no date, caption or secondary data inside Today's board
 - hero number stays in its current position
 - board edge is the only hard offset in the system; paper keeps its soft offset
+
+## State stamps
+
+- square, low-radius, 1 px rule, IBM Plex Mono
+- one meaning per stamp: OPEN / CLOSED / ALLOCATED / RECONCILED / LIVE / PAUSED
+- lime for settled/closed; outline for open; pine for allocated/reconciled
+- stamps live on paper and records, never on action buttons
+- no pill-shaped status surfaces
+
+## Ruled instruments
+
+- ledger grid only on the two main analysis plates: phone Month in Ink, desktop Running Net
+- faint horizontal and vertical rules, 1 px
+- one ink line, no gradient area fill
+- axis labels stay Plex Mono
+- instruments keep their 16 dp shape; the grid is inside, not a border

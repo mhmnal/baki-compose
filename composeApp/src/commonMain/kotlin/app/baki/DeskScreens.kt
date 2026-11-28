@@ -444,7 +444,7 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
         (if (allTime) "months" else "days") +
         ", from ${points.first().label} RM ${rm(points.first().total)} to ${points.last().label} RM ${rm(points.last().total)}"
     Canvas(
-        Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = chartDescription },
+        Modifier.fillMaxWidth().height(150.dp).instrumentGrid(scheme.outlineVariant).semantics { contentDescription = chartDescription },
     ) {
         val topPad = 8.dp.toPx()
         val zeroY = size.height * 0.78f
@@ -459,13 +459,6 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
             moveTo(0f, zeroY)
             offsets.forEach { lineTo(it.x, it.y) }
         }
-        val area = Path().apply {
-            addPath(path)
-            lineTo(offsets.last().x, zeroY)
-            lineTo(0f, zeroY)
-            close()
-        }
-        drawPath(area, Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.18f), Color.Transparent), startY = topPad, endY = zeroY))
         drawPath(path, scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         val end = offsets.last()
         drawCircle(scheme.primary, radius = 6.dp.toPx(), center = end)

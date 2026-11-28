@@ -202,20 +202,10 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                     )
                     Text("${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}", color = scheme.onSurface, style = MaterialTheme.typography.titleSmall)
                 }
-                Surface(
-                    color = if (view.isClosed) Color(0xFFDFF56A) else scheme.surfaceContainerHigh,
-                    contentColor = if (view.isClosed) Color(0xFF0B331E) else scheme.onSurfaceVariant,
-                    shape = ReceiptCorner,
-                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.35f)),
-                ) {
-                    Text(
-                        if (view.isClosed) "CLOSED" else "OPEN",
-                        modifier = Modifier.padding(horizontal = Space.s, vertical = 4.dp),
-                        fontFamily = LocalBakiMono.current,
-                        letterSpacing = 0.8.sp,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
+                BakiStamp(
+                    if (view.isClosed) "CLOSED" else "OPEN",
+                    tone = if (view.isClosed) StampTone.Lime else StampTone.Outline,
+                )
             }
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.Bottom) {
@@ -762,7 +752,7 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
     }
 
     val largeText = LocalDensity.current.fontScale >= 1.6f
-    Column(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = Space.xs).instrumentGrid(scheme.outlineVariant)) {
         if (largeText) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Surface(shape = RoundedCornerShape(50), color = if (range == 30) scheme.primaryContainer else scheme.tertiaryContainer) {
@@ -917,13 +907,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                         moveTo(0f, zeroY)
                         points.forEach { lineTo(it.x, it.y) }
                     }
-                    val area = Path().apply {
-                        addPath(path)
-                        lineTo(points.last().x, zeroY)
-                        lineTo(0f, zeroY)
-                        close()
-                    }
-                    drawPath(area, Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.18f), Color.Transparent), startY = topPad, endY = zeroY))
                     drawPath(path, scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                     val end = points.last()
                     drawCircle(
