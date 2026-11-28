@@ -12,6 +12,17 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -52,7 +63,31 @@ class CoverShape(private val cut: Dp = 26.dp) : Shape {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BakiSeal(modifier: Modifier = Modifier) {
-    Box(modifier.size(26.dp)) {
+    val reduceMotion = LocalReducedMotion.current
+    var pressed by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            pressed = true
+        } else {
+            delay(180)
+            pressed = true
+        }
+    }
+    val sealScale by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0.78f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "coverSealScale",
+    )
+    val sealAlpha by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
+        label = "coverSealAlpha",
+    )
+    Box(modifier.size(26.dp).graphicsLayer {
+        scaleX = sealScale
+        scaleY = sealScale
+        alpha = sealAlpha
+    }) {
         Box(
             Modifier.matchParentSize().clip(MaterialShapes.SoftBurst.toShape())
                 .background(BakiCoverInk.copy(alpha = 0.24f)),
@@ -67,10 +102,25 @@ fun BakiSeal(modifier: Modifier = Modifier) {
 /** Cut-corner pine board with one lime board edge showing at the right and bottom. */
 @Composable
 fun BakiCoverBoard(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val reduceMotion = LocalReducedMotion.current
+    var edgeSettled by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            edgeSettled = true
+        } else {
+            delay(30)
+            edgeSettled = true
+        }
+    }
+    val edgeOffset by animateFloatAsState(
+        targetValue = if (edgeSettled) 6f else 0f,
+        animationSpec = tween(360, easing = FastOutSlowInEasing),
+        label = "coverBoardEdge",
+    )
     Box(modifier) {
         val shape = CoverShape()
         Box(
-            Modifier.matchParentSize().offset(6.dp, 6.dp)
+            Modifier.matchParentSize().offset(edgeOffset.dp, edgeOffset.dp)
                 .clip(shape).background(BakiBoardEdge),
         )
         Box(

@@ -262,3 +262,10 @@ Baki has four materials. Every visible surface must be one of them or plain page
 - one ink line, no gradient area fill
 - axis labels stay Plex Mono
 - instruments keep their 16 dp shape; the grid is inside, not a border
+
+## Cover motion
+
+- one entrance gesture only: 6 dp board edge emerges over 360 ms, then the seal presses at 180 ms
+- no loops, parallax, shimmer or perpetual animation
+- reduced motion snaps both to their final state
+- the hero number is not part of the entrance; only edge and seal move
