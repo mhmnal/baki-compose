@@ -9,10 +9,10 @@ Version       0.72.0
 Code          276
 Tests         253, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.72.0.apk
-SHA-256       pending
+SHA-256       6ce7b318a6648d54d6735b67987f7107b1ecf1a3b442e3159a75d84e2acea7fb
 Unminified    not built; R8 APK is the release
-Phone         0.71.0 installed; 0.72.0 pending
-Desktop       0.71.0 installed; 0.72.0 pending
+Phone         0.72.0 installed; Archivo + Plex Mono + board cover
+Desktop       0.72.0 installed; Archivo + Plex Mono + board cover
 ```
 
 Standing decisions:
