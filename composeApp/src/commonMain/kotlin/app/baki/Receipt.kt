@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,4 +138,44 @@ internal fun StaggeredReceiptRow(
         alpha = p
         translationY = (1f - p) * 7.dp.toPx()
     }) { content() }
+}
+
+
+/** A record leaves the page before the ledger commits its deletion. */
+@Composable
+internal fun ReceiptLine(
+    index: Int,
+    reduceMotion: Boolean,
+    shown: Boolean,
+    onDelete: (() -> Unit)?,
+    content: @Composable (requestDelete: () -> Unit) -> Unit,
+) {
+    var leaving by remember { mutableStateOf(false) }
+    var deleted by remember { mutableStateOf(false) }
+    fun deleteNow() {
+        if (!deleted) {
+            deleted = true
+            onDelete?.invoke()
+        }
+    }
+    val exitMs = if (reduceMotion) 0 else 170
+    LaunchedEffect(leaving) {
+        if (leaving) {
+            delay(exitMs.toLong())
+            deleteNow()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (leaving && !deleted) deleteNow() }
+    }
+    AnimatedVisibility(
+        visible = !leaving,
+        exit = fadeOut(tween(exitMs)) + shrinkVertically(tween(exitMs)),
+    ) {
+        StaggeredReceiptRow(index, reduceMotion, shown) {
+            content {
+                if (!leaving) leaving = true
+            }
+        }
+    }
 }

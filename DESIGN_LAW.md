@@ -269,3 +269,12 @@ Baki has four materials. Every visible surface must be one of them or plain page
 - no loops, parallax, shimmer or perpetual animation
 - reduced motion snaps both to their final state
 - the hero number is not part of the entrance; only edge and seal move
+
+## Content behavior
+
+- records enter through the existing staggered receipt line
+- a deleted record fades and collapses for 170 ms before the ledger delete commits
+- deletion is committed once; navigating away during the exit still commits it
+- the undo snackbar appears after the exit, so undo remains truthful
+- state stamps press once when their label/tone changes; no loop
+- reduced motion removes the exit interval and stamp press

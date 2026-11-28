@@ -52,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -551,8 +552,9 @@ private fun DayReceipt(
             if (index != shifts.lastIndex || entries.isNotEmpty()) ReceiptRule()
         }
         entries.forEachIndexed { index, e ->
-            StaggeredReceiptRow(shifts.size + index, reduceMotion, linesIn) {
-                RowCardIcon(
+            key(e.id) {
+                ReceiptLine(shifts.size + index, reduceMotion, linesIn, onDelete = { onDeleteEntry(e) }) { requestDelete ->
+                    RowCardIcon(
                     icon = categoryIcon(e.cat),
                     title = e.note.ifEmpty { categoryLabel(store, e.cat) },
                     sub = listOfNotNull(
@@ -564,9 +566,10 @@ private fun DayReceipt(
                     tint = if (e.type == "income") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                     sharedKey = "entry-${e.id}",
                     receipt = true,
-                    onEdit = { onEditEntry(e) },
-                    onDelete = { onDeleteEntry(e) },
-                )
+                        onEdit = { onEditEntry(e) },
+                        onDelete = requestDelete,
+                    )
+                }
             }
             if (index != entries.lastIndex) ReceiptRule()
         }

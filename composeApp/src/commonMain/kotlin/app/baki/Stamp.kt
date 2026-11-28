@@ -12,6 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,8 +48,19 @@ fun BakiStamp(
         StampTone.Outline -> scheme.onSurfaceVariant
         StampTone.Pine -> scheme.onPrimary
     }
+    var lastText by remember { mutableStateOf(text) }
+    var lastTone by remember { mutableStateOf(tone) }
+    val press = remember { Animatable(1f) }
+    LaunchedEffect(text, tone) {
+        if (text != lastText || tone != lastTone) {
+            lastText = text
+            lastTone = tone
+            press.snapTo(0.84f)
+            press.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 620f))
+        }
+    }
     Surface(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer { scaleX = press.value; scaleY = press.value },
         shape = ReceiptCorner,
         color = fill,
         contentColor = ink,

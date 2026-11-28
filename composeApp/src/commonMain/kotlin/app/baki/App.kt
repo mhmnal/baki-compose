@@ -1574,8 +1574,9 @@ private fun SpendDayReceipt(
         Spacer(Modifier.height(Space.s))
         ReceiptRule()
         entries.forEachIndexed { index, e ->
-            StaggeredReceiptRow(index, reduceMotion, linesIn) {
-                RowCard(
+            key(e.id) {
+                ReceiptLine(index, reduceMotion, linesIn, onDelete = { onDeleteEntry(e) }) { requestDelete ->
+                    RowCard(
                     e.note.ifEmpty { categoryLabel(store, e.cat) },
                     buildString {
                         e.odo?.takeIf { it > 0 }?.let { append("$it km") }
@@ -1584,10 +1585,11 @@ private fun SpendDayReceipt(
                     (if (e.type == "income") "+" else "−") + rm(e.amount),
                     if (e.type == "income") scheme.tertiary else scheme.onSurface,
                     icon = categoryIcon(e.cat),
-                    onLongPress = { onEditEntry(e) },
-                    onDelete = { onDeleteEntry(e) },
-                    receipt = true,
-                )
+                        onLongPress = { onEditEntry(e) },
+                        onDelete = requestDelete,
+                        receipt = true,
+                    )
+                }
             }
             if (index != entries.lastIndex) ReceiptRule()
         }
