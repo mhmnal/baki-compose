@@ -5,14 +5,14 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 27 November 2026
 
 ```text
-Version       0.75.0
-Code          279
+Version       0.76.0
+Code          280
 Tests         253, 0 failures (full suite)
-R8 APK        dist/baki-compose-0.75.0.apk
-SHA-256       69e7590ca867d535d317f06fbf9b00465fba595674bf338cbe46b69254d94829
+R8 APK        dist/baki-compose-0.76.0.apk
+SHA-256       pending
 Unminified    not built; R8 APK is the release
-Phone         0.75.0 installed; content behavior
-Desktop       0.75.0 installed; content behavior
+Phone         0.75.0 installed; 0.76.0 pending
+Desktop       0.75.0 installed; 0.76.0 pending
 ```
 
 Standing decisions:
