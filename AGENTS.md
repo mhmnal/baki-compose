@@ -168,7 +168,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Trial 0.76 receipts on the phone.
+1. Trial 0.77 receipts and XL layout on the phone.
 2. Mark or unlink Celcomdigi’s remaining payment.
 3. Run a 6+ hour shift soak with screen off.
 4. Decide whether to release G6 write-path retirement.
