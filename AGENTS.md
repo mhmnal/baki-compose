@@ -9,10 +9,10 @@ Version       0.76.0
 Code          280
 Tests         253, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.76.0.apk
-SHA-256       pending
+SHA-256       c668cb5ca44d829e4286c6700a886e545c82eaa58382aff9e6ed9e9d2c6385a1
 Unminified    not built; R8 APK is the release
-Phone         0.75.0 installed; 0.76.0 pending
-Desktop       0.75.0 installed; 0.76.0 pending
+Phone         0.76.0 installed; long ledger density
+Desktop       0.76.0 installed; long ledger density
 ```
 
 Standing decisions:
