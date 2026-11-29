@@ -278,3 +278,12 @@ Baki has four materials. Every visible surface must be one of them or plain page
 - the undo snackbar appears after the exit, so undo remains truthful
 - state stamps press once when their label/tone changes; no loop
 - reduced motion removes the exit interval and stamp press
+
+## Long ledger density
+
+- short days keep the generous receipt row
+- a day or date group with more than six lines switches to compact receipts
+- compact rows: 48 dp minimum, 28 dp stamp, body-medium title, label-small metadata
+- compact never engages above 1.3× font scale; readability wins over density
+- Today content bottom inset follows the measured dock + 128 dp, clearing the 96 dp FAB
+- no record is hidden behind the floating action at the end of the page

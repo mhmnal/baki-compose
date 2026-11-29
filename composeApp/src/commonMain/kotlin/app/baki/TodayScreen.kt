@@ -112,6 +112,7 @@ fun TodayScreen(
     onSeeAll: () -> Unit,
     onAdd: () -> Unit,
     onHeaderCollapsed: (Boolean) -> Unit = {},
+    bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
@@ -151,7 +152,7 @@ fun TodayScreen(
         modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.s),
         // leave room for the floating bar and the + so nothing ends up underneath them
-        contentPadding = PaddingValues(top = 6.dp, bottom = 190.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = bottomInset),
     ) {
         item { DayPill(day, today, onDay) }
 
@@ -515,6 +516,7 @@ private fun DayReceipt(
 ) {
     var linesIn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { linesIn = true }
+    val compactRows = shifts.size + entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     ReceiptCard(reduceMotion = reduceMotion) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -547,6 +549,7 @@ private fun DayReceipt(
                     tint = MaterialTheme.colorScheme.tertiary,
                     receipt = true,
                     onEdit = { onEditEntry(Entry(sh.id, sh.date, "shift", "shift", 0)) },
+                    compact = compactRows,
                 )
             }
             if (index != shifts.lastIndex || entries.isNotEmpty()) ReceiptRule()
@@ -566,8 +569,9 @@ private fun DayReceipt(
                     tint = if (e.type == "income") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                     sharedKey = "entry-${e.id}",
                     receipt = true,
-                        onEdit = { onEditEntry(e) },
-                        onDelete = requestDelete,
+                    onEdit = { onEditEntry(e) },
+                    onDelete = requestDelete,
+                    compact = compactRows,
                     )
                 }
             }
@@ -588,6 +592,7 @@ fun RowCardIcon(
     receipt: Boolean = false,
     onEdit: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val rowShape = if (receipt) ReceiptCorner else MaterialTheme.shapes.large
@@ -653,22 +658,23 @@ fun RowCardIcon(
                 )
                 .then(if (editable) Modifier.pointerInput(title) { detectTapGestures(onLongPress = { onEdit() }) } else Modifier)
                 .semantics { customActions = a11yActions }
-                .padding(vertical = Space.m, horizontal = if (receipt) Space.s else Space.l),
+                .heightIn(min = if (compact) 48.dp else 0.dp)
+                .padding(vertical = if (compact) 6.dp else Space.m, horizontal = if (receipt) Space.s else Space.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(36.dp)
+                    .size(if (compact) 28.dp else 36.dp)
                     .clip(if (receipt) ReceiptCorner else CircleShape)
                     .background(tint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
-            ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(IconSize.inline)) }
-            Spacer(Modifier.width(Space.m))
+            ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (compact) 16.dp else IconSize.inline)) }
+            Spacer(Modifier.width(if (compact) Space.s else Space.m))
             Column(Modifier.weight(1f)) {
-                Text(title, color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-                if (sub.isNotEmpty()) Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(title, color = scheme.onSurface, style = (if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge).copy(fontWeight = FontWeight.Bold))
+                if (sub.isNotEmpty()) Text(sub, color = scheme.onSurfaceVariant, style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium)
             }
-            Text(amount, color = tint, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+            Text(amount, color = tint, style = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(fontFeatureSettings = "tnum"))
         }
     }
     }

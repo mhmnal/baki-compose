@@ -343,6 +343,7 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onSeeAll = { tab = 1 },
                     onHeaderCollapsed = { headerCollapsed = it },
+                    bottomInset = measuredNavHeight + 128.dp,
                 )
                 1 -> SpendingScreen(
                     repo = repo,
@@ -953,6 +954,7 @@ fun RowCard(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     receipt: Boolean = false,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val rowShape = if (receipt) ReceiptCorner else InstrumentShape
@@ -1027,18 +1029,19 @@ fun RowCard(
                         actionLabel?.let { append(", $it available") }
                     }
                 }
-                .padding(vertical = if (receipt) Space.m else Space.l, horizontal = if (receipt) Space.s else Space.l),
+                .heightIn(min = if (compact) 48.dp else 0.dp)
+                .padding(vertical = if (compact) 6.dp else if (receipt) Space.m else Space.l, horizontal = if (receipt) Space.s else Space.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
                 Box(
                     Modifier
-                        .size(34.dp)
+                        .size(if (compact) 28.dp else 34.dp)
                         .clip(if (receipt) ReceiptCorner else InstrumentStampShape)
                         .background(scheme.primaryContainer.copy(alpha = 0.75f)),
                     contentAlignment = Alignment.Center,
-                ) { Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(IconSize.inline)) }
-                Spacer(Modifier.width(Space.m))
+                ) { Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(if (compact) 16.dp else IconSize.inline)) }
+                Spacer(Modifier.width(if (compact) Space.s else Space.m))
             } else {
                 Box(
                     Modifier
@@ -1050,11 +1053,11 @@ fun RowCard(
                 Spacer(Modifier.width(Space.m))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-                if (sub.isNotEmpty()) Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(title, color = scheme.onSurface, style = (if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge).copy(fontWeight = FontWeight.Bold))
+                if (sub.isNotEmpty()) Text(sub, color = scheme.onSurfaceVariant, style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(amount, color = ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                Text(amount, color = ink, style = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
                 if (running != null) Text(running, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                 if (actionLabel != null && onAction != null) {
                     if (receipt) {
@@ -1551,6 +1554,7 @@ private fun SpendDayReceipt(
     val scheme = MaterialTheme.colorScheme
     var linesIn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { linesIn = true }
+    val compactRows = entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     val out = entries.filter { it.type != "income" }.sumOf { it.amount }
     ReceiptCard(reduceMotion = reduceMotion) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1588,6 +1592,7 @@ private fun SpendDayReceipt(
                         onLongPress = { onEditEntry(e) },
                         onDelete = requestDelete,
                         receipt = true,
+                        compact = compactRows,
                     )
                 }
             }
