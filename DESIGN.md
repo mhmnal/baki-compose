@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CANON.** This document is retained as design history. The current canon is [DESIGN_LAW.md](DESIGN_LAW.md).
+
 # Design: PWA vs Compose
 
 Decisions taken: port the PWA Today in full, keep the 5-tab bar + floating FAB, do the native

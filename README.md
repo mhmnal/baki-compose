@@ -174,11 +174,13 @@ committed.
 ## Docs
 
 - [WORKFLOW.md](WORKFLOW.md) — fast loop vs release gate
-- [DESIGN.md](DESIGN.md) — material doctrine, Surface depth, desktop layout, statement decisions
+- [DESIGN_LAW.md](DESIGN_LAW.md) — the only current visual canon
+- [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) — canon/history/reference index
+- [DESIGN.md](DESIGN.md) — historical pre-glass material notes; not canon
 - [ACCESSIBILITY.md](ACCESSIBILITY.md) — enforced contrast/behaviour and current gaps
 - [BUGS.md](BUGS.md) — known issues and parked work
 - [STATUS.md](STATUS.md) — current release, data state and next gates
-- [NEXT.md](NEXT.md) — release and design history
+- [NEXT.md](NEXT.md) — historical release and design log; not canon
 - [PARITY.md](PARITY.md) — PWA → Compose feature comparison
 - [PERFORMANCE.md](PERFORMANCE.md) — benchmark baseline and how to rerun
 

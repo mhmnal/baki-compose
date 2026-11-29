@@ -1,8 +1,8 @@
 # Working in this repo
 
-Read [STATUS.md](STATUS.md) first for current release, data and pending installs. Read [DESIGN_LAW.md](DESIGN_LAW.md) before changing visual surfaces.
+Read [STATUS.md](STATUS.md) first for current release, data and pending installs. Read [DESIGN_LAW.md](DESIGN_LAW.md) before changing visual surfaces. Use [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) to tell current canon from historical design notes.
 
-## Current handoff — 27 November 2026
+## Current handoff — 30 November 2026
 
 ```text
 Version       0.76.0
@@ -168,10 +168,9 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Trial import review + allocation preview on the phone.
-2. Trial Shifts weekly receipts on phone.
-3. Mark or unlink Celcomdigi’s remaining payment.
-4. Run a 6+ hour shift soak with screen off.
+1. Trial 0.76 receipts on the phone.
+2. Mark or unlink Celcomdigi’s remaining payment.
+3. Run a 6+ hour shift soak with screen off.
+4. Decide whether to release G6 write-path retirement.
 5. Keep R8 and desktop packaging inside capped systemd services.
-6. G6 is implemented in source; release it.
-7. Keep the week of data; SQLite is now the only production writer.
+6. Keep the week of data; SQLite is now the only production writer.

@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CANON (0.59).** Current canon is [DESIGN_LAW.md](../DESIGN_LAW.md).
+
 You are reviewing the visual design of a personal finance and shift-tracking app called Baki.
 
 Do not review the code, business model or feature set. Review only what is visible in the screenshots.

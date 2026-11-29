@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CANON.** This document is retained as design history. The current canon is [DESIGN_LAW.md](DESIGN_LAW.md).
+
 # Baki — Material Design 3 Migration
 
 Version: **0.40.6 / code 127 — signed and installed**

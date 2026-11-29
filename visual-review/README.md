@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CANON (0.59).** Current canon is [DESIGN_LAW.md](../DESIGN_LAW.md).
+
 # Baki visual review pack
 
 Generated from the 0.59.0 preview fixtures on 2026-11-24.

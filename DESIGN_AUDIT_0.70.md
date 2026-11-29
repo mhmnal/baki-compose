@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CANON.** This document is retained as design history. The current canon is [DESIGN_LAW.md](DESIGN_LAW.md).
+
 # Baki 0.70 — four-material audit
 
 ## Batch 1 — Today + Spend
