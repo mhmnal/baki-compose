@@ -151,7 +151,7 @@ fun TodayScreen(
         state = listState,
         modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.s),
-        // leave room for the floating bar and the + so nothing ends up underneath them
+        // Leave room for the floating bar and the + at the end of the page.
         contentPadding = PaddingValues(top = 6.dp, bottom = bottomInset),
     ) {
         item { DayPill(day, today, onDay) }
@@ -159,11 +159,9 @@ fun TodayScreen(
         item {
             val largeText = LocalDensity.current.fontScale >= 1.6f
             Column(Modifier.fillMaxWidth()) {
-                Text(
-                    if (day == today) "/ TODAY'S TAKE" else "/ THAT DAY'S TAKE",
+                PhoneSectionLabel(
+                    if (day == today) "today's take" else "that day's take",
                     color = scheme.onSurfaceVariant,
-                    letterSpacing = 1.4.sp,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
                 Spacer(Modifier.height(Space.xs))
                 if (largeText) {

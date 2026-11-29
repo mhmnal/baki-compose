@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.76.0 · **Updated:** 2026-11-30
+**Canon version:** 0.77.0 · **Updated:** 2026-11-30
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -63,9 +63,10 @@ Forms, sheets, buttons, chips, tabs, filters, FABs, confirmations.
 - 24 dp+ shapes
 - 48 dp minimum touch target
 - no notches, receipt rules or paper stamps
-- one filled primary action per view
+- one filled primary action per content block; the global quick-add FAB is chrome, not a second content primary
 - secondary actions are tonal or text
-- coral/rust is for destructive or attention states, not a second primary
+- coral/rust is for destructive or attention states, not a second content primary
+- filters share one shape family; selection is fill and icon, never a circle-versus-rectangle change
 - primary actions sit outside Paper and beside or outside Instruments
 
 Input should feel easy. Records should feel exact.
@@ -97,7 +98,7 @@ Receipt grammar: `/ SECTION`, `01`, `■`, `RM … OUT`, `RM … NET`.
 |---|---|
 | page | `surface` `#FFFCF5` |
 | paper | `surface` `#FFFCF5` |
-| instrument low | `surfaceContainerLow` `#FAF5EC` |
+| instrument low | `surfaceContainerLow` `#F7F0E4` |
 | instrument high | `surfaceContainerHigh` `#EFE6D9` |
 | second tint | `surfaceContainerHighest` `#E8DED1` |
 | ink | `onSurface` `#1B1712` |
@@ -115,7 +116,7 @@ Receipt grammar: `/ SECTION`, `01`, `■`, `RM … OUT`, `RM … NET`.
 |---|---|
 | page | `surface` `#161210` |
 | paper | `surface` `#161210` |
-| instrument low | `surfaceContainerLow` `#1C1713` |
+| instrument low | `surfaceContainerLow` `#211B16` |
 | instrument high | `surfaceContainerHigh` `#2A231D` |
 | second tint | `surfaceContainerHighest` `#352B23` |
 | ink | `onSurface` `#F2ECE4` |
@@ -135,7 +136,7 @@ Lime is reserved for:
 
 Mint is for primary actions and selected controls. Coral/rust is for attention, destructive actions and warnings.
 
-Do not put more than one high-energy accent in the same frame. The board edge does not count as a second accent inside the board.
+A frame may carry one action accent and one state accent. Do not add a third high-energy hue. The board edge is brand, not a third accent.
 
 ## Shape and elevation
 
@@ -194,6 +195,49 @@ Desktop is a read-only companion: editorial, open and calm.
 - validated at 1080 and 1440 px
 
 Do not copy phone-only chrome to desktop: no cut board, floating dock, FAB stack or full-width pill CTAs.
+
+## Open blanks
+
+Bills and Weekly Statement empty states are open ruled blanks, not cards:
+
+- one outline stamp: `NO BILLS` / `NO STATEMENTS`
+- one title and one hint
+- a dashed rule below
+- the action stays outside the blank
+- no background card
+
+## Document hierarchy on Stats
+
+- Monthly Statement is the primary paper document.
+- Week Close is secondary paper: 88% width, aligned left, same rules.
+- Week Close actions follow the narrower paper.
+- Sparse Month in Ink collapses to a short ruled placeholder with `CHART PENDING`; it does not reserve the full chart height.
+- The full ruled grid appears only once the chart is active.
+
+## Shifts page
+
+- all-time board at the top; no weekly count in its caption
+- the week paper carries its own shift/hours/km scope line
+- one open all-time summary line follows the last paper; no card
+- no duplicate all-time metric inside the board
+
+## Bottom chrome
+
+- the snackbar sits above the measured dock, not under it
+- the FAB hides while a snackbar is visible
+- dock labels keep one line and cap their effective size at 1.8× type
+- the FAB is 64 dp at ≥1.3× type, 96 dp otherwise
+- the end-of-list inset still guarantees the last record clears the FAB
+
+Known compromise: the floating FAB can still sit over mid-scroll content; there is no full bottom-bar reservation.
+
+## XL behaviour
+
+- Data Health count stacks below its label at ≥1.3× type
+- More Hero stacks stamp + section label above the title at ≥1.3× type
+- month statement and Week Close headers stay single-line
+- no paper header wraps to a second line
+- no dock label ellipsizes at 1.8×
 
 ## Decision test
 

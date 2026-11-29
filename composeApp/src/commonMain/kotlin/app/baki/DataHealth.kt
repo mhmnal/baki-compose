@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -121,9 +122,17 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PhoneSectionLabel("data health", color = scheme.primary, modifier = Modifier.weight(1f))
-                    Text("${report.issueCount} open", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                val largeType = LocalDensity.current.fontScale >= 1.3f
+                if (largeType) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        PhoneSectionLabel("data health", color = scheme.primary)
+                        BakiStamp("${report.issueCount} OPEN", tone = StampTone.Outline)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PhoneSectionLabel("data health", color = scheme.primary, modifier = Modifier.weight(1f))
+                        BakiStamp("${report.issueCount} OPEN", tone = StampTone.Outline)
+                    }
                 }
                 if (report.payoutGaps.isNotEmpty()) {
                     Text(

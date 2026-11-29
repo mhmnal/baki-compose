@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 
 /**
@@ -131,6 +132,7 @@ private fun BottomItem(
             )
         }
         Spacer(Modifier.height(2.dp))
+        val fontScale = LocalDensity.current.fontScale
         Text(
             label,
             color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
@@ -138,6 +140,7 @@ private fun BottomItem(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = if (fontScale > 1.3f) (13f / fontScale).sp else MaterialTheme.typography.labelSmall.fontSize,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 letterSpacing = 0.2.sp,
             ),

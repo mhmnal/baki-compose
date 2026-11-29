@@ -217,10 +217,9 @@ private val ChipPill = androidx.graphics.shapes.RoundedPolygon.rectangle(
 )
 
 /** Spring shape morph from a soft-cornered chip/badge to a pill. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-@Composable
+/** One filter shape; selection is carried by fill and icon, not by changing geometry. */
 fun morphChipShape(selected: Boolean): androidx.compose.ui.graphics.Shape =
-    rememberMorphShape(ChipSoftRect, ChipPill, selected, "chipShape")
+    RoundedCornerShape(24.dp)
 
 /** Morph between two normalized polygons using the expressive fast-spatial spring. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)

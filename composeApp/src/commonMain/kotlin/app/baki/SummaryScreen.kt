@@ -125,7 +125,11 @@ fun SummaryScreen(
                 StatementCover(month = month, t = t, days = days, cost = cost, prevNet = prevNet)
             }
         }
-        item { WeekCloseCard(repo = repo, store = store, reduceMotion = repo.config.reducedMotion) }
+        item {
+            Box(Modifier.fillMaxWidth(0.88f)) {
+                WeekCloseCard(repo = repo, store = store, reduceMotion = repo.config.reducedMotion)
+            }
+        }
         // Paper first: documents stay together, then analysis opens with a deliberate breath.
         item { Spacer(Modifier.height(Space.l)) }
         item {
@@ -193,12 +197,10 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
         ReceiptCard(reduceMotion = reduceMotion, delayMillis = 80) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        "/ WEEK CLOSE",
+                    PhoneSectionLabel(
+                        "week close",
                         color = scheme.primary,
-                        letterSpacing = 1.4.sp,
-                        fontFamily = LocalBakiMono.current,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     )
                     Text("${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}", color = scheme.onSurface, style = MaterialTheme.typography.titleSmall)
                 }
@@ -238,7 +240,15 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
         }
         Spacer(Modifier.height(Space.s))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = { open = true }, modifier = Modifier.weight(1f).testTag("week-close-review"), enabled = view.hasActivity) {
+            FilledTonalButton(
+                onClick = { open = true },
+                modifier = Modifier.weight(1f).testTag("week-close-review"),
+                enabled = view.hasActivity,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                ),
+            ) {
                 Text(if (view.isClosed) "Review" else "Review week", style = MaterialTheme.typography.labelLargeEmphasized)
             }
             TextButton(onClick = { pickerOpen = true }, modifier = Modifier.heightIn(min = Control.primary).testTag("week-close-picker")) {
@@ -672,12 +682,10 @@ private fun StatementCover(
 
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-        Text(
-            "/ MONTHLY STATEMENT",
+        PhoneSectionLabel(
+            "monthly statement",
             color = scheme.primary,
-            letterSpacing = 1.4.sp,
-            fontFamily = LocalBakiMono.current,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
         )
         Spacer(Modifier.height(Space.xs))
         EasedMoney(t.net, scheme.onSurface, MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
@@ -751,6 +759,34 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
         }
     }
 
+    val sparse = range == 7 && shown.count { it.active } <= 1
+    if (sparse) {
+        val activeDay = shown.firstOrNull { it.active }
+        Column(Modifier.fillMaxWidth().padding(vertical = Space.xs).instrumentGrid(scheme.outlineVariant)) {
+            if (LocalDensity.current.fontScale >= 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    BakiStamp("CHART PENDING", tone = StampTone.Outline)
+                    Text("2 active days to plot", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    BakiStamp("CHART PENDING", tone = StampTone.Outline)
+                    Text("2 active days to plot", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Spacer(Modifier.height(Space.s))
+            Text(
+                activeDay?.let { "${weekdayShort(it.iso)} ${prettyDateShort(it.iso)} · net RM ${rm(it.net)}" }
+                    ?: "Add a second active day and the chart will start here.",
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(Space.s))
+            ReceiptRule()
+        }
+        return
+    }
+
     val largeText = LocalDensity.current.fontScale >= 1.6f
     Column(Modifier.fillMaxWidth().padding(vertical = Space.xs).instrumentGrid(scheme.outlineVariant)) {
         if (largeText) {
@@ -780,7 +816,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
         }
         Spacer(Modifier.height(Space.s))
         // A one-active-day window does not deserve a chart or a judgemental target line.
-        val sparse = range == 7 && shown.count { it.active } <= 1
         if (sparse) {
             val activeDay = shown.firstOrNull { it.active }
             Surface(

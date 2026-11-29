@@ -83,18 +83,18 @@ fun BakiSeal(modifier: Modifier = Modifier) {
         animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "coverSealAlpha",
     )
-    Box(modifier.size(26.dp).graphicsLayer {
+    Box(modifier.size(28.dp).graphicsLayer {
         scaleX = sealScale
         scaleY = sealScale
         alpha = sealAlpha
     }) {
         Box(
             Modifier.matchParentSize().clip(MaterialShapes.SoftBurst.toShape())
-                .background(BakiCoverInk.copy(alpha = 0.24f)),
+                .background(BakiCoverInk.copy(alpha = 0.30f)),
         )
         Box(
             Modifier.matchParentSize().padding(3.dp).clip(MaterialShapes.SoftBurst.toShape())
-                .background(BakiCoverInk.copy(alpha = 0.82f)),
+                .background(BakiCoverInk.copy(alpha = 0.90f)),
         )
     }
 }

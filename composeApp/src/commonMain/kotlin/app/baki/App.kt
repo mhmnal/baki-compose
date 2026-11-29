@@ -486,11 +486,12 @@ private fun AppContent(repo: BakiRepo) {
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "fabScale",
                 )
+                val fabDiameter = if (LocalDensity.current.fontScale >= 1.3f) 64.dp else 96.dp
                 ToggleFloatingActionButton(
                     checked = addMenuOpen,
                     onCheckedChange = { addMenuOpen = it },
                     modifier = Modifier
-                        .size(96.dp)
+                        .size(fabDiameter)
                         .graphicsLayer { scaleX = fabScale; scaleY = fabScale }
                         .semantics { contentDescription = if (addMenuOpen) "Close quick actions" else "Open quick actions" },
                     contentAlignment = Alignment.Center,
@@ -1442,7 +1443,7 @@ private fun SpendingScreen(
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
-                            modifier = Modifier.heightIn(min = Control.primary),
+                            modifier = Modifier.heightIn(min = Control.primary).widthIn(min = 72.dp),
                         )
                     }
                 }
@@ -1633,6 +1634,11 @@ private fun ShiftWeekReceipt(
                 ),
             )
         }
+        Text(
+            "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(rows.sumOf { it.first.hours })}h · ${"%.0f".format(rows.sumOf { it.first.km })} km",
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+        )
         Spacer(Modifier.height(Space.s))
         ReceiptRule()
         rows.forEachIndexed { index, row ->
@@ -1694,7 +1700,7 @@ private fun ShiftsScreen(
                 Spacer(Modifier.height(Space.l))
                 Hero("ALL-TIME SHIFT NET", cents(net), scheme.onSurface, 40)
                 Text(
-                    "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(hours)}h · RM ${rm(if (hours > 0) net / hours else 0.0)}/hr · all time · tap a shift to edit or add payout",
+                    "all time · tap a shift to edit or add payout",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(Space.m))
                 FilledTonalButton(
@@ -1720,6 +1726,18 @@ private fun ShiftsScreen(
                     onEditShift = onEditShift,
                     onPayouts = onPayouts,
                     onDeleteShift = onDeleteShift,
+                )
+            }
+        }
+        if (rows.isNotEmpty()) item {
+            val totalKm = rows.sumOf { it.first.km }
+            Column(Modifier.fillMaxWidth().padding(top = Space.l)) {
+                PhoneSectionLabel("all time")
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(hours)}h · ${"%.0f".format(totalKm)} km · RM ${rm(if (hours > 0) net / hours else 0.0)}/hr",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 )
             }
         }
@@ -1860,7 +1878,22 @@ private fun MoreHero(tab: MoreTab) {
         MoreTab.SHIFT -> Quad("WORK KIT", "Payment QR & service", "Keep the car on the road.", BakiIcons.Car)
         MoreTab.APP -> Quad("BAKI SETUP", "Sync & appearance", "Make Baki feel like yours.", BakiIcons.Phone)
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+    val largeType = LocalDensity.current.fontScale >= 1.3f
+    if (largeType) {
+        Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(44.dp).clip(InstrumentStampShape).background(scheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(IconSize.row)) }
+                Spacer(Modifier.width(Space.m))
+                PhoneSectionLabel(label, color = scheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(Space.xs))
+            Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    } else Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(InstrumentStampShape).background(scheme.primary),
             contentAlignment = Alignment.Center,
@@ -2231,10 +2264,10 @@ private fun MoreScreen(
             val committed = Bills.due(repo.store, current)
             val covered = committed.count { Bills.isCovered(repo.store, it, Bills.periodOf(it, current)) }
             if (repo.store.bills.isEmpty()) {
-                Text("No bills loaded yet", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-                Text(
-                    "Bills sync from the server. Tap Sync above if they stay empty.",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                BlankLedger(
+                    stamp = "NO BILLS",
+                    title = "No bills loaded yet",
+                    hint = "Bills sync from the server. Tap Sync above if they stay empty.",
                 )
             } else {
                 val committedTotal = Bills.committed(repo.store, current)
@@ -2253,10 +2286,12 @@ private fun MoreScreen(
                     TextButton(onClick = { addingBill = true }) { Text("Add", color = scheme.primary, style = MaterialTheme.typography.labelLarge) }
                 }
             }
-            Text(
-                "Cover before month end; covered months roll to the next.",
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-            )
+            if (repo.store.bills.isNotEmpty()) {
+                Text(
+                    "Cover before month end; covered months roll to the next.",
+                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Spacer(Modifier.height(Space.m))
             committed.forEach { bill ->
                 val period = Bills.periodOf(bill, current)
@@ -2490,11 +2525,19 @@ private fun MoreScreen(
         SectionTitle("WEEKLY STATEMENT")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
-            Text("Import the weekly PDF", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-            Text(
-                "Import the weekly PDF to reconcile income and insurance.",
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-            )
+            if (repo.store.statements.isEmpty()) {
+                BlankLedger(
+                    stamp = "NO STATEMENTS",
+                    title = "No weekly statement on file",
+                    hint = "Import the weekly PDF to reconcile income and insurance.",
+                )
+            } else {
+                Text("Import another weekly PDF", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    "Use the PDF to reconcile income and insurance.",
+                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Spacer(Modifier.height(Space.m))
             var importMsg by remember { mutableStateOf<String?>(null) }
             val pickStatement = rememberStatementImport { files ->
@@ -2531,7 +2574,13 @@ private fun MoreScreen(
                     }
                 }
             }
-            FilledTonalButton(onClick = { pickStatement() }) { Text("Import statement PDFs", style = MaterialTheme.typography.labelLargeEmphasized) }
+            FilledTonalButton(
+                onClick = { pickStatement() },
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurface,
+                ),
+            ) { Text("Import statement PDFs", style = MaterialTheme.typography.labelLargeEmphasized) }
             Spacer(Modifier.height(Space.xs))
             val weeks = repo.store.statements.size
             Row(verticalAlignment = Alignment.CenterVertically) {
