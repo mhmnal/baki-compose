@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| Version | **0.76.0** |
-| versionCode | **280** |
-| APK | `dist/baki-compose-0.76.0.apk` · R8 |
-| SHA-256 | `c668cb5ca44d829e4286c6700a886e545c82eaa58382aff9e6ed9e9d2c6385a1` |
+| Version | **0.77.0** |
+| versionCode | **281** |
+| APK | `dist/baki-compose-0.77.0.apk` · R8 |
+| SHA-256 | `5f7c83116405ee3add5b85f84d494b80540d0784d11291faee291e4b1b84515b` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.76.0 installed · `192.168.1.25:36787` |
-| Desktop | 0.76.0 installed |
+| Phone | 0.77.0 installed · `192.168.1.25:36787` |
+| Desktop | 0.77.0 installed |
 
 ## Design
 
-The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.76.0. Historical design documents are
+The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.77.0. Historical design documents are
 indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Data
@@ -31,7 +31,7 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 ## Verification
 
 - **253 JVM tests, 0 failures (full suite)**
-- 0.76.0 R8 APK built, signed and installed
+- 0.77.0 R8 APK built, signed and installed
 - Android compile passed
 - receipts: compact row and dynamic Today bottom inset shipped
 - prior 0.74/0.75 motion and content behavior tests passed
@@ -46,9 +46,7 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Known gaps
 
-- The FAB still overlaps mid-scroll content; the dynamic bottom inset only guarantees the end of the list.
-- Some phone action colours are not yet semantic (Review vs Import PDFs).
-- Today’s top-level `/ TODAY'S TAKE` label is still Archivo rather than Plex Mono.
+- The floating FAB can still overlap mid-scroll content; the dynamic bottom inset guarantees the end of the list. The FAB hides while a snackbar is visible.
 - Data Health backup age can report recent when no portable file exists.
 - Summary chart is oversized for a one-point week.
 - Some desktop card typography remains small.
