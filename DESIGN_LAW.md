@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.80.0 · **Updated:** 2026-11-30
+**Canon version:** 0.81.0 · **Updated:** 2026-11-30
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -266,6 +266,15 @@ Known compromise: the floating FAB can still sit over mid-scroll content; there 
 - month statement and Week Close headers stay single-line
 - no paper header wraps to a second line
 - no dock label ellipsizes at 1.8×
+
+## Weekly audit
+
+- `Review week` opens a full audit page, not the close sheet
+- paper summary at the top: week range, open/closed stamp, recorded net, received, variance
+- audit instruments below: Shifts, Statement, Payouts, Running cost
+- actions sit outside the paper: Close week / Review close and Done
+- Close week drops to the existing quick-close sheet
+- desktop has a dedicated read-only Audit spread: week record paper left, audit instruments right
 
 ## Decision test
 

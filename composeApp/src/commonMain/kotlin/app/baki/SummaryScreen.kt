@@ -204,6 +204,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
     val weekStart = selectedWeek
     val view = remember(store, weekStart) { weekCloseView(store, weekStart) }
     var open by remember { mutableStateOf(false) }
+    var auditOpen by remember { mutableStateOf(false) }
     var pickerOpen by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth()) {
@@ -254,7 +255,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
         Spacer(Modifier.height(Space.s))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalButton(
-                onClick = { open = true },
+                onClick = { auditOpen = true },
                 modifier = Modifier.weight(1f).testTag("week-close-review"),
                 enabled = view.hasActivity,
                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -275,6 +276,12 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
         }
     }
     if (open) WeekCloseSheet(repo = repo, weekStart = weekStart, initial = view, onDismiss = { open = false })
+    if (auditOpen) WeeklyAuditPage(
+        repo = repo,
+        weekStart = weekStart,
+        onDismiss = { auditOpen = false },
+        onQuickClose = { auditOpen = false; open = true },
+    )
     if (pickerOpen) WeekPickerSheet(
         options = options,
         selectedWeek = weekStart,

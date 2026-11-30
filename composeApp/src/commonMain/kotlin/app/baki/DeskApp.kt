@@ -52,6 +52,7 @@ internal enum class DeskScreen(val label: String, val subtitle: String, val icon
     ROUTES("Routes", "the drives behind the numbers", BakiIcons.Route),
     COMPARE("Compare", "two periods, side by side", BakiIcons.Insights),
     YEAR("Year", "the long view", BakiIcons.Doc),
+    AUDIT("Audit", "the week under review", BakiIcons.Insights),
     SETTINGS("Settings", "connection and appearance", BakiIcons.More),
 }
 
@@ -66,6 +67,7 @@ fun DeskApp(repo: BakiRepo) {
                 "routes" -> DeskScreen.ROUTES
                 "compare" -> DeskScreen.COMPARE
                 "year" -> DeskScreen.YEAR
+                "audit" -> DeskScreen.AUDIT
                 "settings" -> DeskScreen.SETTINGS
                 else -> DeskScreen.OVERVIEW
             },
@@ -91,6 +93,7 @@ fun DeskApp(repo: BakiRepo) {
                     DeskScreen.ROUTES -> DeskRoutes(repo, month)
                     DeskScreen.COMPARE -> DeskCompare(repo, month)
                     DeskScreen.YEAR -> DeskYear(repo, month)
+                    DeskScreen.AUDIT -> DeskAudit(repo)
                     DeskScreen.SETTINGS -> DeskSettings(repo)
                 }
             }

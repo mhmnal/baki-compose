@@ -1,5 +1,6 @@
 package app.baki
 
+import kotlin.math.roundToLong
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,6 +38,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -899,6 +902,149 @@ internal fun DeskCompare(repo: BakiRepo, month: String) {
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun DeskAudit(repo: BakiRepo) {
+    val store = repo.store
+    val scheme = MaterialTheme.colorScheme
+    var week by remember { mutableStateOf(weekStartOf(todayIso())) }
+    val view = remember(store, week) { weekCloseView(store, week) }
+    val cfg = store.settings.profit
+    val end = addDays(week, 7)
+    val shifts = remember(store, week) {
+        store.shifts.filter { it.date >= week && it.date < end }.sortedBy { it.date + it.start }
+    }
+    val rows = remember(store, week) {
+        val overhead = overheadPerHour(store, week.take(7))
+        shifts.map { it to shiftMetrics(it, cfg, overhead) }
+    }
+    val hours = rows.sumOf { it.second.hrs }
+    val km = rows.sumOf { it.second.km }
+    val net = rows.sumOf { it.second.net * 100 }.roundToLong()
+    val netHr = if (hours > 0) net / 100.0 / hours else 0.0
+    val floor = rows.count { (it.second.netHr ?: 0.0) < cfg.targetRate }
+    val payouts = shifts.map(::payoutTruth)
+    val outstanding = payouts.sumOf { it.outstanding }
+    val measuredKml = rows.mapNotNull { it.first.kmPerLitre?.takeIf { v -> v > 0 } }.takeIf { it.isNotEmpty() }?.average()
+    val statement = view.statement
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = Space.xl),
+        verticalArrangement = Arrangement.spacedBy(Space.m),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Space.s, bottom = Space.xl),
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    PhoneSectionLabel("weekly audit", color = scheme.primary)
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        "${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+                TextButton(onClick = { week = addDays(week, -7) }) { Text("Previous", color = scheme.onSurfaceVariant) }
+                TextButton(onClick = { week = addDays(week, 7) }) { Text("Next", color = scheme.onSurfaceVariant) }
+                Spacer(Modifier.width(Space.m))
+                BakiStamp(if (view.isClosed) "CLOSED" else "OPEN", tone = if (view.isClosed) StampTone.Lime else StampTone.Outline)
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1.25f)) {
+                    ReceiptCard(reduceMotion = repo.config.reducedMotion) {
+                        Text("/ 01  WEEK RECORD", color = scheme.primary, fontFamily = LocalBakiMono.current, letterSpacing = 1.4.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        Spacer(Modifier.height(Space.s))
+                        DeskMoney("RM ${rm(view.recordedNet)}", scheme.onSurface, MaterialTheme.typography.displayMedium)
+                        Text("recorded net · ${view.shiftCount} shifts · ${"%.1f".format(hours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(Space.m))
+                        ReceiptRule()
+                        Spacer(Modifier.height(Space.m))
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
+                            DeskMetric("RECEIVED", "RM ${rm(view.received)}")
+                            DeskMetric("VARIANCE", if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedNet))
+                            DeskMetric("NET/HR", "RM ${"%.2f".format(netHr)}")
+                        }
+                        Spacer(Modifier.height(Space.m))
+                        ReceiptRule()
+                        Spacer(Modifier.height(Space.m))
+                        Text("/ SHIFTS", color = scheme.primary, fontFamily = LocalBakiMono.current, letterSpacing = 1.1.sp, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        Spacer(Modifier.height(Space.xs))
+                        if (rows.isEmpty()) {
+                            Text("No shifts this week.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        } else rows.forEach { (shift, metrics) ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                                Text(prettyDateShort(shift.date) + " " + shift.start, color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text("${"%.1f".format(metrics.hrs)}h · ${"%.0f".format(metrics.km)} km", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.width(Space.m))
+                                Text("RM ${rm(metrics.net)}", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                            }
+                            ReceiptRule()
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    DeskAuditPlate("Shifts", if (floor == 0) "above floor" else "$floor below floor") {
+                        DeskAuditLine("Hours", "${"%.1f".format(hours)}h")
+                        DeskAuditLine("Distance", "${"%.0f".format(km)} km")
+                        DeskAuditLine("Floor", "RM ${"%.0f".format(cfg.targetRate)}/hr")
+                        DeskAuditLine("Breaches", floor.toString())
+                    }
+                    DeskAuditPlate("Payouts", if (outstanding == 0L) "settled" else "RM ${rm(outstanding)} open") {
+                        DeskAuditLine("Recorded", "RM ${rm(payouts.sumOf { it.recorded })}")
+                        DeskAuditLine("Received", "RM ${rm(payouts.sumOf { it.received })}")
+                        DeskAuditLine("Outstanding", "RM ${rm(outstanding)}")
+                    }
+                    DeskAuditPlate("Statement", if (statement == null) "missing" else if (view.statementReconciled) "reconciled" else "open") {
+                        if (statement == null) {
+                            DeskAuditLine("Weekly statement", "not imported")
+                        } else {
+                            DeskAuditLine("Weekly payout", "RM ${rm((statement.weekly * 100).roundToLong())}")
+                            DeskAuditLine("Gross", "RM ${rm((statement.income * 100).roundToLong())}")
+                            DeskAuditLine("Insurance", "${statement.insuranceCount ?: "—"}")
+                        }
+                    }
+                    DeskAuditPlate("Running cost", measuredKml?.let { "%.1f km/L".format(it) } ?: "not measured") {
+                        DeskAuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
+                        DeskAuditLine("Cover", "RM ${rm((rows.size * cfg.grabInsurance * 100).roundToLong())}")
+                        DeskAuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
+                    }
+                }
+            }
+        }
+        item {
+            Text("READ-ONLY · close and reopen happen on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp))
+        }
+    }
+}
+
+@Composable
+private fun DeskAuditPlate(
+    title: String,
+    trailing: String,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                Text(trailing, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+            }
+            HorizontalDivider(color = scheme.outlineVariant)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DeskAuditLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
     }
 }
 
