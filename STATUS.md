@@ -9,10 +9,10 @@
 | Version | **0.82.0** |
 | versionCode | **286** |
 | APK | `dist/baki-compose-0.82.0.apk` · R8 |
-| SHA-256 | `913e745f4ac9cf633f7443809c1fe9b96a131d0e82c50424acc1014ea1d730b5` |
+| SHA-256 | `e298cde0a5320c555b92438f8b045ade22260649fce40ccb2d559786b061636a` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.82.0 installed; sheet footers verified |
-| Desktop | 0.82.0 installed; sync lock fix |
+| Phone | 0.82.0 installed; weekly audit verified |
+| Desktop | 0.82.0 installed; audit spread build-verified |
 
 ## Design
 
