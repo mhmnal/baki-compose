@@ -9,10 +9,10 @@ Version       0.79.0
 Code          283
 Tests         253, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.79.0.apk
-SHA-256       pending
+SHA-256       f7cdfdf9fb03463be6a11d263b8c548f3ccd1a241667bfbcb09de02aacc69e08
 Unminified    not built; R8 APK is the release
-Phone         0.77.0 installed; 0.78.0 pending — phone unreachable at 36787
-Desktop       0.78.0 installed; 0.79.0 pending
+Phone         0.79.0 installed; sheet footers verified
+Desktop       0.79.0 installed; sync lock fix
 ```
 
 Standing decisions:
