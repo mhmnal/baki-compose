@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.78.0 · **Updated:** 2026-11-30
+**Canon version:** 0.80.0 · **Updated:** 2026-11-30
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -196,11 +196,31 @@ Desktop is a read-only companion: editorial, open and calm.
 
 Do not copy phone-only chrome to desktop: no cut board, floating dock, FAB stack or full-width pill CTAs.
 
+## Instrument plates
+
+All Summary information sections use one plate:
+
+- 16 dp flat `surfaceContainerLow`
+- header: sentence-case sans title left, Plex Mono trailing metric right
+- no decorative dot
+- no nested card
+- one visualisation per plate
+- inline triggers allowed (`Manage`, category taps); no primary actions
+- applies to Where it went, Calendar, Net by hour, Funds and Cash truth
+
+## Floating action tab
+
+- 64 dp square action tab with a 14 dp cut bottom-right corner
+- pine in light, mint in dark; cream/on-colour plus
+- floats above the dock; never becomes a docked rail
+- opens the existing three-action menu above it
+- no 96 dp expressive FAB
+
 ## Open blanks
 
 Bills and Weekly Statement empty states are open ruled blanks, not cards:
 
-- one outline stamp: `NO BILLS` / `NO STATEMENTS`
+- one outline stamp: `NO BILLS`, `NO STATEMENTS`, `NO RECORDS`, `NO MATCHES`, `NO SHIFTS`
 - one title and one hint
 - a dashed rule below
 - the action stays outside the blank

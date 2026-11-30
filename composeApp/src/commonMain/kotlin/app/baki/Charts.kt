@@ -50,14 +50,6 @@ fun HoursHeatmap(store: Store) {
     val days = listOf("M", "T", "W", "T", "F", "S", "S")
 
     Column {
-        Text(
-            "/ NET BY HOUR",
-            color = scheme.onSurfaceVariant,
-            fontFamily = LocalBakiMono.current,
-            letterSpacing = 1.2.sp,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-        )
-        Spacer(Modifier.height(Space.s))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Spacer(Modifier.width(Space.l))
             listOf("00", "04", "08", "12", "16", "20").forEach {

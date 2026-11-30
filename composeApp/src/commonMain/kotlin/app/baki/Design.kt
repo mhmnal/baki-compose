@@ -122,31 +122,21 @@ fun heroMoneyStyle(cents: Long, typography: Typography): TextStyle {
     }
 }
 
-/**
- * The one empty state: a short line, optionally a hint. Same voice everywhere, no trailing "."
- * on the title, a real sentence in the hint.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+/** The one empty state: an open ruled blank with one stamp. */
 @Composable
-fun EmptyState(title: String, hint: String? = null, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(vertical = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(42.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(scheme.primaryContainer),
-        )
-        Spacer(Modifier.height(Space.m))
-        Text(title, color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        if (hint != null) {
-            Spacer(Modifier.height(Space.xs))
-            Text(hint, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-        }
-        
-    }
+fun EmptyState(
+    title: String,
+    hint: String? = null,
+    stamp: String = "no activity",
+    modifier: Modifier = Modifier,
+) {
+    BlankLedger(
+        stamp = stamp,
+        title = title,
+        hint = hint.orEmpty(),
+        modifier = modifier.padding(vertical = Space.l),
+    )
 }
-
 
 /**
  * Official M3 Expressive connected button group primitive.

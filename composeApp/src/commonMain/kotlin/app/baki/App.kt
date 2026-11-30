@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -486,34 +487,32 @@ private fun AppContent(repo: BakiRepo) {
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "fabScale",
                 )
-                val fabDiameter = if (LocalDensity.current.fontScale >= 1.3f) 64.dp else 96.dp
-                ToggleFloatingActionButton(
-                    checked = addMenuOpen,
-                    onCheckedChange = { addMenuOpen = it },
+                val tabShape = CoverShape(14.dp)
+                Box(
                     modifier = Modifier
-                        .size(fabDiameter)
+                        .size(64.dp)
                         .graphicsLayer { scaleX = fabScale; scaleY = fabScale }
-                        .semantics { contentDescription = if (addMenuOpen) "Close quick actions" else "Open quick actions" },
+                        .shadow(8.dp, tabShape, clip = false)
+                        .clip(tabShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(role = Role.Button) { addMenuOpen = !addMenuOpen }
+                        .semantics {
+                            contentDescription = if (addMenuOpen) "Close quick actions" else "Open quick actions"
+                            role = Role.Button
+                        },
                     contentAlignment = Alignment.Center,
-                    containerColor = ToggleFloatingActionButtonDefaults.containerColor(
-                        initialColor = MaterialTheme.colorScheme.primaryContainer,
-                        finalColor = MaterialTheme.colorScheme.primary,
-                    ),
                 ) {
                     val rotation by animateFloatAsState(
                         targetValue = if (addMenuOpen) 45f else 0f,
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                         label = "addMenuRotation",
                     )
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            "+",
-                            color = if (addMenuOpen) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.displaySmall,
-                            modifier = Modifier.rotate(rotation),
-                        )
-                    }
+                    Text(
+                        "+",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.rotate(rotation),
+                    )
                 }
             }
         }
@@ -782,37 +781,15 @@ private fun AppContent(repo: BakiRepo) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FirstRunCard(onOpenMore: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().padding(bottom = Space.s),
-    ) {
-        Row(Modifier.padding(Space.ml), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(scheme.onPrimaryContainer.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("↗", color = scheme.onPrimaryContainer, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-            }
-            Spacer(Modifier.width(Space.m))
-            Column(Modifier.weight(1f)) {
-                Text("Let's get connected", style = MaterialTheme.typography.titleMediumEmphasized)
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    "Baki is empty and offline. Point it at the server in More → App, then enable writes.",
-                    color = scheme.onPrimaryContainer.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(Space.s))
-                FilledTonalButton(onClick = onOpenMore) {
-                    Text("Open setup", style = MaterialTheme.typography.labelLargeEmphasized)
-                }
-            }
+    Column(Modifier.fillMaxWidth().padding(bottom = Space.s)) {
+        BlankLedger(
+            stamp = "no data",
+            title = "Let's get connected",
+            hint = "Baki is empty and offline. Point it at the server in More → App, then enable writes.",
+        )
+        Spacer(Modifier.height(Space.s))
+        FilledTonalButton(onClick = onOpenMore) {
+            Text("Open setup", style = MaterialTheme.typography.labelLargeEmphasized)
         }
     }
 }
@@ -1535,9 +1512,9 @@ private fun SpendingScreen(
             }
             if (entries.isEmpty()) item {
                 if (query.isNotBlank() || catFilter != "all") {
-                    EmptyState("Nothing matches that filter", "Clear the search or choose another category.")
+                    EmptyState("Nothing matches that filter", "Clear the search or choose another category.", stamp = "no matches")
                 } else {
-                    EmptyState("Nothing recorded this month", "Expenses you log will appear here.")
+                    EmptyState("Nothing recorded this month", "Expenses you log will appear here.", stamp = "no records")
                 }
             }
         }
@@ -1715,7 +1692,7 @@ private fun ShiftsScreen(
             }
         }
         if (rows.isEmpty()) item {
-            EmptyState("No shifts yet", "The road is waiting. Add a shift and see what it really paid.")
+            EmptyState("No shifts yet", "The road is waiting. Add a shift and see what it really paid.", stamp = "no shifts")
         }
         rowsByWeek.forEach { (week, weekRows) ->
             item(key = "week-$week") {

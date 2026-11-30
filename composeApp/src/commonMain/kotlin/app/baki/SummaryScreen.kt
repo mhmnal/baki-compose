@@ -162,19 +162,32 @@ fun SummaryScreen(
             }
         }
         if (cats.isNotEmpty()) item {
-            Md3Card { WhereItWent(cats = cats, total = t.expense, store = store) }
+            InstrumentPlate("Where it went", "RM ${rm(t.expense)}") {
+                WhereItWent(cats = cats, total = t.expense, store = store)
+            }
         }
-        item { Md3Card { CalendarHeat(store, month, compact = true) } }
-        item { Md3Card { HoursHeatmap(store) } }
         item {
-            Md3Card(
-                container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) { FundsSection(repo = repo, funds = funds, onManage = { managingFund = it }) }
+            InstrumentPlate("Calendar", monthLabel(month)) {
+                CalendarHeat(store, month, compact = true)
+            }
         }
-        item { Md3Card(container = MaterialTheme.colorScheme.surfaceContainerLow) { CashTruthCard(cash, month, compact = true) } }
+        item {
+            InstrumentPlate("Net by hour", "darker = higher") {
+                HoursHeatmap(store)
+            }
+        }
+        item {
+            InstrumentPlate("Funds", "rolling") {
+                FundsSection(repo = repo, funds = funds, onManage = { managingFund = it })
+            }
+        }
+        item {
+            InstrumentPlate("Cash truth", "not a bank balance") {
+                CashTruthCard(cash, month, compact = true)
+            }
+        }
         if (cats.isEmpty()) item {
-            EmptyState("No activity yet.", "Your spending will show up here.")
+            EmptyState("No activity yet.", "Your spending will show up here.", stamp = "no activity")
         }
     }
     managingFund?.let { fund ->
@@ -638,12 +651,36 @@ private fun SectionMark(tint: Color, size: androidx.compose.ui.unit.Dp = 16.dp) 
     )
 }
 
+
+@Composable
+private fun InstrumentPlate(
+    title: String,
+    trailing: String,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Md3Card(modifier = modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.weight(1f),
+            )
+            Text(trailing, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+        }
+        Spacer(Modifier.height(Space.s))
+        content()
+    }
+}
 @Composable
 private fun Md3Card(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     shape: androidx.compose.ui.graphics.Shape = InstrumentShape,
     padding: androidx.compose.ui.unit.Dp = Space.l,
+    modifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val cardScheme = md3CardScheme(
@@ -652,7 +689,7 @@ private fun Md3Card(
         contentColor = contentColor,
     )
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = contentColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -1010,13 +1047,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
 private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Store) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionMark(scheme.primary, 14.dp)
-            Spacer(Modifier.width(Space.s))
-            Text("Where it went", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text("Share", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        }
-        Spacer(Modifier.height(Space.s))
         cats.forEachIndexed { index, (cat, cents) ->
             val share = if (total > 0) cents.toDouble() / total else 0.0
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1046,12 +1076,6 @@ private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Stor
 private fun FundsSection(repo: BakiRepo, funds: Funds, onManage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionMark(scheme.primary, 14.dp)
-            Spacer(Modifier.width(Space.s))
-            Text("FUNDS · ROLLING", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-        }
-        Spacer(Modifier.height(Space.s))
         FundRow("Fuel", "fuel", funds.fuel, repo.store.settings.reserveTargets["fuel"] ?: 0.0, scheme) { onManage("fuel") }
         Spacer(Modifier.height(Space.s))
         FundRow("Wear & tear", "wear", funds.wear, repo.store.settings.reserveTargets["wear"] ?: 0.0, scheme) { onManage("wear") }
@@ -1267,14 +1291,6 @@ private fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
 private fun CashTruthCard(t: CashTruth, month: String, compact: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionMark(scheme.primary, 14.dp)
-            Spacer(Modifier.width(Space.s))
-            Text("Cash truth", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.weight(1f))
-            Text("not a bank balance", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        }
-        Spacer(Modifier.height(Space.xs))
         CashLine("Recorded net", t.recordedNet, scheme.onSurface, scheme)
         if (t.cashNet != t.recordedNet) {
             CashLine("Net cash", t.cashNet, if (t.cashNet >= 0) scheme.tertiary else scheme.error, scheme)
