@@ -154,7 +154,7 @@ fun WeeklyAuditPage(
                     AuditPlate("Running cost", "RM ${"%.2f".format(netHr)}/hr") {
                         AuditLine("Measured km/L", measuredKml?.let { "%.1f".format(it) } ?: "not measured")
                         AuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
-                        AuditLine("Grab cover", "RM ${rm((rows.size * store.settings.profit.grabInsurance * 100).roundToLong())}")
+                        AuditLine("Grab cover", "RM ${rm(shifts.sumOf { it.grabFee ?: 0L })}")
                         AuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
                     }
                 }

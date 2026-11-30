@@ -1009,7 +1009,7 @@ internal fun DeskAudit(repo: BakiRepo) {
                     }
                     DeskAuditPlate("Running cost", measuredKml?.let { "%.1f km/L".format(it) } ?: "not measured") {
                         DeskAuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
-                        DeskAuditLine("Cover", "RM ${rm((rows.size * cfg.grabInsurance * 100).roundToLong())}")
+                        DeskAuditLine("Cover", "RM ${rm(shifts.sumOf { it.grabFee ?: 0L })}")
                         DeskAuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
                     }
                 }
