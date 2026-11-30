@@ -280,7 +280,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
                         Spacer(Modifier.weight(1f))
-                        Text(repo.status, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        Text(repo.status, color = scheme.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     }
                     Spacer(Modifier.height(Space.xs))
                     Text(
@@ -388,7 +388,7 @@ private fun DeskLatestEntries(store: Store, entries: List<Entry>) {
         Spacer(Modifier.height(Space.s))
         Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
         Spacer(Modifier.height(Space.s))
-        DeskTableHead("DATE" to 0.9f, "CATEGORY" to 1.1f, "NOTE" to 2.4f, "AMOUNT" to 1f)
+        DeskTableHead("DATE" to 0.8f, "CATEGORY" to 1.0f, "NOTE" to 2.0f, "AMOUNT" to 1.35f)
         if (entries.isEmpty()) {
             Text("No entries yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.m))
         } else {
@@ -396,10 +396,10 @@ private fun DeskLatestEntries(store: Store, entries: List<Entry>) {
                 val name = categoryLabel(store, e.cat)
                 DeskTableRow(
                     listOf(
-                        shortDate(e.date) to 0.9f,
-                        name to 1.1f,
-                        e.note.ifBlank { "—" } to 2.4f,
-                        "${if (e.type == "income") "+" else "−"}RM ${rm(e.amount)}" to 1f,
+                        shortDate(e.date) to 0.8f,
+                        name to 1.0f,
+                        e.note.ifBlank { "—" } to 2.0f,
+                        "${if (e.type == "income") "+" else "−"}RM ${rm(e.amount)}" to 1.35f,
                     ),
                     colors = listOf(scheme.onSurfaceVariant, scheme.onSurface, scheme.onSurface, if (e.type == "income") scheme.tertiary else scheme.secondary),
                 )
