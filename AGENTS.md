@@ -168,10 +168,8 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Trial Weekly Audit on phone: open, closed, quick-close paths.
-2. Visually verify desktop Audit spread (synthetic clicks blocked).
-3. Mark or unlink Celcomdigi’s remaining payment.
-4. Run a 6+ hour shift soak with screen off.
-5. Decide whether to release G6 write-path retirement.
-6. Keep R8 and desktop packaging inside capped systemd services.
-7. Keep the week of data; SQLite is now the only production writer.
+1. Install 0.83 on the phone once reconnected.
+2. Finish the full TalkBack and desktop keyboard/focus audit.
+3. Review the 0.83 desktop type scale at 1080 and 1440.
+4. Keep R8 and desktop packaging inside capped systemd services.
+5. Stop using 6+ hour screen-off soak and Celcomdigi work; both are discarded.

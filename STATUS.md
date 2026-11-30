@@ -46,9 +46,7 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 ## Next gates
 
 1. Trial 0.76 receipts on the phone.
-2. Mark or unlink Celcomdigi’s remaining payment.
-3. Run a 6+ hour shift soak with screen off.
-4. Decide whether to release G6 write-path retirement.
+4. G6 is closed: SQLite is the only production writer; JSON remains a test seam.
 5. Keep R8 and desktop packaging inside capped systemd services.
 
 ## Known gaps
