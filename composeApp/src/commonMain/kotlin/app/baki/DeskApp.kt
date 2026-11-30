@@ -76,6 +76,7 @@ fun DeskApp(repo: BakiRepo) {
     var month by remember { mutableStateOf(todayIso().take(7)) }
     val scheme = MaterialTheme.colorScheme
 
+    DeskTypography {
     Row(Modifier.fillMaxSize().background(scheme.background)) {
         DeskRail(selected = screen, onSelect = { screen = it })
         Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -98,6 +99,7 @@ fun DeskApp(repo: BakiRepo) {
                 }
             }
         }
+    }
     }
 }
 
@@ -210,4 +212,15 @@ internal fun DeskArrow(label: String, description: String, onClick: () -> Unit) 
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Text(label, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium) }
+}
+
+
+@Composable
+fun DeskTypography(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        typography = desktopTypography(MaterialTheme.typography),
+        shapes = MaterialTheme.shapes,
+        content = content,
+    )
 }

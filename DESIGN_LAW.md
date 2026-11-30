@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.82.0 · **Updated:** 2026-11-30
+**Canon version:** 0.83.0 · **Updated:** 2026-11-30
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -275,6 +275,20 @@ Known compromise: the floating FAB can still sit over mid-scroll content; there 
 - actions sit outside the paper: Close week / Review close and Done
 - Close week drops to the existing quick-close sheet
 - desktop has a dedicated read-only Audit spread: week record paper left, audit instruments right
+
+## Desktop type
+
+- every desktop screen uses `desktopTypography`
+- body/label sizes raised for desk distance, not phone parity
+- paper/instrument composition unchanged
+- 1080 and 1440 are the reference widths
+
+## Portable backup health
+
+- `lastBackupAt` is an export timestamp, not proof that the portable file still exists
+- Data Health checks Downloads for a Baki backup file
+- if the file is missing, the report says so instead of calling the backup recent
+- no automatic portable backup is implied
 
 ## Decision test
 

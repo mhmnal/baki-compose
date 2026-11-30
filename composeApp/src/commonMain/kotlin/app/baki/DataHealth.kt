@@ -39,12 +39,13 @@ data class DataHealthReport(
     val backupAt: Long?,
     val backupAgeDays: Long?,
     val backupBehindEntries: Boolean,
+    val backupFileMissing: Boolean = false,
     val openWeek: WeekOption?,
     val weekVariances: List<WeekCloseView>,
 ) {
     val payoutGapTotal: Long get() = payoutGaps.sumOf { it.gapCents }
     val needsOdometer: Boolean get() = fuelFills > 0 && odometerFills < 2
-    val backupStale: Boolean get() = backupAt == null || (backupAgeDays ?: 0) >= 7 || backupBehindEntries
+    val backupStale: Boolean get() = backupAt == null || backupFileMissing || (backupAgeDays ?: 0) >= 7 || backupBehindEntries
     val issueCount: Int get() = payoutGaps.size + missingDueBills.size + inactiveBills.size +
         (if (needsOdometer) 1 else 0) + (if (backupStale) 1 else 0) +
         (if (openWeek != null) 1 else 0) + weekVariances.size
@@ -59,6 +60,7 @@ fun dataHealth(
     lastBackupEntries: Int,
     now: Long = nowMillis(),
     today: String = todayIso(),
+    portableBackupExists: Boolean = true,
 ): DataHealthReport {
     val gaps = store.shifts
         .mapNotNull { shift ->
@@ -84,7 +86,8 @@ fun dataHealth(
     val fuel = store.entries.filter { isFuelCat(it.cat) }
     val odometerFuel = fuel.count { (it.odo ?: 0) > 0 }
 
-    val backupAge = lastBackupAt?.let { ((now - it) / 86_400_000).coerceAtLeast(0) }
+    val backupFileMissing = lastBackupAt != null && !portableBackupExists
+    val backupAge = lastBackupAt?.takeIf { portableBackupExists }?.let { ((now - it) / 86_400_000).coerceAtLeast(0) }
     val backupBehind = lastBackupAt != null && lastBackupEntries < store.entries.size
 
     val currentWeek = weekStartOf(today)
@@ -106,6 +109,7 @@ fun dataHealth(
         backupAt = lastBackupAt,
         backupAgeDays = backupAge,
         backupBehindEntries = backupBehind,
+        backupFileMissing = backupFileMissing,
         openWeek = open,
         weekVariances = variances,
     )
@@ -144,7 +148,12 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
                 val detail = buildList {
                     if (report.missingDueBills.isNotEmpty()) add("${report.missingDueBills.size} bill${if (report.missingDueBills.size == 1) "" else "s"} missing a due day")
                     if (report.needsOdometer) add("${report.odometerFills} of ${report.fuelFills} fuel fills have an odometer")
-                    if (report.backupStale) add("backup is ${report.backupAgeDays?.let { "${it}d old" } ?: "missing"}")
+                    if (report.backupStale) add(
+                        when {
+                            report.backupFileMissing -> "backup file not found in Downloads"
+                            else -> "backup is ${report.backupAgeDays?.let { "${it}d old" } ?: "missing"}"
+                        },
+                    )
                     if (report.openWeek != null) add("week ${report.openWeek.weekStart} is open")
                     if (report.weekVariances.isNotEmpty()) add("week close differs from statement")
                 }

@@ -2218,7 +2218,7 @@ private fun MoreScreen(
 
         if (moreTab == MoreTab.MONEY) {
         val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries) {
-            dataHealth(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries)
+            dataHealth(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, portableBackupExists = PlatformEffects.portableBackupExists())
         }
         DataHealthCard(healthReport, onOpen = { dataHealthOpen = true })
         if (healthReport.hasIssues) Spacer(Modifier.height(Space.l))

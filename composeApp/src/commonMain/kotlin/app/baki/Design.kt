@@ -379,3 +379,16 @@ internal fun PhoneSectionLabel(
 
 /** Hero display size; relative roles are derived in the amount composition. */
 val BakiHeroFontSize = 150.sp
+
+
+/** The desk gets a slightly larger workhorse scale than the phone. */
+fun desktopTypography(base: Typography): Typography = base.copy(
+    bodySmall = base.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+    bodyMedium = base.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 23.sp),
+    labelSmall = base.labelSmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
+    labelMedium = base.labelMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
+    labelLarge = base.labelLarge.copy(fontSize = 15.sp, lineHeight = 19.sp),
+    titleSmall = base.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp),
+    titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
+)
