@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.77.0 · **Updated:** 2026-11-30
+**Canon version:** 0.78.0 · **Updated:** 2026-11-30
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -220,6 +220,14 @@ Bills and Weekly Statement empty states are open ruled blanks, not cards:
 - the week paper carries its own shift/hours/km scope line
 - one open all-time summary line follows the last paper; no card
 - no duplicate all-time metric inside the board
+
+## Sheets
+
+- sheet actions live in the pinned `BakiSheet` footer
+- only the form body scrolls; Save/Delete/confirm never leave the viewport
+- the footer lifts with the keyboard via `imePadding`
+- footer actions keep the same primary/secondary hierarchy as the page
+- a long form must not push its confirm action below the fold
 
 ## Bottom chrome
 

@@ -262,7 +262,23 @@ private fun PayoutAmountDialog(
     val scheme = MaterialTheme.colorScheme
     var text by remember { mutableStateOf(centsDigits(initialCents)) }
     val amount = centsFromDigits(text)
-    BakiSheet(onDismiss = onDismiss) {
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Button(
+                    enabled = amount > 0,
+                    onClick = { onConfirm(amount) },
+                    colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("$confirm RM ${rm(amount)}", fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        },
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
@@ -301,16 +317,6 @@ private fun PayoutAmountDialog(
                 unfocusedIndicatorColor = Color.Transparent,
             ),
         )
-        Button(
-            enabled = amount > 0,
-            onClick = { onConfirm(amount) },
-            colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-            shape = CircleShape,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text("$confirm RM ${rm(amount)}", fontWeight = FontWeight.Bold) }
-        TextButton(onClick = onDismiss) {
-            Text("Cancel", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-        }
     }
 }
 

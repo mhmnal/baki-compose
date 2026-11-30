@@ -3285,7 +3285,30 @@ private fun EntryDialog(
         }
     } else Modifier
 
-    BakiSheet(onDismiss = onDismiss) {
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                if (existing != null) {
+                    TextButton(onClick = { onDelete(existing) }) {
+                        Text("Delete", color = scheme.error, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Button(
+                    enabled = cents > 0 && dateValid,
+                    onClick = { onSave(type, cents, cat, note, date, odo.toIntOrNull()) },
+                    colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) {
+                    Text(
+                        if (existing == null) "Log it · RM ${rm(cents)}" else "Save it",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        },
+    ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -3417,21 +3440,6 @@ private fun EntryDialog(
                     } else null,
                     modifier = Modifier.fillMaxWidth(), colors = bakiFieldColors(),
                 )
-            if (existing != null) {
-                TextButton(onClick = { onDelete(existing) }) {
-                    Text("Delete", color = scheme.error, fontWeight = FontWeight.Bold)
-                }
-            }
-            Button(
-                enabled = cents > 0 && dateValid,
-                onClick = { onSave(type, cents, cat, note, date, odo.toIntOrNull()) },
-                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-            ) {
-                Text(
-                    if (existing == null) "Log it · RM ${rm(cents)}" else "Save it", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold) )
-            }
         }
 }
 
@@ -3517,7 +3525,38 @@ private fun ShiftDialog(
         shiftMetrics(probe, store.settings.profit, overheadPerHour(store, date.take(7)))
     }
 
-    BakiSheet(onDismiss = onDismiss) {
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                if (existing != null) {
+                    val truth = payoutTruth(existing)
+                    TextButton(onClick = { onPayouts(existing) }) {
+                        Text(
+                            if (truth.count == 0) "Add payout"
+                            else "Payouts (${truth.count}) · RM ${rm(truth.received)} received",
+                            color = scheme.primary, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    TextButton(onClick = { onDelete(existing) }) {
+                        Text("Delete shift", color = scheme.error, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Button(
+                    enabled = grossCents > 0 && hoursValue > 0 && dateValid && startValid,
+                    onClick = { onSave(date, start, hoursValue, kmValue, grossCents, centsFromDigits(extra), kmlValue, odoStart, odoEnd, reimbursed) },
+                    colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) {
+                    Text(
+                        if (existing == null) "Save shift" else "Save changes",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        },
+    ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -3654,26 +3693,6 @@ private fun ShiftDialog(
                         color = scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                 }
-            if (existing != null) {
-                val truth = payoutTruth(existing)
-                TextButton(onClick = { onPayouts(existing) }) {
-                    Text(
-                        if (truth.count == 0) "Add payout"
-                        else "Payouts (${truth.count}) · RM ${rm(truth.received)} received",
-                        color = scheme.primary, fontWeight = FontWeight.Bold,
-                    )
-                }
-                TextButton(onClick = { onDelete(existing) }) {
-                    Text("Delete shift", color = scheme.error, fontWeight = FontWeight.Bold)
-                }
-            }
-            Button(
-                enabled = grossCents > 0 && hoursValue > 0 && dateValid && startValid,
-                onClick = { onSave(date, start, hoursValue, kmValue, grossCents, centsFromDigits(extra), kmlValue, odoStart, odoEnd, reimbursed) },
-                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-            ) { Text(if (existing == null) "Save shift" else "Save changes", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold) ) }
         }
 }
 
@@ -3750,7 +3769,18 @@ private fun AddPayoutDialog(onDismiss: () -> Unit, onAdd: (Long) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var amountDigits by remember { mutableStateOf("") }
     val cents = centsFromDigits(amountDigits)
-    BakiSheet(onDismiss = onDismiss) {
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Button(
+                enabled = cents > 0,
+                onClick = { onAdd(cents) },
+                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+            ) { Text("Add RM ${rm(cents)}", fontWeight = FontWeight.Bold) }
+        },
+    ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -3788,12 +3818,6 @@ private fun AddPayoutDialog(onDismiss: () -> Unit, onAdd: (Long) -> Unit) {
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
             )
-            Button(
-                enabled = cents > 0, onClick = { onAdd(cents) },
-                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-            ) { Text("Add RM ${rm(cents)}", fontWeight = FontWeight.Bold) }
         }
 }
 
