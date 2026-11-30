@@ -85,6 +85,3 @@ actual object PlatformEffects {
     actual fun successFeedback() = Unit
 }
 
-/** No Monet on the desktop. */
-@androidx.compose.runtime.Composable
-actual fun rememberDynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme? = null

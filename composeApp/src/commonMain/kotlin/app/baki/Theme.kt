@@ -216,13 +216,6 @@ fun BakiTheme(
     }
 }
 
-/** Dynamic Material You scheme; null where the platform has no Monet. */
-@Composable
-expect fun rememberDynamicColorScheme(dark: Boolean): ColorScheme?
-
-/** Whether this device can offer the System colour source. */
-expect fun supportsDynamicColor(): Boolean
-
 /** Baki's fixed Oat & Pine light palette. */
 val BakiLightColors = lightColorScheme(
     primary = androidx.compose.ui.graphics.Color(0xFF0B331E),

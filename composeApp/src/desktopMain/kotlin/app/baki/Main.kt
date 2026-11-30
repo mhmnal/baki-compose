@@ -107,7 +107,6 @@ fun main(args: Array<String>) {
                     allowWrites = true,
                     storageEngine = "json",
                     themeMode = "dark",
-                    colorSource = "baki",
                 ),
             )
         }

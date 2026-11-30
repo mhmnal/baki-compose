@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.85.0 · **Updated:** 2026-11-30
+**Canon version:** 0.86.0 · **Updated:** 2026-11-30
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -286,7 +286,7 @@ Four fixed editions, each with light and dark:
 - **Slate & Brass** — brass edge, rust attention
 
 The board uses the edition face, ink and edge. Error/destructive remains a shared red family.
-Dynamic/wallpaper colour is no longer offered; editions are fixed.
+Dynamic/wallpaper colour is fully removed; editions are fixed.
 
 ## Desktop type
 
