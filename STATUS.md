@@ -9,10 +9,10 @@
 | Version | **0.79.0** |
 | versionCode | **283** |
 | APK | `dist/baki-compose-0.79.0.apk` · R8 |
-| SHA-256 | `5f7c83116405ee3add5b85f84d494b80540d0784d11291faee291e4b1b84515b` |
+| SHA-256 | `f7cdfdf9fb03463be6a11d263b8c548f3ccd1a241667bfbcb09de02aacc69e08` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.77.0 installed · 0.79.0 pending — no route at `192.168.1.25:36787` |
-| Desktop | 0.79.0 installed · pinned sheet footers |
+| Phone | 0.79.0 installed; sheet footers verified |
+| Desktop | 0.79.0 installed; sync lock fix |
 
 ## Design
 
