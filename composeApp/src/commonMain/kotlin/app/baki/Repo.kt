@@ -39,6 +39,7 @@ class BakiRepo(
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
+    private val syncMutex = Mutex()
     private var client = TrackerClient(initial.serverUrl, initial.serverToken)
 
     var config by mutableStateOf(initial)
@@ -147,15 +148,30 @@ class BakiRepo(
         }
     }
 
-    suspend fun sync(showProgress: Boolean = true) {
+    private data class PushPlan(
+        val snapshot: Store,
+        val deleted: List<String>,
+        val undelete: List<String>,
+        val depth: Int,
+        val updatedAt: String,
+    )
+
+    /**
+     * Network work never runs under [mutex]. A slow server must not make a local add wait.
+     * [syncMutex] only serializes sync passes; local mutations can proceed while a push is in flight.
+     */
+    suspend fun sync(showProgress: Boolean = true) = syncMutex.withLock {
+        syncLocked(showProgress)
+    }
+
+    private suspend fun syncLocked(showProgress: Boolean) {
         if (showProgress) status = "syncing"
-        // Push the durable operation outbox first. The full-store push below remains the fallback.
+        // Push the durable operation outbox first. This is outside the state mutex.
         if (config.allowWrites) {
             val pending = operationLog.pendingOutbox()
             if (pending.isNotEmpty()) {
                 try {
                     val accepted = client.pushOps(pending.take(100)).toSet()
-                    // Only compact a contiguous accepted prefix; a gap must stay for retry.
                     var acked: Long? = null
                     for (op in pending.sortedBy { it.seq }) {
                         if (op.id !in accepted) break
@@ -166,13 +182,13 @@ class BakiRepo(
                         if (operationLog.pendingCount() == 0) pendingPush = false
                     }
                 } catch (_: UnsupportedOperationException) {
-                    // Old server: fall through to the existing whole-store push.
+                    // Old server: fall through to the whole-store push.
                 } catch (e: Exception) {
                     lastError = e.message
                 }
             }
         }
-        // Pull outside the state mutex: an unreachable server must not freeze local writes.
+
         val remote = try {
             client.pull()
         } catch (e: Exception) {
@@ -180,40 +196,79 @@ class BakiRepo(
             lastError = e.message
             return
         }
+
+        var plan: PushPlan? = null
         mutex.withLock {
             try {
-                if (remote == null) {
-                    // 304: the server has nothing new, but our outbox may still hold local edits.
-                    // Keep the last conflict count; a 304 is not a new pull to clear it with.
-                    if (config.allowWrites && pendingPush) pushAll()
-                    runCatching { pushRoutes() }
-                    runCatching { pullRoutes(addDays(todayIso(), -45)) }
-                    status = "synced"
-                    lastError = null
-                    lastSyncAt = nowMillis()
-                    return@withLock
+                if (remote != null) {
+                    lastMergeConflicts = mergeReport(store, remote).total
+                    val merged = mergeStores(store, remote, keepLocalSettings = pendingPush)
+                    if (merged != store) {
+                        store = merged
+                        storage.save(store, markDirty = false)
+                    }
                 }
-                lastMergeConflicts = mergeReport(store, remote).total
-                val merged = mergeStores(store, remote, keepLocalSettings = pendingPush)
-                // no change means no disk write: serialising + encrypting the store is not free
-                // compare the whole store: a change that only touched bills, payments, statements or
-                // settings used to be merged and then discarded because the old test looked at four fields
-                val changed = merged != store
-                if (changed) {
-                    store = merged
-                    // A server merge is not a local edit; marking it dirty creates a push/SSE loop.
-                    storage.save(store, markDirty = false)
+                if (config.allowWrites && pendingPush) {
+                    val neededFees = store.entries.filter { it.cat == "grabfee" }.map { it.id }
+                    val resurrect = neededFees.filter { it in store.tomb.ids }
+                    plan = PushPlan(
+                        snapshot = store,
+                        deleted = store.tomb.ids.distinct(),
+                        undelete = resurrect,
+                        depth = operationLog.pendingCount(),
+                        updatedAt = store.updatedAt,
+                    )
                 }
-                // upload only when we hold something the server did not get last time
-                if (config.allowWrites && pendingPush) pushAll()
-                runCatching { pushRoutes() }
-                runCatching { pullRoutes(addDays(todayIso(), -45)) }
-                status = "synced"
-                lastError = null
-                lastSyncAt = nowMillis()
             } catch (e: Exception) {
                 status = if (store.entries.isEmpty() && store.shifts.isEmpty()) "offline" else "cached"
                 lastError = e.message
+                return@withLock
+            }
+        }
+
+        var pushError: String? = null
+        val pendingPlan = plan
+        if (pendingPlan != null) {
+            try {
+                val saved = client.push(
+                    pendingPlan.snapshot,
+                    deletedIds = pendingPlan.deleted,
+                    undeleteIds = pendingPlan.undelete,
+                )
+                mutex.withLock {
+                    val unchangedSinceSnapshot =
+                        store.updatedAt == pendingPlan.updatedAt &&
+                            operationLog.pendingCount() == pendingPlan.depth
+                    val merged = mergeStores(store, saved, keepLocalSettings = true)
+                    if (merged != store) store = merged
+                    if (pendingPlan.undelete.isNotEmpty()) {
+                        store = store.copy(tomb = store.tomb.copy(ids = store.tomb.ids - pendingPlan.undelete.toSet()))
+                    }
+                    storage.save(store, markDirty = false)
+                    // A local add during the push keeps its outbox entry; the next pass uploads it.
+                    if (unchangedSinceSnapshot) {
+                        operationLog.acknowledgeAll()
+                        pendingPush = false
+                    }
+                    lastPushAt = nowMillis()
+                }
+            } catch (e: Exception) {
+                pushError = e.message
+            }
+        }
+
+        // Route work is network/file IO; it must not sit under the state lock either.
+        runCatching { pushRoutes() }
+        runCatching { pullRoutes(addDays(todayIso(), -45)) }
+
+        mutex.withLock {
+            if (pushError != null) {
+                status = if (store.entries.isEmpty() && store.shifts.isEmpty()) "offline" else "cached"
+                lastError = pushError
+            } else {
+                status = "synced"
+                lastError = null
+                lastSyncAt = nowMillis()
             }
         }
     }
@@ -534,7 +589,8 @@ class BakiRepo(
         grossCents: Long, extraCents: Long = 0, note: String = "",
         odoStart: Double? = null, odoEnd: Double? = null,
         reimbursedTolls: Boolean = false,
-    ) = mutex.withLock {
+    ) {
+        mutex.withLock {
         if (blocked()) return@withLock
         if (!isValidIsoDate(date) || !isValidClock(start)) return@withLock
         val charge = draftCoverCharge(store, date, start)
@@ -547,15 +603,9 @@ class BakiRepo(
         val withShift = store.copy(shifts = store.shifts + shift, updatedAt = nowIso())
         store = recomputeCover(withShift).first
         storage.save(store)
-        try {
-            pushWithAllTombs()
-            storage.save(store, markDirty = false)
-            pendingPush = false
-            status = "synced"
-        } catch (e: Exception) {
-            status = "cached"
-            lastError = e.message
-        }
+    }
+    // Local write is committed; never hold the state lock waiting for the server.
+    scope.launch { runCatching { sync(showProgress = false) } }
     }
 
     fun startLive() {
@@ -1030,17 +1080,6 @@ class BakiRepo(
             store = store.copy(tomb = store.tomb.copy(ids = store.tomb.ids - resurrect.toSet()))
         }
         return saved
-    }
-
-    /** Full-store push used by the retry loop. */
-    private suspend fun pushAll() {
-        pushWithAllTombs()
-        storage.save(store, markDirty = false)
-        operationLog.acknowledgeAll()
-        pendingPush = false
-        status = "synced"
-        lastError = null
-        lastPushAt = nowMillis()
     }
 
     private suspend fun pushWithTombs(ids: List<String>) {

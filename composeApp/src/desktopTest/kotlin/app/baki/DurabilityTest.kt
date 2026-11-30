@@ -45,12 +45,15 @@ class DurabilityTest {
     }
 
     @Test
-    fun theRetryLoopPushesFullHistoryWithTombstones() {
+    fun syncNetworkWorkStaysOutsideTheStateLock() {
         val r = repo()
-        assertTrue(r.contains("private suspend fun pushAll()"), "a single retry-push path is required")
-        assertTrue(r.contains("deletedIds = deleted"), "deletions must travel with the retry push")
-        // both sync branches (304 and fresh data) go through pushAll, not an ad-hoc push
-        assertTrue(r.split("pushAll()").size - 1 >= 3, "sync branches do not both use pushAll")
+        assertTrue(r.contains("private val syncMutex = Mutex()"), "sync passes need their own mutex")
+        assertTrue(r.contains("suspend fun sync(showProgress: Boolean = true) = syncMutex.withLock"), "sync must be serialized separately")
+        assertTrue(r.contains("client.push(\n                    pendingPlan.snapshot"), "full push must use a snapshot")
+        assertTrue(r.contains("deleted = store.tomb.ids.distinct()"), "deletions must travel with the snapshot")
+        assertTrue(r.contains("// Route work is network/file IO; it must not sit under the state lock either."), "route IO must leave the lock")
+        assertTrue(r.contains("// A local add during the push keeps its outbox entry"), "concurrent local edits must stay pending")
+        assertTrue(!r.contains("private suspend fun pushAll()"), "the old under-lock push path must stay gone")
     }
 
     @Test

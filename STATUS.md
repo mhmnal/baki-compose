@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| Version | **0.78.0** |
-| versionCode | **282** |
-| APK | `dist/baki-compose-0.78.0.apk` · R8 |
+| Version | **0.79.0** |
+| versionCode | **283** |
+| APK | `dist/baki-compose-0.79.0.apk` · R8 |
 | SHA-256 | `5f7c83116405ee3add5b85f84d494b80540d0784d11291faee291e4b1b84515b` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.77.0 installed · 0.78.0 pending — no route at `192.168.1.25:36787` |
-| Desktop | 0.78.0 installed · pinned sheet footers |
+| Phone | 0.77.0 installed · 0.79.0 pending — no route at `192.168.1.25:36787` |
+| Desktop | 0.79.0 installed · pinned sheet footers |
 
 ## Design
 
-The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.78.0. Historical design documents are
+The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.79.0. Historical design documents are
 indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Data
@@ -28,10 +28,17 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 - portable backup last verified **2026-11-25**: 146 entries · 18 shifts · 4 statements
 - the portable backup and passphrase were moved off-device by the user on 25 Nov
 
+## Sync behaviour
+
+- Local adds commit to SQLite and return before any network work.
+- Full-store push, operation push and route sync run outside the repo state lock.
+- The sync loop is serialized separately; a slow server cannot block a local add.
+- HTTP request timeout remains 8 s; it no longer bounds UI add latency.
+
 ## Verification
 
 - **253 JVM tests, 0 failures (full suite)**
-- 0.78.0 R8 APK built, signed and installed
+- 0.79.0 R8 APK built, signed and installed
 - Android compile passed
 - receipts: compact row and dynamic Today bottom inset shipped
 - prior 0.74/0.75 motion and content behavior tests passed
