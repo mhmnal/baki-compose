@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| Version | **0.79.0** |
-| versionCode | **283** |
-| APK | `dist/baki-compose-0.79.0.apk` · R8 |
-| SHA-256 | `f7cdfdf9fb03463be6a11d263b8c548f3ccd1a241667bfbcb09de02aacc69e08` |
+| Version | **0.80.0** |
+| versionCode | **284** |
+| APK | `dist/baki-compose-0.80.0.apk` · R8 |
+| SHA-256 | `913e745f4ac9cf633f7443809c1fe9b96a131d0e82c50424acc1014ea1d730b5` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.79.0 installed; sheet footers verified |
-| Desktop | 0.79.0 installed; sync lock fix |
+| Phone | 0.80.0 installed; sheet footers verified |
+| Desktop | 0.80.0 installed; sync lock fix |
 
 ## Design
 
-The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.79.0. Historical design documents are
+The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.80.0. Historical design documents are
 indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Data
@@ -38,7 +38,7 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 ## Verification
 
 - **253 JVM tests, 0 failures (full suite)**
-- 0.79.0 R8 APK built, signed and installed
+- 0.80.0 R8 APK built, signed and installed
 - Android compile passed
 - receipts: compact row and dynamic Today bottom inset shipped
 - prior 0.74/0.75 motion and content behavior tests passed
