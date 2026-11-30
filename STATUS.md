@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| Version | **0.84.0** |
-| versionCode | **288** |
-| APK | `dist/baki-compose-0.84.0.apk` · R8 |
+| Version | **0.85.0** |
+| versionCode | **289** |
+| APK | `dist/baki-compose-0.85.0.apk` · R8 |
 | SHA-256 | `e298cde0a5320c555b92438f8b045ade22260649fce40ccb2d559786b061636a` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.84.0 installed; weekly audit verified |
-| Desktop | 0.84.0 installed; audit spread build-verified |
+| Phone | 0.85.0 installed; weekly audit verified |
+| Desktop | 0.85.0 installed; audit spread build-verified |
 
 ## Design
 
-The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.84.0. Historical design documents are
+The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.85.0. Historical design documents are
 indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Data
@@ -38,7 +38,7 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 ## Verification
 
 - **253 JVM tests, 0 failures (full suite)**
-- 0.84.0 R8 APK built, signed and installed
+- 0.85.0 R8 APK built, signed and installed
 - Android compile passed
 - receipts: compact row and dynamic Today bottom inset shipped
 - prior 0.74/0.75 motion and content behavior tests passed
