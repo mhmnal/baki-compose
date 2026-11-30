@@ -99,6 +99,22 @@ actual object PlatformEffects {
         }.getOrDefault(false)
     }
 
+    actual fun portableBackupExists(): Boolean {
+        val ctx = AppCtx.ctx ?: return false
+        return runCatching {
+            val resolver = ctx.contentResolver
+            val projection = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME)
+            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+            resolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                arrayOf("%baki-%backup%"),
+                null,
+            )?.use { c -> c.moveToFirst() } ?: false
+        }.getOrDefault(false)
+    }
+
     actual fun dataChanged() { AppCtx.ctx?.let { BakiWidget.refresh(it); BakiLiveWidget.refresh(it) } }
     actual fun log(msg: String) { android.util.Log.i("BakiLive", msg) }
     actual fun haptic(kind: Haptic) {

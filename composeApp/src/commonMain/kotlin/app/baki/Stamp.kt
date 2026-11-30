@@ -38,13 +38,14 @@ fun BakiStamp(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val board = LocalBakiBoard.current
     val fill = when (tone) {
-        StampTone.Lime -> BakiBoardEdge
+        StampTone.Lime -> board.edge
         StampTone.Outline -> scheme.surface.copy(alpha = 0.55f)
         StampTone.Pine -> scheme.primary
     }
     val ink = when (tone) {
-        StampTone.Lime -> BakiCover
+        StampTone.Lime -> board.face
         StampTone.Outline -> scheme.onSurfaceVariant
         StampTone.Pine -> scheme.onPrimary
     }

@@ -1415,6 +1415,14 @@ class BakiRepo(
         PlatformEffects.tapFeedback()
     }
 
+    fun setEdition(id: String) {
+        val clean = BakiEdition.from(id).id
+        config = config.copy(edition = clean)
+        saveConfig(config)
+        PlatformEffects.tapFeedback()
+        ActionFeedback.show("${BakiEdition.from(clean).label} saved")
+    }
+
     fun setColorSource(source: String) {
         val clean = if (source == "baki") "baki" else "wallpaper"
         config = config.copy(colorSource = clean)

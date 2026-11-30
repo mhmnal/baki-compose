@@ -63,6 +63,13 @@ actual object PlatformEffects {
     actual fun log(msg: String) = println(msg)
     actual fun dataChanged() = Unit
 
+    actual fun portableBackupExists(): Boolean = runCatching {
+        val home = java.io.File(System.getProperty("user.home"))
+        listOf(java.io.File(home, "Downloads"), home).any { dir ->
+            dir.listFiles()?.any { it.isFile && it.name.startsWith("baki-") && it.name.contains("backup") } == true
+        }
+    }.getOrDefault(false)
+
     actual fun exportFile(name: String, mime: String, content: String): Boolean {
         return runCatching {
             val home = java.io.File(System.getProperty("user.home"))

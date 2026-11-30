@@ -125,7 +125,7 @@ fun App(repo: BakiRepo = remember { BakiRepo() }) {
     BakiPrivacy.discreet = repo.config.discreet
     BakiTheme(
         mode = repo.config.themeMode,
-        colorSource = repo.config.colorSource,
+        edition = repo.config.edition,
         highContrast = repo.config.highContrast,
         reducedMotion = repo.config.reducedMotion,
     ) {
@@ -892,6 +892,7 @@ private fun QuickMenuItem(label: String, icon: ImageVector, onClick: () -> Unit)
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecified, size: Int = 46) {
+    val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
         Spacer(Modifier.height(Space.s))
@@ -902,9 +903,9 @@ private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecifi
                 fontFamily = archivoVariableFontFamily(800, 75f),
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
-                background = BakiCover,
-                ink = BakiCoverInk,
-                decimalInk = BakiCoverInk.copy(alpha = 0.78f),
+                background = board.face,
+                ink = board.ink,
+                decimalInk = board.ink.copy(alpha = 0.78f),
                 largeText = false,
                 height = 180.dp,
                 description = label.lowercase(),
@@ -2650,37 +2651,27 @@ private fun MoreScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(Space.s))
-        if (supportsDynamicColor()) {
-            Text(
-                "Colour source",
-                color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            )
-            Spacer(Modifier.height(Space.xs))
-            ConnectedChoiceGroup(
-                options = listOf("System", "Baki"),
-                selected = if (repo.config.colorSource == "baki") "Baki" else "System",
-                onSelect = { repo.setColorSource(if (it == "Baki") "baki" else "wallpaper") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                if (repo.config.colorSource == "baki") "Roast & Pine: espresso, matcha and terracotta."
-                else "System uses Material You. Roast & Pine is the fixed fallback.",
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-            )
-            if (repo.config.colorSource == "baki") {
-                Spacer(Modifier.height(Space.s))
-                SwitchRow(
-                    title = "High contrast",
-                    sub = if (repo.config.highContrast) "stronger text and outlines" else "standard contrast",
-                    checked = repo.config.highContrast,
-                ) { repo.setHighContrast(it) }
-            }
-        } else {
-            Text(
-                "Baki fixed colours are in use — dynamic colour isn't available on this device.",
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        Text(
+            "Edition",
+            color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+        )
+        Spacer(Modifier.height(Space.xs))
+        ConnectedChoiceGroup(
+            options = BakiEdition.entries.map { it.short },
+            selected = BakiEdition.from(repo.config.edition).short,
+            onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            BakiEdition.from(repo.config.edition).label + " · fixed light and dark palettes.",
+            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(Space.s))
+        SwitchRow(
+            title = "High contrast",
+            sub = if (repo.config.highContrast) "stronger text and outlines" else "standard contrast",
+            checked = repo.config.highContrast,
+        ) { repo.setHighContrast(it) }
         Spacer(Modifier.height(Space.l))
         SectionTitle("MOTION")
         Spacer(Modifier.height(Space.s))

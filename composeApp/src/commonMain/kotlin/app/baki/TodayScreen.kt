@@ -680,6 +680,7 @@ fun RowCardIcon(
 
 @Composable
 private fun TodayCover(cents: Long, reducedMotion: Boolean, largeText: Boolean, description: String) {
+    val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
         BakiCoverBoard(Modifier.fillMaxWidth()) {
             HeroAmount(
@@ -687,8 +688,8 @@ private fun TodayCover(cents: Long, reducedMotion: Boolean, largeText: Boolean, 
                 fontFamily = archivoVariableFontFamily(800, 75f),
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
-                background = BakiCover, ink = BakiCoverInk,
-                decimalInk = BakiCoverInk.copy(alpha = 0.78f), largeText = largeText,
+                background = board.face, ink = board.ink,
+                decimalInk = board.ink.copy(alpha = 0.78f), largeText = largeText,
                 height = if (largeText) null else 180.dp,
                 description = description,
                 modifier = Modifier.fillMaxWidth(),

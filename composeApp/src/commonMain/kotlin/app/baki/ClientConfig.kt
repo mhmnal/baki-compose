@@ -17,8 +17,10 @@ data class ClientConfig(
     val allowWrites: Boolean = false,
     /** "auto" | "light" | "dark" — the web app's Auto/Light/Dark selector. */
     val themeMode: String = "auto",
-    /** "wallpaper" | "baki" — System Material You or Baki's fixed Roast & Pine palette. */
+    /** "wallpaper" | "baki" — legacy; persisted editions replace this. */
     val colorSource: String = "baki",
+    /** "oat" | "bone" | "clay" | "slate". */
+    val edition: String = "oat",
     /** Stronger outlines and text contrast for the fixed Baki palette. */
     val highContrast: Boolean = false,
     /** Opt-in: upload sealed traces so the desk can review them. Off by default. */

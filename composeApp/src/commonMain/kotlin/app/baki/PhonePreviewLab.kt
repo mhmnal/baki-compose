@@ -35,7 +35,7 @@ fun PhonePreviewPhone(repo: BakiRepo) {
 fun PhonePreviewControls(repo: BakiRepo) {
     BakiTheme(
         mode = repo.config.themeMode,
-        colorSource = repo.config.colorSource,
+        edition = repo.config.edition,
         highContrast = repo.config.highContrast,
         reducedMotion = repo.config.reducedMotion,
     ) {
@@ -77,8 +77,8 @@ fun PhonePreviewControls(repo: BakiRepo) {
             )
             ConnectedChoiceGroup(
                 options = listOf("System", "Baki"),
-                selected = if (repo.config.colorSource == "baki") "Baki" else "System",
-                onSelect = { repo.setColorSource(if (it == "Baki") "baki" else "wallpaper") },
+                selected = BakiEdition.from(repo.config.edition).short,
+                onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

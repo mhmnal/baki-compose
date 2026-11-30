@@ -1337,10 +1337,11 @@ internal fun DeskSettings(repo: BakiRepo) {
             )
             Spacer(Modifier.height(Space.s))
             ConnectedChoiceGroup(
-                options = listOf("System", "Baki"),
-                selected = if (repo.config.colorSource == "baki") "Baki" else "System",
-                onSelect = { repo.setColorSource(if (it == "Baki") "baki" else "wallpaper") },
+                options = BakiEdition.entries.map { it.short },
+                selected = BakiEdition.from(repo.config.edition).short,
+                onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
             )
+            Text(BakiEdition.from(repo.config.edition).label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

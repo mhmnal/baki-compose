@@ -63,6 +63,7 @@ class CoverShape(private val cut: Dp = 26.dp) : Shape {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BakiSeal(modifier: Modifier = Modifier) {
+    val board = LocalBakiBoard.current
     val reduceMotion = LocalReducedMotion.current
     var pressed by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(reduceMotion) {
@@ -90,11 +91,11 @@ fun BakiSeal(modifier: Modifier = Modifier) {
     }) {
         Box(
             Modifier.matchParentSize().clip(MaterialShapes.SoftBurst.toShape())
-                .background(BakiCoverInk.copy(alpha = 0.30f)),
+                .background(board.ink.copy(alpha = 0.30f)),
         )
         Box(
             Modifier.matchParentSize().padding(3.dp).clip(MaterialShapes.SoftBurst.toShape())
-                .background(BakiCoverInk.copy(alpha = 0.90f)),
+                .background(board.ink.copy(alpha = 0.90f)),
         )
     }
 }
@@ -102,6 +103,7 @@ fun BakiSeal(modifier: Modifier = Modifier) {
 /** Cut-corner pine board with one lime board edge showing at the right and bottom. */
 @Composable
 fun BakiCoverBoard(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val board = LocalBakiBoard.current
     val reduceMotion = LocalReducedMotion.current
     var edgeSettled by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(reduceMotion) {
@@ -121,10 +123,10 @@ fun BakiCoverBoard(modifier: Modifier = Modifier, content: @Composable BoxScope.
         val shape = CoverShape()
         Box(
             Modifier.matchParentSize().offset(edgeOffset.dp, edgeOffset.dp)
-                .clip(shape).background(BakiBoardEdge),
+                .clip(shape).background(board.edge),
         )
         Box(
-            Modifier.fillMaxWidth().clip(shape).background(BakiCover),
+            Modifier.fillMaxWidth().clip(shape).background(board.face),
             content = content,
         )
     }
