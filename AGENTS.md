@@ -5,14 +5,14 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 30 November 2026
 
 ```text
-Version       0.80.0
-Code          284
+Version       0.82.0
+Code          286
 Tests         253, 0 failures (full suite)
-R8 APK        dist/baki-compose-0.80.0.apk
-SHA-256       913e745f4ac9cf633f7443809c1fe9b96a131d0e82c50424acc1014ea1d730b5
+R8 APK        dist/baki-compose-0.82.0.apk
+SHA-256       e298cde0a5320c555b92438f8b045ade22260649fce40ccb2d559786b061636a
 Unminified    not built; R8 APK is the release
-Phone         0.80.0 installed; plates/empties/action tab
-Desktop       0.80.0 installed; plates/empties/action tab
+Phone         0.82.0 installed; weekly audit verified
+Desktop       0.82.0 installed; audit spread build-verified
 ```
 
 Standing decisions:
@@ -168,7 +168,8 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Build the Weekly Audit page and desktop audit spread.
+1. Trial Weekly Audit on phone: open, closed, quick-close paths.
+2. Visually verify desktop Audit spread (synthetic clicks blocked).
 2. Mark or unlink Celcomdigi’s remaining payment.
 3. Run a 6+ hour shift soak with screen off.
 4. Decide whether to release G6 write-path retirement.
