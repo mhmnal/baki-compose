@@ -11,7 +11,7 @@ Tests         259, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.88.1.apk (signed)
 Unminified    not built; R8 APK is the release
 Phone         0.88.1 installed (code 293), device audit passed
-Desktop       0.86.0 installed; 0.88.0 app image built, not installed
+Desktop       0.88.1 installed (0.86.0 backup kept)
 ```
 
 Standing decisions:

@@ -12,7 +12,7 @@
 | SHA-256 | `97ca8e8b57317fb0fbedfec97a21c78e7eae3879d2aeafc05735ccb8f55ce8c4` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
 | Phone | **0.88.1 installed** (code 293); device audit passed |
-| Desktop | 0.86.0 installed; 0.88.0 app image built at `composeApp/build/compose/binaries/main/app` |
+| Desktop | **0.88.1 installed**; 0.86.0 kept at `~/.local/opt/baki-0.86.0-backup-20261202` |
 
 ## Changed in 0.88.1
 
@@ -70,7 +70,7 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
   Month in Ink, the More/Data Health backup copy and the XL receipt headers checked in both palettes
 - Android compile and R8 release build passed; 0.88.0 APK signed with the Baki release key
 - Phone install verified over wireless adb (Nothing A059); app launched to Today with live data
-- Desktop image built but not installed
+- Desktop app image installed and relaunched; jar hash matches the 0.88.1 build
 
 
 ## Next gates
