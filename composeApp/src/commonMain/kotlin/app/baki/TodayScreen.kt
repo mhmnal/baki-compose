@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -133,6 +134,14 @@ fun TodayScreen(
     val shifts = remember(store, day) { shiftsOn(store, day) }
     val cfg = store.settings.profit
     val live = repo.live
+    // One live moment: the seal breathes while a shift runs, then stamps when it stops.
+    var hadLive by remember { mutableStateOf(live != null) }
+    var stampKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(live) {
+        val now = live != null
+        if (hadLive && !now) stampKey++
+        hadLive = now
+    }
     val shift = shifts.maxByOrNull { it.updated }
     val paidUntil = coverPaidUntil(store)
     var shiftExpanded by remember(day) { mutableStateOf(false) }
@@ -170,6 +179,8 @@ fun TodayScreen(
                         reducedMotion = repo.config.reducedMotion,
                         largeText = true,
                         description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
+                        live = live != null && day == today,
+                        stampKey = stampKey,
                     )
                     Text(
                         "recorded net · running costs and payouts are separate",
@@ -184,6 +195,8 @@ fun TodayScreen(
                         reducedMotion = repo.config.reducedMotion,
                         largeText = false,
                         description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
+                        live = live != null && day == today,
+                        stampKey = stampKey,
                     )
                     Text(
                         "recorded net · running costs and payouts are separate",
@@ -679,7 +692,14 @@ fun RowCardIcon(
 }
 
 @Composable
-private fun TodayCover(cents: Long, reducedMotion: Boolean, largeText: Boolean, description: String) {
+private fun TodayCover(
+    cents: Long,
+    reducedMotion: Boolean,
+    largeText: Boolean,
+    description: String,
+    live: Boolean = false,
+    stampKey: Int = 0,
+) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
         BakiCoverBoard(Modifier.fillMaxWidth()) {
@@ -694,7 +714,7 @@ private fun TodayCover(cents: Long, reducedMotion: Boolean, largeText: Boolean, 
                 description = description,
                 modifier = Modifier.fillMaxWidth(),
             )
-            BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+            BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m), live = live, stampKey = stampKey)
         }
         Spacer(Modifier.height(6.dp))
     }

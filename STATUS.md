@@ -6,13 +6,20 @@
 
 | | |
 |---|---|
-| Version | **0.89.2** |
-| versionCode | **296** |
-| APK | `dist/baki-compose-0.89.2.apk` · R8 |
-| SHA-256 | `1ffa34c5541b38109a6c48078b4cbf74662376c43c6d406d3220fba60c06e79f` |
+| Version | **0.90.0** |
+| versionCode | **297** |
+| APK | `dist/baki-compose-0.90.0.apk` · R8 |
+| SHA-256 | `e8d43a414f939d410e18609b66b390a4fc3d89a0437d860dd734a5acc92ddfd4` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.89.2 installed** (code 296); menu + scrim verified on device |
-| Desktop | **0.89.2 installed**; older installs kept as backups |
+| Phone | **0.90.0 installed** (code 297) |
+| Desktop | **0.90.0 installed**; older installs kept as backups |
+
+## Changed in 0.90.0
+
+- **One live moment on Today.** While a shift runs, the cover seal breathes (1.00 → 1.06, 2.2 s,
+  reverse); when the shift stops it stamps back in (1.55 → 1 on a spring, alpha 0.2 → 1). Motion only
+  — no colour, no extra chrome. Reduced motion keeps it still.
+- The seal is shared with Spend/Shifts covers; the default stays inert, so only Today moves.
 
 ## Changed in 0.89.2
 

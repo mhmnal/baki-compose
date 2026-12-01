@@ -11,8 +11,10 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -21,7 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -62,7 +69,11 @@ class CoverShape(private val cut: Dp = 26.dp) : Shape {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BakiSeal(modifier: Modifier = Modifier) {
+fun BakiSeal(
+    modifier: Modifier = Modifier,
+    live: Boolean = false,
+    stampKey: Int = 0,
+) {
     val board = LocalBakiBoard.current
     val reduceMotion = LocalReducedMotion.current
     var pressed by remember { mutableStateOf(reduceMotion) }
@@ -84,10 +95,39 @@ fun BakiSeal(modifier: Modifier = Modifier) {
         animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "coverSealAlpha",
     )
+    // While a shift runs the seal breathes; when it stops, the stamp lands again.
+    val breath: State<Float> = if (live && !reduceMotion) {
+        rememberInfiniteTransition(label = "liveSeal").animateFloat(
+            initialValue = 1f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "liveSealBreath",
+        )
+    } else {
+        remember { mutableStateOf(1f) }
+    }
+    val stampScale = remember { Animatable(1f) }
+    val stampAlpha = remember { Animatable(1f) }
+    LaunchedEffect(stampKey) {
+        if (stampKey > 0 && !reduceMotion) {
+            stampScale.snapTo(1.55f)
+            stampAlpha.snapTo(0.2f)
+            launch {
+                stampScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.5f, stiffness = 420f),
+                )
+            }
+            stampAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+        }
+    }
     Box(modifier.size(28.dp).graphicsLayer {
-        scaleX = sealScale
-        scaleY = sealScale
-        alpha = sealAlpha
+        scaleX = sealScale * breath.value * stampScale.value
+        scaleY = sealScale * breath.value * stampScale.value
+        alpha = sealAlpha * stampAlpha.value
     }) {
         Box(
             Modifier.matchParentSize().clip(MaterialShapes.SoftBurst.toShape())
