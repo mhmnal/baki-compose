@@ -167,7 +167,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Install the 0.88.0 desktop image when asked.
+1. Remove `~/.local/opt/baki-0.86.0-backup-20261202` once 0.88.1 has run for a few days.
 2. Finish the full TalkBack and desktop keyboard/focus audit.
 3. Automatic portable backup (the missing-file state is reported honestly now, but nothing recreates it).
 4. Review the desktop type scale at 1080 and 1440.
