@@ -8,9 +8,11 @@
 |---|---|
 | Version | **0.88.0** |
 | versionCode | **292** |
-| APK | not built for 0.88.0; `dist/baki-compose-0.86.0.apk` is the installed build |
-| Phone | 0.86.0 installed; weekly audit verified |
-| Desktop | 0.86.0 installed; audit spread build-verified |
+| APK | `dist/baki-compose-0.88.0.apk` · R8 |
+| SHA-256 | `dcf6940f675909fd1ffb97dc11b7ac9aa6615372bba2601cb05ca90f115da58f` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Phone | 0.86.0 installed; 0.88.0 APK built and signed, not installed |
+| Desktop | 0.86.0 installed; 0.88.0 not packaged yet |
 
 ## Changed in 0.88.0
 
@@ -60,8 +62,9 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 - **259 JVM tests, 0 failures (full suite)**
 - Preview rendered dark/light, phone, phone-xl (1.6×) and desk (`composeApp/build/preview/`); sparse
   Month in Ink, the More/Data Health backup copy and the XL receipt headers checked in both palettes
-- Android compile not run this pass; no APK built, signed or installed
-- Existing 0.86.0 remains on phone and desktop
+- Android compile and R8 release build passed; 0.88.0 APK signed with the Baki release key
+- Nothing installed on phone or desktop this pass
+
 
 ## Next gates
 
