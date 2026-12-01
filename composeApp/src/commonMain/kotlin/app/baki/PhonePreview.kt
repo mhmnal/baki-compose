@@ -24,6 +24,7 @@ object PhonePreview {
     /** Open the quick-action menu for a capture; inert unless a preview harness sets it. */
     var menuOpen: Boolean = false
 
+
     /** Expressive, standard, or a deliberately slower lab scheme. */
     var motionMode: String by androidx.compose.runtime.mutableStateOf("expressive")
 

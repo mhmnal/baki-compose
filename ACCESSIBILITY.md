@@ -1,6 +1,6 @@
 # Accessibility
 
-Updated 2026-12-02 for **0.90.0**. Two surfaces with different constraints: the desk is a custom
+Updated 2026-12-02 for **0.91.0**. Two surfaces with different constraints: the desk is a custom
 canvas, the phone is Material 3. Accessibility is enforced where tests can prove it and documented
 honestly where they cannot.
 

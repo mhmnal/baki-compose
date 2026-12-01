@@ -210,12 +210,25 @@ All Summary information sections use one plate:
 
 ## Action tab in the dock
 
-- 48 dp action tab, 16 dp rounded, filled primary — no cut corner inside the dock
+- 48 dp action tab, 16 dp rounded, filled primary
 - pine in light, mint in dark; cream/on-colour plus
 - the sixth slot of the bottom dock on phones; never floats over a record
+- seated in a 4 dp transparent moat punched through the dock, so content passes behind the seam
+- the dock is flat: no elevation shadow; the moat is the depth cue
+- the moat is chrome and swallows taps; it never falls through to the ledger
 - shown on every tab; absent in read-only mode, during a live shift, or while a sheet is open
-- opens the existing three-action menu above the dock
+- opens the action slip above the dock
 - no 96 dp expressive FAB
+
+## Action slip
+
+The quick-action menu is a slip, not a stack of cards:
+
+- 16 dp rounded `primaryContainer` surface, max 300 dp wide
+- `/ QUICK ENTRY` header in Plex Mono, dashed rules between rows
+- Plex Mono labels; rows 52 dp; press squish and a right-to-left stagger (70/35/0 ms)
+- blooms from the tab's bottom-right corner over a 28% scrim
+- paper typography only, never the paper material
 
 ## Open blanks
 
@@ -255,9 +268,10 @@ Bills and Weekly Statement empty states are open ruled blanks, not cards:
 - the snackbar sits above the measured dock, not under it
 - dock labels keep one line and cap their effective size at 1.8× type
 - the action tab is 48 dp at every type size, inset 14 dp from the dock's right edge
-- the cut corner stays with the cover board; docked action chrome is rounded
+- the cut corner stays with the cover board; the dock is flat and carries no shadow
 - the end-of-list inset guarantees the last record clears the dock
-- the menu opens above the dock; it never covers a record
+- the menu opens above the dock; it never covers a record while closed
+- the moat is chrome and swallows taps
 
 ## XL behaviour
 

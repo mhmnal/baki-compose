@@ -279,7 +279,6 @@ private fun AppContent(repo: BakiRepo) {
             if (!repo.readOnly && repo.live == null) {
                 { QuickActionTab(open = addMenuOpen, onClick = { addMenuOpen = !addMenuOpen }) }
             } else null
-
         // ---- level 1: the app itself. The modal sheet owns the standard MD3 scrim. ----
         Box(Modifier.fillMaxSize()) {
 
@@ -492,31 +491,27 @@ private fun AppContent(repo: BakiRepo) {
                     transformOrigin = TransformOrigin(1f, 1f),
                 ) + slideOutVertically(tween(140)) { it / 3 },
             ) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(Space.m),
-                    modifier = Modifier.widthIn(max = 280.dp).padding(bottom = Space.m),
-                ) {
-                    QuickMenuItem("Add spending", BakiIcons.Receipt, staggerMs = 70) {
+                QuickActionsMenu(
+                    onSpending = {
                         addMenuOpen = false
                         editingEntry = null
                         entryType = "expense"
                         presetCat = null
                         adding = 2
-                    }
-                    QuickMenuItem("Add income", BakiIcons.Wallet, staggerMs = 35) {
+                    },
+                    onIncome = {
                         addMenuOpen = false
                         editingEntry = null
                         entryType = "income"
                         presetCat = null
                         adding = 2
-                    }
-                    QuickMenuItem("Log shift", BakiIcons.Car) {
+                    },
+                    onShift = {
                         addMenuOpen = false
                         editingShift = null
                         adding = 3
-                    }
-                }
+                    },
+                )
             }
         }
     }
@@ -876,9 +871,41 @@ fun Header(repo: BakiRepo) {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun QuickMenuItem(
+private fun QuickActionsMenu(
+    onSpending: () -> Unit,
+    onIncome: () -> Unit,
+    onShift: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+        shadowElevation = 6.dp,
+        modifier = Modifier.widthIn(max = 300.dp),
+    ) {
+        Column(Modifier.padding(vertical = Space.xs)) {
+            Text(
+                "/ QUICK ENTRY",
+                color = scheme.onPrimaryContainer.copy(alpha = 0.65f),
+                fontFamily = LocalBakiMono.current,
+                letterSpacing = 1.1.sp,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs),
+            )
+            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
+            SlipAction("Add spending", BakiIcons.Receipt, staggerMs = 70, onClick = onSpending)
+            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
+            SlipAction("Add income", BakiIcons.Wallet, staggerMs = 35, onClick = onIncome)
+            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
+            SlipAction("Log shift", BakiIcons.Car, onClick = onShift)
+        }
+    }
+}
+
+@Composable
+private fun SlipAction(
     label: String,
     icon: ImageVector,
     staggerMs: Long = 0,
@@ -897,42 +924,42 @@ private fun QuickMenuItem(
     val enter by animateFloatAsState(
         targetValue = if (shown) 1f else 0.75f,
         animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
-        label = "menuItemEnter",
+        label = "slipItemEnter",
     )
     val press by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
         animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
-        label = "menuItemPress",
+        label = "slipItemPress",
     )
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        shadowElevation = 4.dp,
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = enter * press
+                scaleY = enter * press
+                transformOrigin = TransformOrigin(1f, 1f)
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    onClick()
+                },
+            )
+            .heightIn(min = 52.dp)
+            .padding(horizontal = Space.m, vertical = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
     ) {
-        Row(
-            Modifier
-                .graphicsLayer {
-                    scaleX = enter * press
-                    scaleY = enter * press
-                    transformOrigin = TransformOrigin(1f, 1f)
-                }
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = {
-                        PlatformEffects.haptic(Haptic.Tick)
-                        onClick()
-                    },
-                )
-                .heightIn(min = 56.dp)
-                .padding(start = Space.m, end = Space.xl, top = Space.s, bottom = Space.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.m),
-        ) {
-            Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(IconSize.bar))
-            Text(label, color = scheme.onPrimaryContainer, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-        }
+        Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(IconSize.row))
+        Text(
+            label,
+            color = scheme.onPrimaryContainer,
+            fontFamily = LocalBakiMono.current,
+            letterSpacing = 0.6.sp,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        )
     }
 }
 

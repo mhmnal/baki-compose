@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -43,6 +60,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
@@ -62,13 +80,45 @@ fun BakiBottomNavigation(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurfaceVariant,
-        shadowElevation = 8.dp,
-    ) {
+    val hasAction = action != null
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)) {
+        // The pill is drawn here so the action tab can sit in a genuinely transparent moat.
+        Box(
+            Modifier.matchParentSize()
+                .then(
+                    if (hasAction) {
+                        Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    } else {
+                        Modifier
+                    },
+                )
+                .drawBehind {
+                    drawRoundRect(
+                        color = scheme.surfaceContainerHigh,
+                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                    )
+                    if (hasAction) {
+                        val gap = 4.dp.toPx()
+                        val tab = 48.dp.toPx()
+                        val inset = 14.dp.toPx()
+                        val moat = tab + gap * 2f
+                        drawRoundRect(
+                            color = Color.Transparent,
+                            topLeft = Offset(
+                                x = size.width - inset - tab - gap,
+                                y = (size.height - moat) / 2f,
+                            ),
+                            size = Size(moat, moat),
+                            cornerRadius = CornerRadius(16.dp.toPx() + gap, 16.dp.toPx() + gap),
+                            blendMode = BlendMode.Clear,
+                        )
+                    }
+                }
+                // The moat is chrome: a tap there must not reach the ledger behind it.
+                .pointerInput(hasAction) {
+                    if (hasAction) detectTapGestures { }
+                },
+        )
         Row(
             Modifier.fillMaxWidth().height(78.dp).padding(horizontal = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
@@ -83,7 +133,6 @@ fun BakiBottomNavigation(
                     modifier = Modifier.weight(1f),
                 )
             }
-            // Sixth slot: the action tab is chrome that lives in the dock, never over a record.
             if (action != null) {
                 Spacer(Modifier.width(Space.xs))
                 Box(

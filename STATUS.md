@@ -6,13 +6,25 @@
 
 | | |
 |---|---|
-| Version | **0.90.0** |
-| versionCode | **297** |
-| APK | `dist/baki-compose-0.90.0.apk` · R8 |
-| SHA-256 | `e8d43a414f939d410e18609b66b390a4fc3d89a0437d860dd734a5acc92ddfd4` |
+| Version | **0.91.0** |
+| versionCode | **298** |
+| APK | `dist/baki-compose-0.91.0.apk` · R8 |
+| SHA-256 | `f0572c0c81eec801b031c8d28eebba7e6e71772108319821497fca6babf229cb` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.90.0 installed** (code 297) |
-| Desktop | **0.90.0 installed**; older installs kept as backups |
+| Phone | **0.91.0 installed** (code 298); moat, tap guard and slip verified |
+| Desktop | **0.91.0 installed**; older installs kept as backups |
+
+## Changed in 0.91.0
+
+- **Transparent moat.** The action tab sits in a 4 dp hole punched through the dock with
+  `BlendMode.Clear`; ledger content passes behind the seam. The moat consumes taps so it can never
+  open a receipt underneath.
+- **Action slip.** The menu is a receipt-style slip: `/ QUICK ENTRY`, mono labels, dashed rules,
+  staggered rows, press squish, over the existing 28% scrim.
+- **The dock is flat.** A `Surface` with a transparent colour plus elevation drew a shadow slab over
+  the fill on Android — caught on device, not in preview. The pill is drawn directly and carries no
+  shadow; the moat provides the depth.
+- 256 tests, 0 failures.
 
 ## Changed in 0.90.0
 
