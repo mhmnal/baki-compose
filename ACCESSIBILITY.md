@@ -1,6 +1,6 @@
 # Accessibility
 
-Updated 2026-12-02 for **0.88.0**. Two surfaces with different constraints: the desk is a custom
+Updated 2026-12-02 for **0.88.1**. Two surfaces with different constraints: the desk is a custom
 canvas, the phone is Material 3. Accessibility is enforced where tests can prove it and documented
 honestly where they cannot.
 
@@ -24,7 +24,9 @@ Run them with `./scripts/test-safe.sh :composeApp:desktopTest`.
 ## Phone
 
 - **48 dp targets.** `Control.primary` / `Control.secondary` are asserted; the header privacy toggle is
-  a 48 dp target around a 40 dp disc; the action tab is 64 dp; dock items are 56 dp tall.
+  a 48 dp target around a 40 dp disc; the action tab is 64 dp; dock items are 56 dp tall. Bill row
+  actions and Spend's repeat chips were 30–40 dp on a real device and are now 48 dp, re-measured with
+  `uiautomator dump` on 0.88.1.
 - **Ledger rows are operable without gestures.** `RowCard` exposes `Open`, `Edit`, `Delete` and any
   trailing action as custom accessibility actions, plus one spoken description (title, amount, action).
   Today rows and payout rows carry the same pattern. Swipe and long-press remain shortcuts, not the

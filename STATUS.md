@@ -6,13 +6,19 @@
 
 | | |
 |---|---|
-| Version | **0.88.0** |
-| versionCode | **292** |
-| APK | `dist/baki-compose-0.88.0.apk` · R8 |
-| SHA-256 | `dcf6940f675909fd1ffb97dc11b7ac9aa6615372bba2601cb05ca90f115da58f` |
+| Version | **0.88.1** |
+| versionCode | **293** |
+| APK | `dist/baki-compose-0.88.1.apk` · R8 |
+| SHA-256 | `97ca8e8b57317fb0fbedfec97a21c78e7eae3879d2aeafc05735ccb8f55ce8c4` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.88.0 installed** (code 292); launched, no crash |
+| Phone | **0.88.1 installed** (code 293); device audit passed |
 | Desktop | 0.86.0 installed; 0.88.0 app image built at `composeApp/build/compose/binaries/main/app` |
+
+## Changed in 0.88.1
+
+- **48 dp touch targets on the device audit.** Bill row actions (`Mark paid`, `Link`) measured
+  30 dp and Spend's repeat chips 40 dp on a real phone. Both are now 48 dp; re-measured on the
+  device at 86x48, 58x48 and 48 dp respectively.
 
 ## Changed in 0.88.0
 

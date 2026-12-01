@@ -1459,7 +1459,7 @@ private fun SpendingScreen(
                             Surface(
                                 shape = MaterialTheme.shapes.large,
                                 color = scheme.surfaceContainerHigh,
-                                modifier = Modifier.clickable { onRepeatEntry(entry) },
+                                modifier = Modifier.heightIn(min = 48.dp).clickable { onRepeatEntry(entry) },
                             ) {
                                 Text(label, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = Space.m, vertical = Space.s))
                             }
@@ -2337,7 +2337,7 @@ private fun MoreScreen(
                                     }
                                 },
                                 contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
-                                modifier = Modifier.testTag("bill-mark-paid-${bill.id}"),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("bill-mark-paid-${bill.id}"),
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = scheme.primary,
                                     contentColor = scheme.onPrimary,
@@ -2347,6 +2347,7 @@ private fun MoreScreen(
                                 enabled = !repo.readOnly,
                                 onClick = { linkTarget = bill to period },
                                 contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
+                                modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Link") }
                         }
                     }
