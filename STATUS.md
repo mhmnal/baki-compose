@@ -6,13 +6,22 @@
 
 | | |
 |---|---|
-| Version | **0.88.1** |
-| versionCode | **293** |
-| APK | `dist/baki-compose-0.88.1.apk` · R8 |
-| SHA-256 | `97ca8e8b57317fb0fbedfec97a21c78e7eae3879d2aeafc05735ccb8f55ce8c4` |
+| Version | **0.89.0** |
+| versionCode | **294** |
+| APK | `dist/baki-compose-0.89.0.apk` · R8 |
+| SHA-256 | `5fe0846d3ea8f7b4a2b8f408c94ccc376beb65a21dfab62768c1ac4c73412cfe` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.88.1 installed** (code 293); device audit passed |
-| Desktop | **0.88.1 installed**; 0.86.0 kept at `~/.local/opt/baki-0.86.0-backup-20261202` |
+| Phone | **0.89.0 installed** (code 294); dock and menu verified on device |
+| Desktop | **0.89.0 installed**; 0.86.0 + 0.88.1 backups kept |
+
+## Changed in 0.89.0
+
+- **The action tab is docked.** It is the sixth slot of the bottom dock, 52 dp with its cut corner,
+  inset 12 dp from the dock's right edge. It no longer floats over a record, so the scroll-retreat
+  machinery (`FabScrollTest`, `fabHiddenForScroll`) is gone. Menu still opens above the dock.
+- Today's end inset drops from dock + 128 dp to dock + 24 dp because nothing hovers above it.
+- Canon rewritten: "Floating action tab" is now "Action tab in the dock".
+- 255 tests, 0 failures (four scroll-retreat tests removed with the mechanism).
 
 ## Changed in 0.88.1
 
@@ -65,12 +74,12 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Verification
 
-- **259 JVM tests, 0 failures (full suite)**
+- **255 JVM tests, 0 failures (full suite)**
 - Preview rendered dark/light, phone, phone-xl (1.6×) and desk (`composeApp/build/preview/`); sparse
   Month in Ink, the More/Data Health backup copy and the XL receipt headers checked in both palettes
 - Android compile and R8 release build passed; 0.88.0 APK signed with the Baki release key
-- Phone install verified over wireless adb (Nothing A059); app launched to Today with live data
-- Desktop app image installed and relaunched; jar hash matches the 0.88.1 build
+- Phone and desktop both on 0.89.0; docked tab and menu verified on the device
+- Desktop jar hash matches the 0.89.0 build
 
 
 ## Next gates
@@ -81,8 +90,6 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Known gaps
 
-- At rest the action tab still floats over the ledger's lower edge; the scroll retreat keeps the page
-  readable while moving, and the end inset guarantees the last record clears it.
 - Some desktop card typography remains small.
 - Single-cipher SQLite dependency unresolved.
 - No automatic portable backup.

@@ -208,13 +208,13 @@ All Summary information sections use one plate:
 - inline triggers allowed (`Manage`, category taps); no primary actions
 - applies to Where it went, Calendar, Net by hour, Funds and Cash truth
 
-## Floating action tab
+## Action tab in the dock
 
-- 64 dp square action tab with a 14 dp cut bottom-right corner
+- 52 dp square action tab with a 12 dp cut bottom-right corner
 - pine in light, mint in dark; cream/on-colour plus
-- floats above the dock; never becomes a docked rail
-- opens the existing three-action menu above it
-- retreats while the ledger scrolls down; returns on scroll-up or at the top
+- the sixth slot of the bottom dock on phones; never floats over a record
+- shown on every tab; absent in read-only mode, during a live shift, or while a sheet is open
+- opens the existing three-action menu above the dock
 - no 96 dp expressive FAB
 
 ## Open blanks
@@ -253,12 +253,10 @@ Bills and Weekly Statement empty states are open ruled blanks, not cards:
 ## Bottom chrome
 
 - the snackbar sits above the measured dock, not under it
-- the FAB hides while a snackbar is visible
 - dock labels keep one line and cap their effective size at 1.8× type
-- the action tab is 64 dp at every type size
-- the end-of-list inset still guarantees the last record clears the FAB
-- the action tab retreats while the ledger scrolls down and returns on scroll-up or at the top
-- at rest it still floats over the ledger's lower edge; the retreat is what keeps the page readable while moving
+- the action tab is 52 dp at every type size, inset 12 dp from the dock's right edge
+- the end-of-list inset guarantees the last record clears the dock
+- the menu opens above the dock; it never covers a record
 
 ## XL behaviour
 

@@ -112,23 +112,13 @@ fun TodayScreen(
     onSeeAll: () -> Unit,
     onAdd: () -> Unit,
     onHeaderCollapsed: (Boolean) -> Unit = {},
-    onFabHidden: (Boolean) -> Unit = {},
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
-        var lastIndex = listState.firstVisibleItemIndex
-        var lastOffset = listState.firstVisibleItemScrollOffset
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) ->
-                onHeaderCollapsed(index > 0 || offset > 56)
-                val delta = (index - lastIndex) * 10_000 + (offset - lastOffset)
-                fabHiddenForScroll(atTop = index == 0 && offset == 0, deltaPx = delta)
-                    ?.let(onFabHidden)
-                lastIndex = index
-                lastOffset = offset
-            }
+            .collect { (index, offset) -> onHeaderCollapsed(index > 0 || offset > 56) }
     }
     val store = repo.store
     // memoised: a sync tick or the 1s live tick must not re-scan the whole store
@@ -945,15 +935,3 @@ private fun CoverMark(active: Boolean, paidUntil: Long?) {
     )
 }
 
-
-/**
- * The quick-add action tab retreats while the ledger scrolls down and returns on the way back up,
- * so a record is never read through it. At the top of the list it is always available.
- * Returns null when a scroll frame carries no direction, leaving the current state alone.
- */
-internal fun fabHiddenForScroll(atTop: Boolean, deltaPx: Int): Boolean? = when {
-    atTop -> false
-    deltaPx > 0 -> true
-    deltaPx < 0 -> false
-    else -> null
-}

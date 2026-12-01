@@ -30,17 +30,20 @@ class UiContractTest {
     }
 
     @Test
-    fun fabSitsCloseAboveBottomNavigation() = runSkikoComposeUiTest(
+    fun actionTabIsDockedInsideTheNavigation() = runSkikoComposeUiTest(
         size = Size(720f, 1600f), density = Density(2f),
     ) {
         PhonePreview.active = true
         try {
             setContent { BakiTheme("light") { App(app()) } }
             waitForIdle()
-            val fab = onNodeWithContentDescription("Open quick actions").getUnclippedBoundsInRoot()
+            val tab = onNodeWithContentDescription("Open quick actions").getUnclippedBoundsInRoot()
             val nav = onNodeWithTag("bottom-navigation").getUnclippedBoundsInRoot()
-            val gap = nav.top.value - fab.bottom.value
-            assertTrue(gap in 0f..12f, "FAB/nav gap was ${gap}dp, expected 0..12dp")
+            assertTrue(
+                tab.top.value >= nav.top.value - 1f && tab.bottom.value <= nav.bottom.value + 1f,
+                "action tab ${tab.top.value}..${tab.bottom.value} escaped nav ${nav.top.value}..${nav.bottom.value}",
+            )
+            assertTrue(tab.right.value <= nav.right.value + 1f, "action tab escaped the dock's right edge")
             onNodeWithContentDescription("Open quick actions").assertWidthIsAtLeast(48.dp)
             onNodeWithContentDescription("Open quick actions").assertHeightIsAtLeast(48.dp)
         } finally {

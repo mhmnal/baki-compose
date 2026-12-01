@@ -259,20 +259,18 @@ private fun AppContent(repo: BakiRepo) {
         val measuredNavHeight = if (navHeightPx > 0) {
             with(LocalDensity.current) { navHeightPx.toDp() }
         } else barHeight
-        val fabSize = 56.dp
         // sit above the gesture bar, not on top of it
         val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val barGap = gestureInset
-        val hasFab = tab == 0 && !repo.readOnly && repo.live == null
-        // keep Undo clear of the floating +, not underneath it
-        val snackbarBottom = if (hasFab) barHeight + barGap + fabSize + 10.dp
-        else barHeight + barGap + 10.dp
+        val snackbarBottom = barHeight + barGap + 10.dp
         val sheetOpen = adding != 0 || payoutsTarget != null
         var headerCollapsed by remember { mutableStateOf(false) }
-        var fabHidden by remember { mutableStateOf(false) }
-        LaunchedEffect(tab) { headerCollapsed = false; fabHidden = false }
-        LaunchedEffect(day) { fabHidden = false }
-        LaunchedEffect(fabHidden) { if (fabHidden) addMenuOpen = false }
+        LaunchedEffect(tab) { headerCollapsed = false }
+        LaunchedEffect(sheetOpen) { if (sheetOpen) addMenuOpen = false }
+        val quickAction: (@Composable () -> Unit)? =
+            if (!repo.readOnly && repo.live == null) {
+                { QuickActionTab(open = addMenuOpen, onClick = { addMenuOpen = !addMenuOpen }) }
+            } else null
 
         // ---- level 1: the app itself. The modal sheet owns the standard MD3 scrim. ----
         Box(Modifier.fillMaxSize()) {
@@ -347,8 +345,7 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onSeeAll = { tab = 1 },
                     onHeaderCollapsed = { headerCollapsed = it },
-                    onFabHidden = { fabHidden = it },
-                    bottomInset = measuredNavHeight + 128.dp,
+                    bottomInset = measuredNavHeight + 24.dp,
                 )
                 1 -> SpendingScreen(
                     repo = repo,
@@ -436,6 +433,7 @@ private fun AppContent(repo: BakiRepo) {
             icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
             selected = tab,
             onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); tab = i },
+            action = quickAction,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { navHeightPx = it.height }
@@ -443,87 +441,43 @@ private fun AppContent(repo: BakiRepo) {
         )
     }
 
-    // M3 Expressive primary action menu.
-    if (!wide && tab == 0 && day == todayTick && !repo.readOnly && repo.live == null) {
+    // M3 Expressive quick-action menu, anchored above the docked action tab.
+    if (!wide) {
         Box(
-            modifier = Modifier.align(Alignment.BottomEnd).testTag("quick-actions")
-                .padding(
-                    end = 16.dp,
-                    // No internal menu inset now: place the visible FAB itself 8dp above the dock.
-                    bottom = measuredNavHeight + 8.dp,
-                ),
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = measuredNavHeight + 8.dp),
             contentAlignment = Alignment.BottomEnd,
         ) {
             AnimatedVisibility(
-                visible = !fabHidden,
-                enter = fadeIn() + scaleIn(initialScale = 0.9f),
-                exit = fadeOut() + scaleOut(targetScale = 0.9f),
+                visible = addMenuOpen,
+                enter = fadeIn() + scaleIn(initialScale = 0.82f) + slideInVertically { it / 5 },
+                exit = fadeOut() + scaleOut(targetScale = 0.88f),
             ) {
-            Column(horizontalAlignment = Alignment.End) {
-                AnimatedVisibility(
-                    visible = addMenuOpen,
-                    enter = fadeIn() + scaleIn(initialScale = 0.82f) + slideInVertically { it / 5 },
-                    exit = fadeOut() + scaleOut(targetScale = 0.88f),
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(Space.m),
+                    modifier = Modifier.padding(bottom = Space.m),
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(Space.m),
-                        modifier = Modifier.padding(bottom = Space.m),
-                    ) {
-                        QuickMenuItem("Add spending", BakiIcons.Receipt) {
-                            addMenuOpen = false
-                            editingEntry = null
-                            entryType = "expense"
-                            presetCat = null
-                            adding = 2
-                        }
-                        QuickMenuItem("Add income", BakiIcons.Wallet) {
-                            addMenuOpen = false
-                            editingEntry = null
-                            entryType = "income"
-                            presetCat = null
-                            adding = 2
-                        }
-                        QuickMenuItem("Log shift", BakiIcons.Car) {
-                            addMenuOpen = false
-                            editingShift = null
-                            adding = 3
-                        }
+                    QuickMenuItem("Add spending", BakiIcons.Receipt) {
+                        addMenuOpen = false
+                        editingEntry = null
+                        entryType = "expense"
+                        presetCat = null
+                        adding = 2
+                    }
+                    QuickMenuItem("Add income", BakiIcons.Wallet) {
+                        addMenuOpen = false
+                        editingEntry = null
+                        entryType = "income"
+                        presetCat = null
+                        adding = 2
+                    }
+                    QuickMenuItem("Log shift", BakiIcons.Car) {
+                        addMenuOpen = false
+                        editingShift = null
+                        adding = 3
                     }
                 }
-                val fabScale by animateFloatAsState(
-                    targetValue = if (addMenuOpen) 1.04f else 1f,
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    label = "fabScale",
-                )
-                val tabShape = CoverShape(14.dp)
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .graphicsLayer { scaleX = fabScale; scaleY = fabScale }
-                        .shadow(8.dp, tabShape, clip = false)
-                        .clip(tabShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable(role = Role.Button) { addMenuOpen = !addMenuOpen }
-                        .semantics {
-                            contentDescription = if (addMenuOpen) "Close quick actions" else "Open quick actions"
-                            role = Role.Button
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val rotation by animateFloatAsState(
-                        targetValue = if (addMenuOpen) 45f else 0f,
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                        label = "addMenuRotation",
-                    )
-                    Text(
-                        "+",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.rotate(rotation),
-                    )
-                }
-            }
             }
         }
     }
@@ -904,6 +858,38 @@ private fun QuickMenuItem(label: String, icon: ImageVector, onClick: () -> Unit)
             Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(IconSize.bar))
             Text(label, color = scheme.onPrimaryContainer, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
         }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
+    val rotation by animateFloatAsState(
+        targetValue = if (open) 45f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "addMenuRotation",
+    )
+    val shape = CoverShape(12.dp)
+    Box(
+        Modifier
+            .size(52.dp)
+            .testTag("quick-actions")
+            .shadow(3.dp, shape, clip = false)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = if (open) "Close quick actions" else "Open quick actions"
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "+",
+            color = MaterialTheme.colorScheme.onPrimary,
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.rotate(rotation),
+        )
     }
 }
 

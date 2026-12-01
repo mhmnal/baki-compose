@@ -58,6 +58,7 @@ fun BakiBottomNavigation(
     icons: List<ImageVector>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    action: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -81,6 +82,14 @@ fun BakiBottomNavigation(
                     onClick = { onSelect(i) },
                     modifier = Modifier.weight(1f),
                 )
+            }
+            // Sixth slot: the action tab is chrome that lives in the dock, never over a record.
+            if (action != null) {
+                Spacer(Modifier.width(Space.xs))
+                Box(
+                    Modifier.width(60.dp).fillMaxHeight().padding(end = Space.s),
+                    contentAlignment = Alignment.Center,
+                ) { action() }
             }
         }
     }
