@@ -5,10 +5,10 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 2 December 2026
 
 ```text
-Version       0.87.0
-Code          291
+Version       0.88.0
+Code          292
 Tests         259, 0 failures (full suite)
-R8 APK        not built for 0.87.0; 0.86.0 remains the installed build
+R8 APK        not built for 0.88.0; 0.86.0 remains the installed build
 Unminified    n/a
 Phone         0.86.0 installed; editions, adaptive removed
 Desktop       0.86.0 installed; editions, adaptive removed
@@ -167,7 +167,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Build and install 0.87.0 on phone and desktop when asked; no APK was built this pass.
+1. Build and install 0.88.0 on phone and desktop when asked; no APK has been built since 0.86.0.
 2. Finish the full TalkBack and desktop keyboard/focus audit.
 3. Automatic portable backup (the missing-file state is reported honestly now, but nothing recreates it).
 4. Review the desktop type scale at 1080 and 1440.

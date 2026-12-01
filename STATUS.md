@@ -6,11 +6,22 @@
 
 | | |
 |---|---|
-| Version | **0.87.0** |
-| versionCode | **291** |
-| APK | not built for 0.87.0; `dist/baki-compose-0.86.0.apk` is the installed build |
+| Version | **0.88.0** |
+| versionCode | **292** |
+| APK | not built for 0.88.0; `dist/baki-compose-0.86.0.apk` is the installed build |
 | Phone | 0.86.0 installed; weekly audit verified |
 | Desktop | 0.86.0 installed; audit spread build-verified |
+
+## Changed in 0.88.0
+
+- **XL preview coverage.** `PhoneShot` now renders a 1.6× frame set per tab
+  (`build/preview/<mode>/phone-xl/`), so large-type layout is inspected rather than assumed.
+- **Receipt headers reflow at XL.** Week and spend-day receipts stack the total under the title at
+  ≥1.3× type; a wrapped title no longer collides with the total. DESIGN_LAW updated.
+- **Header touch target.** The privacy toggle is a 48 dp target around its 40 dp disc, and the header
+  grows with type instead of pinning 64 dp.
+- **ACCESSIBILITY.md re-audited** against the current interface (the 0.37.3 notes were stale and
+  described liquid glass and a glass nav that no longer exist).
 
 ## Changed in 0.87.0
 
@@ -24,7 +35,7 @@
 
 ## Design
 
-The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.87.0. Historical design documents are
+The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.88.0. Historical design documents are
 indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Data
@@ -47,14 +58,14 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 ## Verification
 
 - **259 JVM tests, 0 failures (full suite)**
-- Preview rendered dark/light, phone and desk (`composeApp/build/preview/`); sparse Month in Ink and
-  the More/Data Health backup copy checked in both palettes
+- Preview rendered dark/light, phone, phone-xl (1.6×) and desk (`composeApp/build/preview/`); sparse
+  Month in Ink, the More/Data Health backup copy and the XL receipt headers checked in both palettes
 - Android compile not run this pass; no APK built, signed or installed
 - Existing 0.86.0 remains on phone and desktop
 
 ## Next gates
 
-1. Build and install 0.87.0 when asked; run the phone audit spread after it.
+1. Build and install 0.88.0 when asked; run the phone audit spread after it.
 2. Keep R8 and desktop packaging inside capped systemd services.
 3. G6 is closed: SQLite is the only production writer; JSON remains a test seam.
 

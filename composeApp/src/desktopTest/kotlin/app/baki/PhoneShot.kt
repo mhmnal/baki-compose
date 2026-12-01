@@ -62,6 +62,7 @@ class PhoneShot {
                 ),
             )
             val phoneDir = File(root, "$mode/phone").apply { mkdirs() }
+            val phoneXlDir = File(root, "$mode/phone-xl").apply { mkdirs() }
             val deskDir = File(root, "$mode/desk").apply { mkdirs() }
 
             // phone: 390x844 dp at 2x = 780x1688 px
@@ -70,6 +71,14 @@ class PhoneShot {
                 PhonePreview.initialTab = index
                 ActionFeedback.clear()
                 render(File(phoneDir, "$name.png"), 780, 1688, 2f) { App(repo) }
+            }
+
+            // XL type: 1.6× font scale is the point where the law says fixed layouts must reflow.
+            // Same viewport, so clipping and overlap are visible rather than theoretical.
+            for ((index, name) in phoneTabs) {
+                PhonePreview.initialTab = index
+                ActionFeedback.clear()
+                render(File(phoneXlDir, "$name.png"), 780, 1688, 2f, fontScale = 1.6f) { App(repo) }
             }
 
             // desktop: 1440x900 at 1x, no wallpaper and no other windows in frame
@@ -88,9 +97,16 @@ class PhoneShot {
     }
 
     /** Composes one frame series and writes the settled image; the scene owns its own disposal. */
-    private fun render(out: File, width: Int, height: Int, density: Float, content: @Composable () -> Unit) {
+    private fun render(
+        out: File,
+        width: Int,
+        height: Int,
+        density: Float,
+        fontScale: Float = 1f,
+        content: @Composable () -> Unit,
+    ) {
         // ImageComposeScene takes pixels, so width/height are already device pixels
-        val scene = ImageComposeScene(width = width, height = height, density = Density(density)) {
+        val scene = ImageComposeScene(width = width, height = height, density = Density(density, fontScale)) {
             content()
         }
         try {

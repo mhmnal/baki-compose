@@ -815,7 +815,8 @@ fun Header(repo: BakiRepo) {
         else -> MaterialTheme.colorScheme.primary
     }
     Row(
-        Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.m),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .padding(start = Space.l, end = Space.m, top = Space.xs, bottom = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -856,9 +857,8 @@ fun Header(repo: BakiRepo) {
         Spacer(Modifier.width(8.dp))
         Box(
             Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable { repo.setDiscreet(!repo.config.discreet) }
                 .semantics {
                     role = Role.Button
@@ -866,11 +866,19 @@ fun Header(repo: BakiRepo) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                if (repo.config.discreet) "◉" else "◎",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (repo.config.discreet) "◉" else "◎",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -1531,6 +1539,45 @@ private fun SpendingScreen(
         }
 }
 
+/**
+ * Receipt header rule: title left, total right. At large type the total drops under the title
+ * instead of fighting it for the same line, where a wrapped title used to collide with the total.
+ */
+@Composable
+private fun ReceiptHeader(title: String, trailing: String) {
+    val scheme = MaterialTheme.colorScheme
+    val titleStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+    val trailingStyle = MaterialTheme.typography.labelSmall.copy(
+        fontFeatureSettings = "tnum",
+        fontWeight = FontWeight.Bold,
+    )
+    if (LocalDensity.current.fontScale >= 1.3f) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                title,
+                color = scheme.primary,
+                fontFamily = LocalBakiMono.current,
+                letterSpacing = 1.1.sp,
+                style = titleStyle,
+            )
+            Spacer(Modifier.height(Space.xs))
+            Text(trailing, color = scheme.onSurface, style = trailingStyle)
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                color = scheme.primary,
+                fontFamily = LocalBakiMono.current,
+                letterSpacing = 1.1.sp,
+                style = titleStyle,
+                modifier = Modifier.weight(1f),
+            )
+            Text(trailing, color = scheme.onSurface, style = trailingStyle)
+        }
+    }
+}
+
 @Composable
 private fun SpendDayReceipt(
     date: String,
@@ -1546,24 +1593,10 @@ private fun SpendDayReceipt(
     val compactRows = entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     val out = entries.filter { it.type != "income" }.sumOf { it.amount }
     ReceiptCard(reduceMotion = reduceMotion) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "/ ${weekdayShort(date)} ${prettyDate(date).uppercase()}",
-                color = scheme.primary,
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.1.sp,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "RM ${rm(out)} OUT",
-                color = scheme.onSurface,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-        }
+        ReceiptHeader(
+            "/ ${weekdayShort(date)} ${prettyDate(date).uppercase()}",
+            "RM ${rm(out)} OUT",
+        )
         Spacer(Modifier.height(Space.s))
         ReceiptRule()
         entries.forEachIndexed { index, e ->
@@ -1604,24 +1637,10 @@ private fun ShiftWeekReceipt(
     LaunchedEffect(Unit) { linesIn = true }
     val weekNet = rows.sumOf { it.second.net }
     ReceiptCard(reduceMotion = reduceMotion) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "/ WEEK OF ${prettyDateShort(week).uppercase()}",
-                color = scheme.primary,
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.1.sp,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "RM ${rm(weekNet)} NET",
-                color = scheme.onSurface,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-        }
+        ReceiptHeader(
+            "/ WEEK OF ${prettyDateShort(week).uppercase()}",
+            "RM ${rm(weekNet)} NET",
+        )
         Text(
             "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(rows.sumOf { it.first.hours })}h · ${"%.0f".format(rows.sumOf { it.first.km })} km",
             color = scheme.onSurfaceVariant,

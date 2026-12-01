@@ -1,46 +1,62 @@
 # Accessibility
 
-Updated 2026-11-08 for **0.37.3**. Two surfaces with different constraints: the desk is a custom
-neumorphic canvas; the phone is Material 3 + liquid glass. Accessibility is enforced where tests can
-prove it and documented honestly where it cannot.
+Updated 2026-12-02 for **0.88.0**. Two surfaces with different constraints: the desk is a custom
+canvas, the phone is Material 3. Accessibility is enforced where tests can prove it and documented
+honestly where they cannot.
 
 ## Enforced by tests
 
 | Check | Test | Threshold |
 |---|---|---|
 | Body text on every palette | `ContrastTest.bodyTextIsReadable` | WCAG AA 4.5:1 (onSurface, muted, up, down, warn) |
-| Text on the neumorphic canvas | `ContrastTest.canvasTextMeetsTheReadableFloors` | 4.5:1 on the computed canvas tone |
+| Text on the custom canvas | `ContrastTest.canvasTextMeetsTheReadableFloors` | 4.5:1 on the computed canvas tone |
 | Non-text UI boundaries | `ContrastTest.nonTextUiMeetsTheThreeToOneFloor` | 3:1 |
 | Filled controls / accent text | `ContrastTest.filledControlsStayReadable` | 4.5:1 |
+| Control size floors | `AccessibilityTest.interactiveControlFloorsMeet48dp` | 48 dp |
+| Action tab visibility rule | `FabScrollTest` | retreat on scroll-down, return on scroll-up/top |
 | No Material chrome on the desk | `DesktopConsistencyTest.noMaterialChromeInTheDesktopShell` | source assertion |
 | Tab switches are instant | `DesktopConsistencyTest.tabSwitchesAreNotCrossfaded` | source assertion |
 | Desk never writes | `ReadOnlyShellTest` | repository assertion |
 | Surface depth is native | `ShadowEngineTest` | source assertion (no library, tokens, clipping) |
 
-Run them with `./gradlew :composeApp:desktopTest`.
-
-## Desktop
-
-- Focus is drawn as an Electric Blue ring on custom buttons; tab navigation works without the mouse.
-- Contrast is computed per palette and tested; `ContrastTest` is the gate for any palette change.
-- Charts expose a spoken summary through `semantics` (week bars, trajectory).
-- **Gap:** no OS font scaling, no reduced-motion handling, and canvas charts do not expose per-point
-  values.
-- Scrollbars were removed by request; the wheel/trackpad is the only scroll affordance.
+Run them with `./scripts/test-safe.sh :composeApp:desktopTest`.
 
 ## Phone
 
-- Material 3 provides semantics, state layers and 48 dp minimum interaction sizes for stock components.
-- The glass nav is 74 dp tall with 52 dp tab cells; the add action is 56 dp.
-- Palette contrast is covered by the same `ContrastTest` packs the phone uses.
-- **Gap:** TalkBack cannot edit/delete a ledger row without the swipe/long-press gestures, and custom
-  canvases (week strip, sparkline, map) have no per-element descriptions.
-- **Gap:** dynamic colour from the wallpaper is not contrast-clamped.
-- **Gap:** large-font layouts have not been audited; fixed display sizes may clip.
-- The M3/WCAG phone pass (48 dp audit, selected-tab semantics, custom Edit/Delete actions, Mist contrast
-  fix) exists at tag `v0.35.4` but is **not** in the current interface; cherry-pick pieces as needed.
+- **48 dp targets.** `Control.primary` / `Control.secondary` are asserted; the header privacy toggle is
+  a 48 dp target around a 40 dp disc; the action tab is 64 dp; dock items are 56 dp tall.
+- **Ledger rows are operable without gestures.** `RowCard` exposes `Open`, `Edit`, `Delete` and any
+  trailing action as custom accessibility actions, plus one spoken description (title, amount, action).
+  Today rows and payout rows carry the same pattern. Swipe and long-press remain shortcuts, not the
+  only path.
+- **Dock semantics.** Each destination is `Role.Tab` with its selected state; labels stay one line.
+- **Action tab.** Labelled "Open quick actions"; retreats while the ledger scrolls down.
+- **Charts.** Month in Ink has a spoken summary plus a "Select next day" action; the hour heatmap
+  describes every block; the route map exposes a summary.
+- **Large type.** Previews render a 1.6× frame set to `build/preview/<mode>/phone-xl/`. Receipt
+  headers (week, spend day) stack the total under the title at ≥1.3× rather than competing for one
+  line.
+
+## Desktop
+
+- Focus is drawn on custom buttons; tab navigation works without the mouse.
+- Contrast is computed per palette and tested; `ContrastTest` is the gate for any palette change.
+- Charts expose a spoken summary through `semantics` (running net, week bars, trajectory).
+- Scrollbars were removed by request; the wheel/trackpad is the only scroll affordance.
+
+## Still open (needs a real device or a decision)
+
+- **TalkBack pass.** The semantics above are source-level; focus order, sheet announcements and the
+  swipe-to-dismiss interaction have not been walked on a phone since the 0.8x redesign.
+- **Dynamic colour** was removed in 0.86.0 (fixed palette only); no wallpaper-derived contrast to
+  clamp.
+- **Desk font scaling and reduced motion.** Desktop still uses fixed type sizes and the standard
+  motion scheme.
+- **Per-point chart values on the desk.** The canvas exposes one summary, not a point-by-point read.
 
 ## Known exceptions
 
 - Decorative separators may be below 3:1 because they carry no information.
 - Muted text at small sizes on the desk is tested at 4.5:1; placeholders use the same tone.
+- The 1.6× preview set covers the five phone tabs at their initial scroll; it cannot prove focus
+  order or gesture behaviour.

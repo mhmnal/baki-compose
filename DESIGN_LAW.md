@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.87.0 · **Updated:** 2026-12-02
+**Canon version:** 0.88.0 · **Updated:** 2026-12-02
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -264,8 +264,10 @@ Bills and Weekly Statement empty states are open ruled blanks, not cards:
 
 - Data Health count stacks below its label at ≥1.3× type
 - More Hero stacks stamp + section label above the title at ≥1.3× type
-- month statement and Week Close headers stay single-line
-- no paper header wraps to a second line
+- receipt headers (week, spend day) stack their total under the title at ≥1.3× type
+- month statement and Week Close headers stay single-line at standard type; at ≥1.3× they may wrap
+  and the total moves below rather than sharing the line
+- no paper header wraps to a second line at standard type
 - no dock label ellipsizes at 1.8×
 
 ## Weekly audit
