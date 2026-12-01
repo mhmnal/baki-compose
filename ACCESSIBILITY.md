@@ -24,7 +24,7 @@ Run them with `./scripts/test-safe.sh :composeApp:desktopTest`.
 ## Phone
 
 - **48 dp targets.** `Control.primary` / `Control.secondary` are asserted; the header privacy toggle is
-  a 48 dp target around a 40 dp disc; the docked action tab is 52 dp and dock items are 56 dp tall. Bill row
+  a 48 dp target around a 40 dp disc; the docked action tab is 48 dp and dock items are 56 dp tall. Bill row
   actions and Spend's repeat chips were 30–40 dp on a real device and are now 48 dp, re-measured with
   `uiautomator dump` on 0.88.1.
 - **Ledger rows are operable without gestures.** `RowCard` exposes `Open`, `Edit`, `Delete` and any

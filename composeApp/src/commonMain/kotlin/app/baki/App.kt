@@ -869,12 +869,12 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "addMenuRotation",
     )
-    val shape = CoverShape(12.dp)
+    val shape = MaterialTheme.shapes.large
     Box(
         Modifier
-            .size(52.dp)
+            .size(48.dp)
             .testTag("quick-actions")
-            .shadow(3.dp, shape, clip = false)
+            .shadow(2.dp, shape, clip = false)
             .clip(shape)
             .background(MaterialTheme.colorScheme.primary)
             .clickable(role = Role.Button, onClick = onClick)
@@ -887,7 +887,7 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
         Text(
             "+",
             color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.rotate(rotation),
         )
     }

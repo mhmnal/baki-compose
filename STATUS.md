@@ -6,13 +6,22 @@
 
 | | |
 |---|---|
-| Version | **0.89.0** |
-| versionCode | **294** |
-| APK | `dist/baki-compose-0.89.0.apk` · R8 |
-| SHA-256 | `5fe0846d3ea8f7b4a2b8f408c94ccc376beb65a21dfab62768c1ac4c73412cfe` |
+| Version | **0.89.1** |
+| versionCode | **295** |
+| APK | `dist/baki-compose-0.89.1.apk` · R8 |
+| SHA-256 | `d576cdcebfb219988275fdb74d268437990df8b5f84c7feb214d0351e3bf13c5` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.89.0 installed** (code 294); dock and menu verified on device |
-| Desktop | **0.89.0 installed**; 0.86.0 + 0.88.1 backups kept |
+| Phone | **0.89.1 installed** (code 295); dock and menu verified on device |
+| Desktop | **0.89.1 installed**; 0.86.0, 0.88.1 and 0.89.0 backups kept |
+
+## Changed in 0.89.1
+
+- **The docked tab is rounded.** 48 dp with the 16 dp `shapes.large` token, solid primary, 22 dp
+  semibold plus, inset 14 dp. The cut corner is retired inside the dock — it belongs to the cover
+  board, and two corner languages met at the pill's cap.
+- Tried the notch first: at the right end it eats the pill's cap, and making it read as a notch needs
+  the tab to crest above the bar, which reintroduces the content overlap docking removed.
+- `DesignTokensTest` caught the raw `RoundedCornerShape(16.dp)`; the tab now uses the theme token.
 
 ## Changed in 0.89.0
 

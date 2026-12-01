@@ -5,13 +5,13 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 2 December 2026
 
 ```text
-Version       0.89.0
-Code          294
+Version       0.89.1
+Code          295
 Tests         255, 0 failures (full suite)
-R8 APK        dist/baki-compose-0.89.0.apk (signed)
+R8 APK        dist/baki-compose-0.89.1.apk (signed)
 Unminified    not built; R8 APK is the release
-Phone         0.89.0 installed (code 294), dock + menu verified
-Desktop       0.89.0 installed (0.86.0 and 0.88.1 backups kept)
+Phone         0.89.1 installed (code 295), rounded dock verified
+Desktop       0.89.1 installed (0.86.0/0.88.1/0.89.0 backups kept)
 ```
 
 Standing decisions:
@@ -167,7 +167,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Remove `~/.local/opt/baki-0.86.0-backup-20261202` once 0.88.1 has run for a few days.
+1. Remove the 0.86.0/0.88.1/0.89.0 desktop backups once 0.89.1 has run for a few days.
 2. Finish the full TalkBack and desktop keyboard/focus audit.
 3. Automatic portable backup (the missing-file state is reported honestly now, but nothing recreates it).
 4. Review the desktop type scale at 1080 and 1440.
