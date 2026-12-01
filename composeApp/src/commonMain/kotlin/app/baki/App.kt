@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
@@ -48,6 +50,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -73,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -158,7 +163,7 @@ private fun AppContent(repo: BakiRepo) {
     val scheme = MaterialTheme.colorScheme
     var tab by remember { mutableStateOf(PhonePreview.initialTab) }
     var adding by remember { mutableStateOf(0) }   // 0 none, 2 entry, 3 shift, 4 payout
-    var addMenuOpen by remember { mutableStateOf(false) }
+    var addMenuOpen by remember { mutableStateOf(PhonePreview.menuOpen) }
     var day by remember { mutableStateOf(todayIso()) }
     var month by remember { mutableStateOf(todayIso().take(7)) }
     var todayTick by remember { mutableStateOf(todayIso()) }
@@ -238,9 +243,12 @@ private fun AppContent(repo: BakiRepo) {
         if (pendingAction != null) BakiIntents.pending = null
     }
 
-    PlatformBackHandler(enabled = adding != 0 || tab != 0) {
-        if (adding != 0) { adding = 0; editingEntry = null; editingShift = null; presetCat = null }
-        else if (tab != 0) tab = 0
+    PlatformBackHandler(enabled = addMenuOpen || adding != 0 || tab != 0) {
+        when {
+            addMenuOpen -> addMenuOpen = false
+            adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null }
+            tab != 0 -> tab = 0
+        }
     }
 
 
@@ -416,7 +424,7 @@ private fun AppContent(repo: BakiRepo) {
             selected = tab,
             expanded = wideRailExpanded,
             onToggle = { wideRailExpanded = !wideRailExpanded },
-            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); tab = i },
+            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
             showAdd = tab == 0 && !repo.readOnly && repo.live == null,
             onAdd = { editingEntry = null; entryType = "expense"; presetCat = null; adding = 2 },
             modifier = Modifier
@@ -426,13 +434,32 @@ private fun AppContent(repo: BakiRepo) {
         )
     }
 
+    // A light scrim separates the open menu from the ledger; the dock stays crisp above it.
+    if (!wide) {
+        AnimatedVisibility(
+            visible = addMenuOpen,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(120)),
+        ) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { addMenuOpen = false }
+                    .semantics { contentDescription = "Dismiss quick actions" },
+            )
+        }
+    }
+
     // Baki floating dock on compact screens.
     if (!wide && !sheetOpen) {
         BakiBottomNavigation(
             labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
             icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
             selected = tab,
-            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); tab = i },
+            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
             action = quickAction,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -441,7 +468,11 @@ private fun AppContent(repo: BakiRepo) {
         )
     }
 
-    // M3 Expressive quick-action menu, anchored above the docked action tab.
+    // M3 Expressive quick-action menu, blooming from the tab's corner.
+    val reduceMotion = LocalReducedMotion.current
+    val menuMotion = MaterialTheme.motionScheme
+    val menuEnter = if (reduceMotion) snap<Float>() else menuMotion.defaultSpatialSpec<Float>()
+    val menuSlide = if (reduceMotion) snap<IntOffset>() else menuMotion.defaultSpatialSpec<IntOffset>()
     if (!wide) {
         Box(
             modifier = Modifier.align(Alignment.BottomEnd)
@@ -450,22 +481,30 @@ private fun AppContent(repo: BakiRepo) {
         ) {
             AnimatedVisibility(
                 visible = addMenuOpen,
-                enter = fadeIn() + scaleIn(initialScale = 0.82f) + slideInVertically { it / 5 },
-                exit = fadeOut() + scaleOut(targetScale = 0.88f),
+                enter = fadeIn(tween(140)) + scaleIn(
+                    animationSpec = menuEnter,
+                    initialScale = 0.72f,
+                    transformOrigin = TransformOrigin(1f, 1f),
+                ) + slideInVertically(menuSlide) { it / 2 },
+                exit = fadeOut(tween(120)) + scaleOut(
+                    animationSpec = tween(140),
+                    targetScale = 0.8f,
+                    transformOrigin = TransformOrigin(1f, 1f),
+                ) + slideOutVertically(tween(140)) { it / 3 },
             ) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(Space.m),
-                    modifier = Modifier.padding(bottom = Space.m),
+                    modifier = Modifier.widthIn(max = 280.dp).padding(bottom = Space.m),
                 ) {
-                    QuickMenuItem("Add spending", BakiIcons.Receipt) {
+                    QuickMenuItem("Add spending", BakiIcons.Receipt, staggerMs = 70) {
                         addMenuOpen = false
                         editingEntry = null
                         entryType = "expense"
                         presetCat = null
                         adding = 2
                     }
-                    QuickMenuItem("Add income", BakiIcons.Wallet) {
+                    QuickMenuItem("Add income", BakiIcons.Wallet, staggerMs = 35) {
                         addMenuOpen = false
                         editingEntry = null
                         entryType = "income"
@@ -839,8 +878,32 @@ fun Header(repo: BakiRepo) {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun QuickMenuItem(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun QuickMenuItem(
+    label: String,
+    icon: ImageVector,
+    staggerMs: Long = 0,
+    onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var shown by remember { mutableStateOf(reduced) }
+    LaunchedEffect(Unit) {
+        if (!reduced && staggerMs > 0) delay(staggerMs)
+        shown = true
+    }
+    val enter by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.75f,
+        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
+        label = "menuItemEnter",
+    )
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+        label = "menuItemPress",
+    )
     Surface(
         shape = MaterialTheme.shapes.large,
         color = scheme.primaryContainer,
@@ -849,7 +912,19 @@ private fun QuickMenuItem(label: String, icon: ImageVector, onClick: () -> Unit)
     ) {
         Row(
             Modifier
-                .clickable(onClick = onClick)
+                .graphicsLayer {
+                    scaleX = enter * press
+                    scaleY = enter * press
+                    transformOrigin = TransformOrigin(1f, 1f)
+                }
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = {
+                        PlatformEffects.haptic(Haptic.Tick)
+                        onClick()
+                    },
+                )
                 .heightIn(min = 56.dp)
                 .padding(start = Space.m, end = Space.xl, top = Space.s, bottom = Space.s),
             verticalAlignment = Alignment.CenterVertically,
@@ -864,20 +939,42 @@ private fun QuickMenuItem(label: String, icon: ImageVector, onClick: () -> Unit)
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+        label = "actionTabScale",
+    )
+    val radius by animateDpAsState(
+        targetValue = if (pressed || open) ActionTabPressedRadius else ActionTabRadius,
+        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
+        label = "actionTabRadius",
+    )
     val rotation by animateFloatAsState(
         targetValue = if (open) 45f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
         label = "addMenuRotation",
     )
-    val shape = MaterialTheme.shapes.large
+    val shape = RoundedCornerShape(radius)
     Box(
         Modifier
             .size(48.dp)
             .testTag("quick-actions")
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(2.dp, shape, clip = false)
             .clip(shape)
             .background(MaterialTheme.colorScheme.primary)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+            ) {
+                PlatformEffects.haptic(Haptic.Tick)
+                onClick()
+            }
             .semantics {
                 contentDescription = if (open) "Close quick actions" else "Open quick actions"
                 role = Role.Button

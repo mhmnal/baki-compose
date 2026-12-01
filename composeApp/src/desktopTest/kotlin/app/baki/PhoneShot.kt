@@ -81,6 +81,18 @@ class PhoneShot {
                 render(File(phoneXlDir, "$name.png"), 780, 1688, 2f, fontScale = 1.6f) { App(repo) }
             }
 
+            // The quick-action menu, open, so its motion states are reviewable as stills.
+            PhonePreview.menuOpen = true
+            PhonePreview.initialTab = 0
+            ActionFeedback.clear()
+            render(File(phoneDir, "menu.png"), 780, 1688, 2f) { App(repo) }
+            PhonePreview.menuOpen = false
+
+            // Narrowest supported width: six dock slots must not ellipsize.
+            PhonePreview.initialTab = 0
+            ActionFeedback.clear()
+            render(File(phoneDir, "narrow.png"), 720, 1560, 2f) { App(repo) }
+
             // desktop: 1440x900 at 1x, no wallpaper and no other windows in frame
             PhonePreview.active = false
             PhonePreview.initialTab = 0

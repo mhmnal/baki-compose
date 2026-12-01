@@ -4,6 +4,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -46,6 +50,36 @@ class UiContractTest {
             assertTrue(tab.right.value <= nav.right.value + 1f, "action tab escaped the dock's right edge")
             onNodeWithContentDescription("Open quick actions").assertWidthIsAtLeast(48.dp)
             onNodeWithContentDescription("Open quick actions").assertHeightIsAtLeast(48.dp)
+        } finally {
+            PhonePreview.active = false
+        }
+    }
+
+    @Test
+    fun quickMenuOpensAboveTheDock() = runSkikoComposeUiTest(
+        size = Size(720f, 1600f), density = Density(2f),
+    ) {
+        PhonePreview.active = true
+        try {
+            setContent { BakiTheme("light") { App(app()) } }
+            waitForIdle()
+            val nav = onNodeWithTag("bottom-navigation").getUnclippedBoundsInRoot()
+            onNodeWithContentDescription("Open quick actions").performClick()
+            waitForIdle()
+            onNodeWithContentDescription("Close quick actions").assertExists()
+            onNodeWithText("Add spending").assertExists()
+            val item = onNode(
+                hasAnyDescendant(hasText("Add spending")) and hasClickAction(),
+                useUnmergedTree = true,
+            ).getUnclippedBoundsInRoot()
+            assertTrue(
+                item.bottom.value <= nav.top.value + 1f,
+                "menu item bottom ${item.bottom.value} was not above the dock ${nav.top.value}",
+            )
+            onNode(
+                hasAnyDescendant(hasText("Add spending")) and hasClickAction(),
+                useUnmergedTree = true,
+            ).assertHeightIsAtLeast(48.dp)
         } finally {
             PhonePreview.active = false
         }

@@ -21,6 +21,9 @@ object PhonePreview {
     /** Tab the phone shell opens on: 0 overview, 1 spending, 2 shifts, 3 summary, 4 more. */
     var initialTab: Int = 0
 
+    /** Open the quick-action menu for a capture; inert unless a preview harness sets it. */
+    var menuOpen: Boolean = false
+
     /** Expressive, standard, or a deliberately slower lab scheme. */
     var motionMode: String by androidx.compose.runtime.mutableStateOf("expressive")
 

@@ -6,13 +6,26 @@
 
 | | |
 |---|---|
-| Version | **0.89.1** |
-| versionCode | **295** |
-| APK | `dist/baki-compose-0.89.1.apk` · R8 |
-| SHA-256 | `d576cdcebfb219988275fdb74d268437990df8b5f84c7feb214d0351e3bf13c5` |
+| Version | **0.89.2** |
+| versionCode | **296** |
+| APK | `dist/baki-compose-0.89.2.apk` · R8 |
+| SHA-256 | `1ffa34c5541b38109a6c48078b4cbf74662376c43c6d406d3220fba60c06e79f` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.89.1 installed** (code 295); dock and menu verified on device |
-| Desktop | **0.89.1 installed**; 0.86.0, 0.88.1 and 0.89.0 backups kept |
+| Phone | **0.89.2 installed** (code 296); menu + scrim verified on device |
+| Desktop | **0.89.2 installed**; older installs kept as backups |
+
+## Changed in 0.89.2
+
+- **Action tab press feedback.** Squish to 0.92, radius tightens to 22 dp, spring rotation to `×`,
+  and a haptic on every toggle.
+- **Menu scrim + dismissal.** A 28% scrim dims the ledger while the menu is open; outside tap and
+  Back close it; the dock stays crisp above the scrim. Scrim is labelled "Dismiss quick actions".
+- **Menu choreography.** Blossoms from the tab's bottom-right corner, items stagger right-to-left
+  (70/35/0 ms) with their own press squish; all of it snaps when reduced motion is on.
+- **Menu width capped** at 280 dp so XL type cannot run off the left edge.
+- **Preview coverage.** New `menu.png` (open menu) and `narrow.png` (360 dp) frames per palette;
+  `UiContractTest.quickMenuOpensAboveTheDock` asserts the menu clears the dock at 48 dp.
+- 256 tests, 0 failures.
 
 ## Changed in 0.89.1
 

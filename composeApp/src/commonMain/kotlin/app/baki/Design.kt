@@ -105,6 +105,10 @@ val ReceiptCorner = RoundedCornerShape(2.dp)
 /** Soft instrument surface: distinct from paper, quieter than a Material card. */
 val InstrumentShape = RoundedCornerShape(16.dp)
 
+/** Docked action tab: resting squircle radius, and the tighter press/open radius. */
+val ActionTabRadius = 16.dp
+val ActionTabPressedRadius = 22.dp
+
 /** Square icon stamp for instruments and navigation, never for actions. */
 val InstrumentStampShape = RoundedCornerShape(4.dp)
 

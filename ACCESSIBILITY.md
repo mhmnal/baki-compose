@@ -1,6 +1,6 @@
 # Accessibility
 
-Updated 2026-12-02 for **0.89.0**. Two surfaces with different constraints: the desk is a custom
+Updated 2026-12-02 for **0.89.2**. Two surfaces with different constraints: the desk is a custom
 canvas, the phone is Material 3. Accessibility is enforced where tests can prove it and documented
 honestly where they cannot.
 
@@ -32,7 +32,9 @@ Run them with `./scripts/test-safe.sh :composeApp:desktopTest`.
   Today rows and payout rows carry the same pattern. Swipe and long-press remain shortcuts, not the
   only path.
 - **Dock semantics.** Each destination is `Role.Tab` with its selected state; labels stay one line.
-- **Action tab.** Labelled "Open quick actions"; docked as the dock's sixth slot, never over a record.
+- **Action tab.** Labelled "Open quick actions" / "Close quick actions"; docked as the dock's sixth
+  slot, never over a record. Press squish has no semantics cost; the scrim is labelled
+  "Dismiss quick actions".
 - **Charts.** Month in Ink has a spoken summary plus a "Select next day" action; the hour heatmap
   describes every block; the route map exposes a summary.
 - **Large type.** Previews render a 1.6× frame set to `build/preview/<mode>/phone-xl/`. Receipt
