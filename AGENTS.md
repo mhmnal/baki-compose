@@ -10,8 +10,8 @@ Code          292
 Tests         259, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.88.0.apk (signed)
 Unminified    not built; R8 APK is the release
-Phone         0.86.0 installed; 0.88.0 APK ready
-Desktop       0.86.0 installed; 0.88.0 not packaged
+Phone         0.88.0 installed (code 292), launched clean
+Desktop       0.86.0 installed; 0.88.0 app image built, not installed
 ```
 
 Standing decisions:
@@ -167,7 +167,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Install 0.88.0 on phone (APK ready) and package it for desktop when asked.
+1. Install the 0.88.0 desktop image when asked.
 2. Finish the full TalkBack and desktop keyboard/focus audit.
 3. Automatic portable backup (the missing-file state is reported honestly now, but nothing recreates it).
 4. Review the desktop type scale at 1080 and 1440.

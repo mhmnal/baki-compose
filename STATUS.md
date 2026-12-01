@@ -11,8 +11,8 @@
 | APK | `dist/baki-compose-0.88.0.apk` · R8 |
 | SHA-256 | `dcf6940f675909fd1ffb97dc11b7ac9aa6615372bba2601cb05ca90f115da58f` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | 0.86.0 installed; 0.88.0 APK built and signed, not installed |
-| Desktop | 0.86.0 installed; 0.88.0 not packaged yet |
+| Phone | **0.88.0 installed** (code 292); launched, no crash |
+| Desktop | 0.86.0 installed; 0.88.0 app image built at `composeApp/build/compose/binaries/main/app` |
 
 ## Changed in 0.88.0
 
@@ -63,7 +63,8 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 - Preview rendered dark/light, phone, phone-xl (1.6×) and desk (`composeApp/build/preview/`); sparse
   Month in Ink, the More/Data Health backup copy and the XL receipt headers checked in both palettes
 - Android compile and R8 release build passed; 0.88.0 APK signed with the Baki release key
-- Nothing installed on phone or desktop this pass
+- Phone install verified over wireless adb (Nothing A059); app launched to Today with live data
+- Desktop image built but not installed
 
 
 ## Next gates
