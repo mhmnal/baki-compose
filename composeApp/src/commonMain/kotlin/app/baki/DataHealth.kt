@@ -240,10 +240,21 @@ fun DataHealthSheet(
         }
 
         if (report.backupStale) {
-            HealthSection("BACKUP", report.backupAgeDays?.let { "${it}d old" } ?: "none yet")
+            HealthSection(
+                "BACKUP",
+                when {
+                    report.backupAt == null -> "none yet"
+                    report.backupFileMissing -> "file missing"
+                    else -> report.backupAgeDays?.let { "${it}d old" } ?: "file missing"
+                },
+            )
             HealthRow(
                 "Portable backup",
-                if (report.backupBehindEntries) "Newer entries are not in the last backup" else "Create a fresh encrypted copy",
+                when {
+                    report.backupFileMissing -> "The last export is no longer on this device"
+                    report.backupBehindEntries -> "Newer entries are not in the last backup"
+                    else -> "Create a fresh encrypted copy"
+                },
                 "Backup now",
                 onBackup,
             )

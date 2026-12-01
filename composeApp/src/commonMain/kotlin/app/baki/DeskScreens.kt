@@ -1417,10 +1417,15 @@ internal fun DeskSettings(repo: BakiRepo) {
                 saved?.let { Text(it, color = scheme.tertiary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
             }
             Spacer(Modifier.height(Space.s))
+            val deskBackupAt = repo.config.lastBackupAt
+            val deskBackupPresent = remember(deskBackupAt) { deskBackupAt == null || PlatformEffects.portableBackupExists() }
             Text(
-                repo.config.lastBackupAt?.let { "Last backup ${ago(nowMillis(), it)} · ${repo.config.lastBackupEntries} entries, ${repo.config.lastBackupShifts} shifts" }
-                    ?: "No portable backup yet. Create one before resetting this device.",
-                color = if (repo.config.lastBackupAt == null) scheme.secondary else scheme.onSurfaceVariant,
+                when {
+                    deskBackupAt == null -> "No portable backup yet. Create one before resetting this device."
+                    !deskBackupPresent -> "Last backup ${ago(nowMillis(), deskBackupAt)} · file no longer on this device"
+                    else -> "Last backup ${ago(nowMillis(), deskBackupAt)} · ${repo.config.lastBackupEntries} entries, ${repo.config.lastBackupShifts} shifts"
+                },
+                color = if (deskBackupAt == null || !deskBackupPresent) scheme.secondary else scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(

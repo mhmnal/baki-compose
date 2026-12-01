@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.86.0 · **Updated:** 2026-11-30
+**Canon version:** 0.87.0 · **Updated:** 2026-12-02
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -214,6 +214,7 @@ All Summary information sections use one plate:
 - pine in light, mint in dark; cream/on-colour plus
 - floats above the dock; never becomes a docked rail
 - opens the existing three-action menu above it
+- retreats while the ledger scrolls down; returns on scroll-up or at the top
 - no 96 dp expressive FAB
 
 ## Open blanks
@@ -254,10 +255,10 @@ Bills and Weekly Statement empty states are open ruled blanks, not cards:
 - the snackbar sits above the measured dock, not under it
 - the FAB hides while a snackbar is visible
 - dock labels keep one line and cap their effective size at 1.8× type
-- the FAB is 64 dp at ≥1.3× type, 96 dp otherwise
+- the action tab is 64 dp at every type size
 - the end-of-list inset still guarantees the last record clears the FAB
-
-Known compromise: the floating FAB can still sit over mid-scroll content; there is no full bottom-bar reservation.
+- the action tab retreats while the ledger scrolls down and returns on scroll-up or at the top
+- at rest it still floats over the ledger's lower edge; the retreat is what keeps the page readable while moving
 
 ## XL behaviour
 

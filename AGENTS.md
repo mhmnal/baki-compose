@@ -2,15 +2,14 @@
 
 Read [STATUS.md](STATUS.md) first for current release, data and pending installs. Read [DESIGN_LAW.md](DESIGN_LAW.md) before changing visual surfaces. Use [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) to tell current canon from historical design notes.
 
-## Current handoff — 30 November 2026
+## Current handoff — 2 December 2026
 
 ```text
-Version       0.86.0
-Code          290
-Tests         253, 0 failures (full suite)
-R8 APK        dist/baki-compose-0.86.0.apk
-SHA-256       af34b7fc1dba39a4098667c3ce87803da326288a9f5c05a6102037160749a566
-Unminified    not built; R8 APK is the release
+Version       0.87.0
+Code          291
+Tests         259, 0 failures (full suite)
+R8 APK        not built for 0.87.0; 0.86.0 remains the installed build
+Unminified    n/a
 Phone         0.86.0 installed; editions, adaptive removed
 Desktop       0.86.0 installed; editions, adaptive removed
 ```
@@ -168,8 +167,9 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Install 0.83 on the phone once reconnected.
+1. Build and install 0.87.0 on phone and desktop when asked; no APK was built this pass.
 2. Finish the full TalkBack and desktop keyboard/focus audit.
-3. Review the 0.83 desktop type scale at 1080 and 1440.
-4. Keep R8 and desktop packaging inside capped systemd services.
-5. Stop using 6+ hour screen-off soak and Celcomdigi work; both are discarded.
+3. Automatic portable backup (the missing-file state is reported honestly now, but nothing recreates it).
+4. Review the desktop type scale at 1080 and 1440.
+5. Keep R8 and desktop packaging inside capped systemd services.
+6. Stop using 6+ hour screen-off soak and Celcomdigi work; both are discarded.

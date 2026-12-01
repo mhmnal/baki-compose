@@ -1,22 +1,30 @@
 # Baki — current status
 
-**As of 2026-11-30.**
+**As of 2026-12-02.**
 
 ## Release
 
 | | |
 |---|---|
-| Version | **0.86.0** |
-| versionCode | **290** |
-| APK | `dist/baki-compose-0.86.0.apk` · R8 |
-| SHA-256 | `e298cde0a5320c555b92438f8b045ade22260649fce40ccb2d559786b061636a` |
-| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Version | **0.87.0** |
+| versionCode | **291** |
+| APK | not built for 0.87.0; `dist/baki-compose-0.86.0.apk` is the installed build |
 | Phone | 0.86.0 installed; weekly audit verified |
 | Desktop | 0.86.0 installed; audit spread build-verified |
 
+## Changed in 0.87.0
+
+- **Backup honesty.** More → Backup, Data Health and the desktop footer now say the last export is no
+  longer on the device instead of reporting it as recent. Data Health shows `file missing`, not
+  `none yet`, when a timestamp survives without a file.
+- **Action tab retreats.** The quick-add tab hides while the ledger scrolls down and returns on
+  scroll-up or at the top of the ledger, so records are not read through it. DESIGN_LAW updated.
+- **Sparse Month in Ink.** The 0.85 `CHART PENDING` placeholder is kept; the unreachable duplicate
+  block and the stale `sparse` branches around the chart are removed.
+
 ## Design
 
-The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.86.0. Historical design documents are
+The current canon is [DESIGN_LAW.md](DESIGN_LAW.md), version 0.87.0. Historical design documents are
 indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Data
@@ -26,7 +34,8 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 - live server ledger: **174 entries · 22 shifts · 4 statements**
 - local `data.json` mtime: 2026-11-30 01:44 +08
 - portable backup last verified **2026-11-25**: 146 entries · 18 shifts · 4 statements
-- the portable backup and passphrase were moved off-device by the user on 25 Nov
+- the portable backup and passphrase were moved off-device by the user on 25 Nov, which is what the
+  new missing-file state now reports instead of a stale age
 
 ## Sync behaviour
 
@@ -37,23 +46,22 @@ indexed in [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) and are not rule sources.
 
 ## Verification
 
-- **253 JVM tests, 0 failures (full suite)**
-- 0.86.0 R8 APK built, signed and installed
-- Android compile passed
-- receipts: compact row and dynamic Today bottom inset shipped
-- prior 0.74/0.75 motion and content behavior tests passed
+- **259 JVM tests, 0 failures (full suite)**
+- Preview rendered dark/light, phone and desk (`composeApp/build/preview/`); sparse Month in Ink and
+  the More/Data Health backup copy checked in both palettes
+- Android compile not run this pass; no APK built, signed or installed
+- Existing 0.86.0 remains on phone and desktop
 
 ## Next gates
 
-1. Trial 0.76 receipts on the phone.
-4. G6 is closed: SQLite is the only production writer; JSON remains a test seam.
-5. Keep R8 and desktop packaging inside capped systemd services.
+1. Build and install 0.87.0 when asked; run the phone audit spread after it.
+2. Keep R8 and desktop packaging inside capped systemd services.
+3. G6 is closed: SQLite is the only production writer; JSON remains a test seam.
 
 ## Known gaps
 
-- The floating FAB can still overlap mid-scroll content; the dynamic bottom inset guarantees the end of the list. The FAB hides while a snackbar is visible.
-- Data Health backup age can report recent when no portable file exists.
-- Summary chart is oversized for a one-point week.
+- At rest the action tab still floats over the ledger's lower edge; the scroll retreat keeps the page
+  readable while moving, and the end inset guarantees the last record clears it.
 - Some desktop card typography remains small.
 - Single-cipher SQLite dependency unresolved.
 - No automatic portable backup.

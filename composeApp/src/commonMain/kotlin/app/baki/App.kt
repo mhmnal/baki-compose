@@ -269,7 +269,10 @@ private fun AppContent(repo: BakiRepo) {
         else barHeight + barGap + 10.dp
         val sheetOpen = adding != 0 || payoutsTarget != null
         var headerCollapsed by remember { mutableStateOf(false) }
-        LaunchedEffect(tab) { headerCollapsed = false }
+        var fabHidden by remember { mutableStateOf(false) }
+        LaunchedEffect(tab) { headerCollapsed = false; fabHidden = false }
+        LaunchedEffect(day) { fabHidden = false }
+        LaunchedEffect(fabHidden) { if (fabHidden) addMenuOpen = false }
 
         // ---- level 1: the app itself. The modal sheet owns the standard MD3 scrim. ----
         Box(Modifier.fillMaxSize()) {
@@ -344,6 +347,7 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onSeeAll = { tab = 1 },
                     onHeaderCollapsed = { headerCollapsed = it },
+                    onFabHidden = { fabHidden = it },
                     bottomInset = measuredNavHeight + 128.dp,
                 )
                 1 -> SpendingScreen(
@@ -450,6 +454,11 @@ private fun AppContent(repo: BakiRepo) {
                 ),
             contentAlignment = Alignment.BottomEnd,
         ) {
+            AnimatedVisibility(
+                visible = !fabHidden,
+                enter = fadeIn() + scaleIn(initialScale = 0.9f),
+                exit = fadeOut() + scaleOut(targetScale = 0.9f),
+            ) {
             Column(horizontalAlignment = Alignment.End) {
                 AnimatedVisibility(
                     visible = addMenuOpen,
@@ -514,6 +523,7 @@ private fun AppContent(repo: BakiRepo) {
                         modifier = Modifier.rotate(rotation),
                     )
                 }
+            }
             }
         }
     }
@@ -2218,8 +2228,9 @@ private fun MoreScreen(
         }
 
         if (moreTab == MoreTab.MONEY) {
-        val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries) {
-            dataHealth(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, portableBackupExists = PlatformEffects.portableBackupExists())
+        val portableBackup = remember(repo.config.lastBackupAt) { PlatformEffects.portableBackupExists() }
+        val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, portableBackup) {
+            dataHealth(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, portableBackupExists = portableBackup)
         }
         DataHealthCard(healthReport, onOpen = { dataHealthOpen = true })
         if (healthReport.hasIssues) Spacer(Modifier.height(Space.l))
@@ -2861,18 +2872,27 @@ private fun MoreScreen(
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
             val last = repo.config.lastBackupAt
+            val backupPresent = remember(last) { last == null || PlatformEffects.portableBackupExists() }
+            val backupMissing = last != null && !backupPresent
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(if (last == null) scheme.error else scheme.tertiary))
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (last == null || backupMissing) scheme.error else scheme.tertiary))
                 Spacer(Modifier.width(Space.s))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (last == null) "No portable backup yet" else "Last backup ${ago(nowMillis(), last)}",
+                        when {
+                            last == null -> "No portable backup yet"
+                            backupMissing -> "Backup file not found on this device"
+                            else -> "Last backup ${ago(nowMillis(), last)}"
+                        },
                         color = scheme.onSurface,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     Text(
-                        if (last == null) "Create one before changing phones or resetting this device."
-                        else "${repo.config.lastBackupEntries} entries · ${repo.config.lastBackupShifts} shifts · ${repo.config.lastBackupBytes / 1024} KB",
+                        when {
+                            last == null -> "Create one before changing phones or resetting this device."
+                            backupMissing -> "The last export is gone. Make a fresh copy before you change phones."
+                            else -> "${repo.config.lastBackupEntries} entries · ${repo.config.lastBackupShifts} shifts · ${repo.config.lastBackupBytes / 1024} KB"
+                        },
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )

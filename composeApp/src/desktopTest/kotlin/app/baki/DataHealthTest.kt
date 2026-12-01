@@ -3,6 +3,7 @@ package app.baki
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DataHealthTest {
@@ -63,5 +64,40 @@ class DataHealthTest {
         val report = dataHealth(Store(), lastBackupAt = 1_800_000_000_000L, lastBackupEntries = 0, now = 1_800_000_000_000L, today = "2026-11-23")
         assertFalse(report.hasIssues)
         assertEquals(0, report.issueCount)
+    }
+
+    @Test
+    fun missingBackupFileNeverReportsARecentAge() {
+        val now = 1_800_000_000_000L
+        val twoDaysAgo = now - 2 * 86_400_000L
+        // The export was moved off-device: the timestamp survives, the file does not.
+        val report = dataHealth(
+            store = Store(),
+            lastBackupAt = twoDaysAgo,
+            lastBackupEntries = 0,
+            now = now,
+            today = "2026-11-23",
+            portableBackupExists = false,
+        )
+        assertTrue(report.backupFileMissing)
+        assertNull(report.backupAgeDays)
+        assertTrue(report.backupStale)
+        assertTrue(report.hasIssues)
+    }
+
+    @Test
+    fun presentBackupFileReportsItsAge() {
+        val now = 1_800_000_000_000L
+        val report = dataHealth(
+            store = Store(),
+            lastBackupAt = now - 3 * 86_400_000L,
+            lastBackupEntries = 0,
+            now = now,
+            today = "2026-11-23",
+            portableBackupExists = true,
+        )
+        assertFalse(report.backupFileMissing)
+        assertEquals(3L, report.backupAgeDays)
+        assertFalse(report.backupStale)
     }
 }
