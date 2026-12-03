@@ -7,7 +7,7 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ```text
 Version       0.93.0
 Code          300
-Tests         261 passed at 0.92; 0.93 screenshot harness timed out
+Tests         261, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.93.0.apk (signed)
 Unminified    not built; R8 APK is the release
 Phone         0.93.0 installed (code 300), tinted moat
