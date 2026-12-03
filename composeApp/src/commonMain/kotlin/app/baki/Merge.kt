@@ -89,23 +89,26 @@ fun mergeStores(
             // A local setting change is still in the outbox. Do not let a pull from a stale
             // remote overwrite it before the push reaches the server.
             a.settings
-        } else Settings(
-            name = b.settings.name.ifEmpty { a.settings.name },
-            cats = Cats(catsIn.values.toList(), catsOut.values.toList()),
-            profit = b.settings.profit,
-            gpsCorrection = b.settings.gpsCorrection,
-            budgets = b.settings.budgets.ifEmpty { a.settings.budgets },
-            dailyFoodCapCents = b.settings.dailyFoodCapCents,
-            nextServiceKm = b.settings.nextServiceKm,
-            nextServiceOn = b.settings.nextServiceOn,
-            // Older servers do not carry the Phase 3 settings fields. Do not erase a locally
-            // configured envelope/reserve just because the remote payload predates them.
-            envelopeCarry = b.settings.envelopeCarry || a.settings.envelopeCarry,
-            reserveTargets = a.settings.reserveTargets + b.settings.reserveTargets,
-            serviceOdoBase = b.settings.serviceOdoBase ?: a.settings.serviceOdoBase,
-            serviceOdoBaseOn = b.settings.serviceOdoBaseOn ?: a.settings.serviceOdoBaseOn,
-            setAsidePercent = if (b.settings.setAsidePercent > 0) b.settings.setAsidePercent else a.settings.setAsidePercent,
-        ),
+        } else {
+            val remoteIsNewer = b.updatedAt.isNotEmpty() && b.updatedAt >= a.updatedAt
+            Settings(
+                name = b.settings.name.ifEmpty { a.settings.name },
+                cats = Cats(catsIn.values.toList(), catsOut.values.toList()),
+                profit = b.settings.profit,
+                gpsCorrection = b.settings.gpsCorrection,
+                budgets = if (remoteIsNewer) b.settings.budgets else b.settings.budgets.ifEmpty { a.settings.budgets },
+                dailyFoodCapCents = b.settings.dailyFoodCapCents,
+                nextServiceKm = b.settings.nextServiceKm,
+                nextServiceOn = b.settings.nextServiceOn,
+                // Newer timestamped stores win cleanly (allowing settings to be disabled/cleared);
+                // legacy servers without updatedAt preserve local Phase 3 fields.
+                envelopeCarry = if (remoteIsNewer) b.settings.envelopeCarry else (b.settings.envelopeCarry || a.settings.envelopeCarry),
+                reserveTargets = if (remoteIsNewer) b.settings.reserveTargets else (a.settings.reserveTargets + b.settings.reserveTargets),
+                serviceOdoBase = if (remoteIsNewer) b.settings.serviceOdoBase else (b.settings.serviceOdoBase ?: a.settings.serviceOdoBase),
+                serviceOdoBaseOn = if (remoteIsNewer) b.settings.serviceOdoBaseOn else (b.settings.serviceOdoBaseOn ?: a.settings.serviceOdoBaseOn),
+                setAsidePercent = if (remoteIsNewer) b.settings.setAsidePercent else if (b.settings.setAsidePercent > 0) b.settings.setAsidePercent else a.settings.setAsidePercent,
+            )
+        },
         // bills merge by id (newest wins); a payment is unique per bill+period
         bills = (a.bills + b.bills)
             .groupBy { it.id }

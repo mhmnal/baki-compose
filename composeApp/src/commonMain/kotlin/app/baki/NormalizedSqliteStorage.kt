@@ -134,61 +134,96 @@ class NormalizedSqliteStorage(
             val newEntries = new.entries.associateBy { it.id }
             (oldEntries.keys - newEntries.keys).forEach { q.deleteEntryById(it) }
             newEntries.values.forEach { e ->
-                val payload = BakiJson.encodeToString(Entry.serializer(), e)
-                if (oldEntries[e.id] == null) q.insertEntry(e.id, e.date, e.type, e.cat, e.amount, e.updated, payload)
-                else if (oldEntries[e.id] != e) q.updateEntry(e.date, e.type, e.cat, e.amount, e.updated, payload, e.id)
+                val prev = oldEntries[e.id]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(Entry.serializer(), e)
+                    q.insertEntry(e.id, e.date, e.type, e.cat, e.amount, e.updated, payload)
+                } else if (prev != e) {
+                    val payload = BakiJson.encodeToString(Entry.serializer(), e)
+                    q.updateEntry(e.date, e.type, e.cat, e.amount, e.updated, payload, e.id)
+                }
             }
 
             val oldShifts = old.shifts.associateBy { it.id }
             val newShifts = new.shifts.associateBy { it.id }
             (oldShifts.keys - newShifts.keys).forEach { q.deleteShiftById(it) }
             newShifts.values.forEach { s ->
-                val payload = BakiJson.encodeToString(Shift.serializer(), s)
-                if (oldShifts[s.id] == null) q.insertShift(s.id, s.date, s.start, s.hours, s.km, s.gross, s.updated, payload)
-                else if (oldShifts[s.id] != s) q.updateShift(s.date, s.start, s.hours, s.km, s.gross, s.updated, payload, s.id)
+                val prev = oldShifts[s.id]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(Shift.serializer(), s)
+                    q.insertShift(s.id, s.date, s.start, s.hours, s.km, s.gross, s.updated, payload)
+                } else if (prev != s) {
+                    val payload = BakiJson.encodeToString(Shift.serializer(), s)
+                    q.updateShift(s.date, s.start, s.hours, s.km, s.gross, s.updated, payload, s.id)
+                }
             }
 
             val oldBills = old.bills.associateBy { it.id }
             val newBills = new.bills.associateBy { it.id }
             (oldBills.keys - newBills.keys).forEach { q.deleteBillById(it) }
             newBills.values.forEach { b ->
-                val payload = BakiJson.encodeToString(Bill.serializer(), b)
-                if (oldBills[b.id] == null) q.insertBill(b.id, if (b.active) 1 else 0, b.updated, payload)
-                else if (oldBills[b.id] != b) q.updateBill(if (b.active) 1 else 0, b.updated, payload, b.id)
+                val prev = oldBills[b.id]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(Bill.serializer(), b)
+                    q.insertBill(b.id, if (b.active) 1 else 0, b.updated, payload)
+                } else if (prev != b) {
+                    val payload = BakiJson.encodeToString(Bill.serializer(), b)
+                    q.updateBill(if (b.active) 1 else 0, b.updated, payload, b.id)
+                }
             }
 
             val oldPayments = old.billPayments.associateBy { it.billId to it.period }
             val newPayments = new.billPayments.associateBy { it.billId to it.period }
             (oldPayments.keys - newPayments.keys).forEach { (bill, period) -> q.deleteBillPaymentByKey(bill, period) }
             newPayments.forEach { (key, p) ->
-                val payload = BakiJson.encodeToString(BillPayment.serializer(), p)
-                if (oldPayments[key] == null) q.insertBillPayment(p.billId, p.period, if (p.active) 1 else 0, p.updated, payload)
-                else if (oldPayments[key] != p) q.updateBillPayment(if (p.active) 1 else 0, p.updated, payload, p.billId, p.period)
+                val prev = oldPayments[key]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(BillPayment.serializer(), p)
+                    q.insertBillPayment(p.billId, p.period, if (p.active) 1 else 0, p.updated, payload)
+                } else if (prev != p) {
+                    val payload = BakiJson.encodeToString(BillPayment.serializer(), p)
+                    q.updateBillPayment(if (p.active) 1 else 0, p.updated, payload, p.billId, p.period)
+                }
             }
 
             (old.weekCloses.keys - new.weekCloses.keys).forEach { q.deleteWeekCloseById(it) }
             new.weekCloses.forEach { (week, w) ->
-                val payload = BakiJson.encodeToString(WeekClose.serializer(), w)
-                if (old.weekCloses[week] == null) q.insertWeekClose(w.weekStart, w.closedAt, w.receivedCents, w.updated, payload)
-                else if (old.weekCloses[week] != w) q.updateWeekClose(w.closedAt, w.receivedCents, w.updated, payload, w.weekStart)
+                val prev = old.weekCloses[week]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(WeekClose.serializer(), w)
+                    q.insertWeekClose(w.weekStart, w.closedAt, w.receivedCents, w.updated, payload)
+                } else if (prev != w) {
+                    val payload = BakiJson.encodeToString(WeekClose.serializer(), w)
+                    q.updateWeekClose(w.closedAt, w.receivedCents, w.updated, payload, w.weekStart)
+                }
             }
 
             val oldReserves = old.reserveTxns.associateBy { it.id }
             val newReserves = new.reserveTxns.associateBy { it.id }
             (oldReserves.keys - newReserves.keys).forEach { q.deleteReserveTxnById(it) }
             newReserves.values.forEach { r ->
-                val payload = BakiJson.encodeToString(ReserveTxn.serializer(), r)
-                if (oldReserves[r.id] == null) q.insertReserveTxn(r.id, r.date, r.fund, r.amount, r.updated, payload)
-                else if (oldReserves[r.id] != r) q.updateReserveTxn(r.date, r.fund, r.amount, r.updated, payload, r.id)
+                val prev = oldReserves[r.id]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(ReserveTxn.serializer(), r)
+                    q.insertReserveTxn(r.id, r.date, r.fund, r.amount, r.updated, payload)
+                } else if (prev != r) {
+                    val payload = BakiJson.encodeToString(ReserveTxn.serializer(), r)
+                    q.updateReserveTxn(r.date, r.fund, r.amount, r.updated, payload, r.id)
+                }
             }
 
             val oldOdometers = old.odometerReadings.associateBy { it.id }
             val newOdometers = new.odometerReadings.associateBy { it.id }
             (oldOdometers.keys - newOdometers.keys).forEach { q.deleteOdometerById(it) }
             newOdometers.values.forEach { o ->
-                val payload = BakiJson.encodeToString(OdometerReading.serializer(), o)
-                if (oldOdometers[o.id] == null) q.insertOdometer(o.id, o.date, o.km.toDouble(), o.updated, payload)
-                else if (oldOdometers[o.id] != o) q.updateOdometer(o.date, o.km.toDouble(), o.updated, payload, o.id)
+                val prev = oldOdometers[o.id]
+                if (prev == null) {
+                    val payload = BakiJson.encodeToString(OdometerReading.serializer(), o)
+                    q.insertOdometer(o.id, o.date, o.km.toDouble(), o.updated, payload)
+                } else if (prev != o) {
+                    val payload = BakiJson.encodeToString(OdometerReading.serializer(), o)
+                    q.updateOdometer(o.date, o.km.toDouble(), o.updated, payload, o.id)
+                }
             }
 
             val oldIds = old.tomb.ids.toSet()
@@ -231,6 +266,7 @@ class NormalizedSqliteStorage(
                 base = replayed
                 lastWritten = base
             }
+            saveWidgetSummary(base)
             return base
         } catch (e: Exception) {
             close()
@@ -264,6 +300,7 @@ class NormalizedSqliteStorage(
             val previous = lastWritten ?: read(database)
             if (previous == null) writeAll(database, store) else writeDiff(database, previous, store)
             lastWritten = store
+            saveWidgetSummary(store)
             StoreHealth.saveError = null
             if (markDirty) StoreWrite.onLocalSave?.invoke()
             if (opSeq != null && log != null) log.markSnapshot(opSeq)

@@ -38,16 +38,17 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /**
- * The short path from a widget, shortcut or live notification. It deliberately keeps only the
- * facts needed for a normal entry; date, odometer and receipt remain in the full form.
+ * The short path from a widget, shortcut or live notification. Keeps only the facts needed for a
+ * normal entry (with inline odometer carry-forward for fuel fill-ups); date stays in the full form.
  */
 @Composable
 fun QuickCaptureSheet(
     request: QuickAddRequest,
     settings: Settings,
+    lastOdometerKm: Int? = null,
     onDismiss: () -> Unit,
-    onMoreDetails: (cents: Long, note: String) -> Unit,
-    onSave: (type: String, cents: Long, cat: String, note: String) -> Unit,
+    onMoreDetails: (type: String, cat: String, cents: Long, note: String) -> Unit,
+    onSave: (type: String, cents: Long, cat: String, note: String, odo: Int?) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     var type by remember(request) { mutableStateOf(request.type) }
@@ -68,6 +69,7 @@ fun QuickCaptureSheet(
     }
     var digits by remember(request) { mutableStateOf("") }
     var note by remember(request) { mutableStateOf("") }
+    var odoText by remember(request) { mutableStateOf("") }
     val cents = centsFromDigits(digits)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -75,19 +77,21 @@ fun QuickCaptureSheet(
         runCatching { focus.requestFocus() }
     }
 
+    val parsedOdo = odoText.toIntOrNull()?.takeIf { it > 0 && type == "expense" && isFuelCat(cat) }
+
     BakiSheet(
         onDismiss = onDismiss,
         footer = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Button(
-                    onClick = { if (cents > 0) onSave(type, cents, cat, note) },
+                    onClick = { if (cents > 0) onSave(type, cents, cat, note, parsedOdo) },
                     enabled = cents > 0,
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text("Save", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-                TextButton(onClick = { onMoreDetails(cents, note) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("More details · date, odometer, receipt", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { onMoreDetails(type, cat, cents, note) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("More details · date, odometer", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -120,6 +124,8 @@ fun QuickCaptureSheet(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        val fieldBg = if (type == "income") scheme.primaryContainer else scheme.surfaceContainerHigh
+        val fieldFg = if (type == "income") scheme.onPrimaryContainer else scheme.onSurface
         CentsField(
             digits = digits,
             onDigitsChange = { digits = it },
@@ -129,13 +135,13 @@ fun QuickCaptureSheet(
             filled = true,
             focusRequester = focus,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
-                focusedContainerColor = scheme.secondaryContainer,
-                unfocusedContainerColor = scheme.secondaryContainer,
-                focusedTextColor = scheme.onSecondaryContainer,
-                unfocusedTextColor = scheme.onSecondaryContainer,
-                focusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                cursorColor = scheme.onSecondaryContainer,
+                focusedContainerColor = fieldBg,
+                unfocusedContainerColor = fieldBg,
+                focusedTextColor = fieldFg,
+                unfocusedTextColor = fieldFg,
+                focusedLabelColor = fieldFg.copy(alpha = 0.72f),
+                unfocusedLabelColor = fieldFg.copy(alpha = 0.72f),
+                cursorColor = fieldFg,
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
             ),
@@ -148,10 +154,13 @@ fun QuickCaptureSheet(
                     val selected = c.id == cat
                     Row(
                         Modifier
-                            .heightIn(min = 44.dp)
-                            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, RoundedCornerShape(50))
-                            .clickable { cat = c.id }
-                            .padding(horizontal = Space.m, vertical = 8.dp),
+                            .heightIn(min = 48.dp)
+                            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, CircleShape)
+                            .clickable {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                cat = c.id
+                            }
+                            .padding(horizontal = Space.m, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
@@ -160,6 +169,25 @@ fun QuickCaptureSheet(
                     }
                 }
             }
+        }
+
+        if (type == "expense" && isFuelCat(cat)) {
+            val delta = parsedOdo?.let { o -> lastOdometerKm?.let { prev -> (o - prev).takeIf { it > 0 } } }
+            OutlinedTextField(
+                value = odoText,
+                onValueChange = { odoText = it.filter { ch -> ch.isDigit() }.take(7) },
+                label = { Text("Odometer km (optional)") },
+                placeholder = lastOdometerKm?.let { prev -> { Text("last $prev km") } },
+                supportingText = when {
+                    delta != null -> { { Text("+$delta km since last reading") } }
+                    lastOdometerKm != null -> { { Text("Last reading: $lastOdometerKm km") } }
+                    else -> null
+                },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         OutlinedTextField(

@@ -120,30 +120,49 @@ class BakiRepo(
             }
         }
         live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
-        // the location tracker writes to live.json from the service; pick it up in the UI
+        // the location tracker, widget, and quick tile write live.json outside this process;
+        // always sync all fields (start, km, pauses, payouts) into memory so breaks are never lost.
         scope.launch {
             while (true) {
-                if (live != null) {
-                    val disk = loadLive()
-                    if (disk != null && disk.km != live?.km) live = disk
-                }
+                val disk = loadLive()
+                if (disk != live) live = disk
                 delay(4_000)
             }
         }
-        if (config.serverUrl.isNotBlank()) {
-            scope.launch {
-                while (true) {
-                    runCatching { sync(showProgress = false) }
-                    delay(if (status == "offline") 5_000 else 20_000)
-                }
+        // Clean up any legacy provisional fee-live-* entries from older versions by tombstoning them.
+        val legacyLiveFees = store.entries.filter { it.id.startsWith("fee-live-") }.map { it.id }
+        if (legacyLiveFees.isNotEmpty()) {
+            store = store.copy(
+                entries = store.entries.filterNot { it.id.startsWith("fee-live-") },
+                tomb = store.tomb.copy(ids = (store.tomb.ids + legacyLiveFees).distinct()),
+                updatedAt = nowIso(),
+            )
+            storage.save(store)
+        }
+        if (config.serverUrl.isNotBlank()) startSyncLoops()
+    }
+
+    private var syncLoopsStarted = false
+    private val pushedRouteIds = mutableSetOf<String>()
+    private var lastRoutePullAt = 0L
+
+    private fun startSyncLoops() {
+        if (syncLoopsStarted) return
+        syncLoopsStarted = true
+        scope.launch {
+            while (true) {
+                if (config.serverUrl.isNotBlank()) runCatching { sync(showProgress = false) }
+                delay(if (status == "offline") 5_000 else 20_000)
             }
-            scope.launch {
-                while (true) {
+        }
+        scope.launch {
+            while (true) {
+                if (config.serverUrl.isNotBlank()) {
                     runCatching {
                         client.events().collect { sync(showProgress = false) }
                     }
-                    delay(3_000)          // server restarts / network blips: retry the stream
                 }
+                delay(3_000)          // server restarts / network blips: retry the stream
             }
         }
     }
@@ -209,8 +228,10 @@ class BakiRepo(
                     }
                 }
                 if (config.allowWrites && pendingPush) {
-                    val neededFees = store.entries.filter { it.cat == "grabfee" }.map { it.id }
-                    val resurrect = neededFees.filter { it in store.tomb.ids }
+                    val neededDerived = store.entries
+                        .filter { it.cat == "grabfee" || it.id.startsWith("statement-auto-") }
+                        .map { it.id }
+                    val resurrect = neededDerived.filter { it in store.tomb.ids }
                     plan = PushPlan(
                         snapshot = store,
                         deleted = store.tomb.ids.distinct(),
@@ -258,8 +279,15 @@ class BakiRepo(
         }
 
         // Route work is network/file IO; it must not sit under the state lock either.
+        // Only upload dirty/unpushed traces and throttle background pulls to 5 min.
         runCatching { pushRoutes() }
-        runCatching { pullRoutes(addDays(todayIso(), -45)) }
+        val nowMs = nowMillis()
+        if (showProgress || nowMs - lastRoutePullAt >= 5 * 60_000L) {
+            runCatching {
+                pullRoutes(addDays(todayIso(), -45))
+                lastRoutePullAt = nowMs
+            }
+        }
 
         mutex.withLock {
             if (pushError != null) {
@@ -273,18 +301,29 @@ class BakiRepo(
         }
     }
 
-    /** Statements are keyed by week, so re-importing a corrected statement replaces it. */
-    suspend fun saveStatement(statement: Statement) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = postStatementIncome(
-            store.copy(
-                statements = store.statements + (statement.weekStart to statement),
-                updatedAt = nowIso(),
-            ),
-            statement,
-        )
-        storage.save(store)
-        runCatching { pushWithTombs(emptyList()) }
+    /** Statements are keyed by week, so re-importing a corrected statement replaces it while keeping app-entered fields. */
+    suspend fun saveStatement(statement: Statement) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            val existing = store.statements[statement.weekStart]
+            val mergedStatement = if (existing != null) {
+                statement.copy(
+                    netGsf = if (statement.netGsf > 0.0) statement.netGsf else existing.netGsf,
+                    netGsfRate = if (statement.netGsfRate > 0.0) statement.netGsfRate else existing.netGsfRate,
+                    deliveryIncentive = if (statement.deliveryIncentive > 0.0) statement.deliveryIncentive else existing.deliveryIncentive,
+                )
+            } else statement
+            store = postStatementIncome(
+                store.copy(
+                    statements = store.statements + (mergedStatement.weekStart to mergedStatement),
+                    updatedAt = nowIso(),
+                ),
+                mergedStatement,
+            )
+            storage.save(store)
+            true
+        }
+        if (shouldPush) runCatching { pushWithTombs(emptyList()) }
     }
 
     /** Adds a bill, or updates one by id. Amounts are cents; an empty id means "new". */
@@ -619,45 +658,32 @@ class BakiRepo(
     private var lastCoverCheck = 0L
 
     /**
-     * Insurance renews while a shift is running, at the moment the paid window ends — not at the next
-     * shift's start. The fee that has not been written yet (the shift only becomes an entry when it
-     * ends) is shown immediately as a live expense, so the money never lags behind the driving.
+     * Provisional cover fee while a shift is running: derived purely in memory and never persisted
+     * into [store.entries] or pushed to the server (preventing resurrection / double-charge after
+     * the finished shift writes its authoritative `fee-<shiftId>` entry).
      */
-    fun ensureLiveCover(now: Long = nowMillis()) {
-        val current = live ?: return
-        if (now - lastCoverCheck < 10_000) return
-        lastCoverCheck = now
+    fun liveCoverFeeCents(now: Long = nowMillis()): Long {
+        val current = live ?: return 0L
         val fee = (store.settings.profit.grabInsurance * 100).roundToLong()
-        if (fee <= 0) return
-        val renewed = liveRenewedWindows(store, current.start, now)
-        val id = "fee-live-${current.id}"
-        val existing = store.entries.firstOrNull { it.id == id }
-        val want = renewed * fee
-        if (want <= 0) {
-            if (existing != null) {
-                store = store.copy(entries = store.entries.filterNot { it.id == id }, updatedAt = nowIso())
-                storage.save(store)
-            }
-            return
-        }
-        if (existing?.amount == want) return
-        val stamp = nowIso()
-        val entry = Entry(
-            id = id, date = startDate(current.start), type = "expense", cat = "grabfee",
-            amount = want, note = "Grab insurance (renewed)", updated = stamp, loggedAt = stamp,
-        )
-        store = store.copy(
-            entries = store.entries.filterNot { it.id == id } + entry,
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
+        if (fee <= 0L) return 0L
+        return liveRenewedWindows(store, current.start, now) * fee
     }
 
-    /** Drop the provisional live fee; the finished shift's fee entry replaces it. */
+    @Suppress("UNUSED_PARAMETER")
+    fun ensureLiveCover(now: Long = nowMillis()) {
+        // Intentionally no-op: live cover is derived via liveCoverFeeCents() so we never perform
+        // unlocked SQLite writes on Main or leak provisional fee-live-* rows to the sync server.
+    }
+
+    /** Tombstone any legacy provisional live fee if one ever existed from an older app version. */
     private fun clearLiveCover(id: String) {
         val entryId = "fee-live-$id"
         if (store.entries.none { it.id == entryId }) return
-        store = store.copy(entries = store.entries.filterNot { it.id == entryId }, updatedAt = nowIso())
+        store = store.copy(
+            entries = store.entries.filterNot { it.id == entryId },
+            tomb = store.tomb.copy(ids = (store.tomb.ids + entryId).distinct()),
+            updatedAt = nowIso(),
+        )
     }
 
     fun pauseLive() {
@@ -691,6 +717,7 @@ class BakiRepo(
         list[index] = list[index].copy(c = cents)
         live = current.copy(payouts = list)
         saveLive(live)
+        PlatformEffects.haptic(Haptic.Confirm)
         live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
     }
 
@@ -702,6 +729,7 @@ class BakiRepo(
         val removed = list.removeAt(index)
         live = current.copy(payouts = list)
         saveLive(live)
+        PlatformEffects.haptic(Haptic.Warn)
         live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
         removed
     }
@@ -777,71 +805,69 @@ class BakiRepo(
     }
 
     /** Ends the live shift and writes it as an ordinary shift, cover fee derived by the rule. */
-    suspend fun endLive(now: Long = nowMillis()) = mutex.withLock {
-        if (blocked()) return@withLock
-        val current = live ?: return@withLock
-        val total = liveTotalCents(current)
-        val date = startDate(current.start)
-        val start = startClock(current.start)
-        // breaks do not count as working time, but they do extend the wall-clock cover window
-        val hours = max(0.05, liveWorkedMs(current, now) / 3_600_000.0)
-        val breakMinutes = ((pausedMs(current, now) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
-        // real distance when the tracker saw enough movement, else the old hours × average guess.
-        // The correction makes up for chords cutting corners on a curving route.
-        val measuredKm = current.km * store.settings.gpsCorrection
+    suspend fun endLive(
+        now: Long = nowMillis(),
+        overrideGrossCents: Long? = null,
+        incentiveCents: Long = 0L,
+        extraCents: Long = 0L,
+        reimbursedTolls: Boolean = false,
+        note: String = "",
+        odoEnd: Double? = null,
+    ) {
+        val finishedShiftId: String? = mutex.withLock {
+            if (blocked()) return@withLock null
+            val current = live ?: return@withLock null
+            val total = overrideGrossCents ?: liveTotalCents(current)
+            val date = startDate(current.start)
+            val start = startClock(current.start)
+            // breaks do not count as working time, but they do extend the wall-clock cover window
+            val hours = max(0.05, liveWorkedMs(current, now) / 3_600_000.0)
+            val breakMinutes = ((pausedMs(current, now) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
+            val measuredKm = current.km * store.settings.gpsCorrection
 
-        if (total <= 0) {                     // nothing earned: nothing to write
-            live = null
-            saveLive(null)
+            if (total <= 0) {                     // nothing earned: nothing to write
+                live = null
+                saveLive(null)
+                clearLiveCover(current.id)
+                storage.save(store)
+                PlatformEffects.liveChanged(null, 0)
+                PlatformEffects.haptic(Haptic.Confirm)
+                return@withLock null
+            }
+
+            val charge = draftCoverCharge(store, date, start)
+            val shiftId = newId("s")
+            val routeKey = current.id.ifBlank { shiftId }
+            runCatching { Calibration.rememberRaw(shiftId, current.km) }
+            val pending = drainRouteBuffer()
+            if (pending.isNotEmpty()) RouteStore.append(routeKey, date, pending)
+            val shift = Shift(
+                id = shiftId, date = date, start = start, hours = hours, breakMinutes = breakMinutes,
+                km = if (measuredKm >= 0.3) measuredKm else 0.0,
+                gross = total, extra = extraCents, incentive = incentiveCents,
+                reimbursedTolls = reimbursedTolls, note = note.trim(),
+                odoEnd = odoEnd?.takeIf { it > 0.0 },
+                grabFee = charge, updated = nowIso(),
+                payouts = current.payouts,
+            )
+            store = recomputeCover(store.copy(shifts = store.shifts + shift, updatedAt = nowIso())).first
             clearLiveCover(current.id)
             storage.save(store)
+            runCatching {
+                RouteStore.rename(routeKey, shiftId)
+                RouteStore.finalize(shiftId)
+                RouteStore.pruneOrphans(routeKeysInUse())
+            }
+            pushedRouteIds.remove(shiftId)
+            live = null
+            saveLive(null)
             PlatformEffects.liveChanged(null, 0)
-            PlatformEffects.successFeedback()
-            return@withLock
+            PlatformEffects.haptic(Haptic.Confirm)
+            shiftId
         }
-
-        val charge = draftCoverCharge(store, date, start)
-        // The path is filed under the live shift key while driving; on completion it moves onto the
-        // id of the shift that ends up in the store. Nothing about routes is ever synced — the
-        // server whitelists shift fields, so a synced key would simply be stripped.
-        val shiftId = newId("s")
-        val routeKey = current.id.ifBlank { shiftId }
-        // keep the raw track: if this shift's km is later corrected to the car's number, the pair
-        // teaches the drift factor (see Calibration), so no odometer is needed every shift
-        runCatching { Calibration.rememberRaw(shiftId, current.km) }
-        val pending = drainRouteBuffer()
-        if (pending.isNotEmpty()) RouteStore.append(routeKey, date, pending)
-        val shift = Shift(
-            id = shiftId, date = date, start = start, hours = hours, breakMinutes = breakMinutes,
-            km = if (measuredKm >= 0.3) measuredKm else 0.0,
-            gross = total, grabFee = charge, updated = nowIso(),
-            payouts = current.payouts,
-        )
-        store = recomputeCover(store.copy(shifts = store.shifts + shift, updatedAt = nowIso())).first
-        clearLiveCover(current.id)
-        storage.save(store)
-        // move the path onto the shift id, simplify it, then enforce retention
-        runCatching {
-            RouteStore.rename(routeKey, shiftId)
-            RouteStore.finalize(shiftId)
-            RouteStore.pruneOrphans(routeKeysInUse())
-        }
-        // Clear the live state only after the shift is safely written. Clearing earlier disposes
-        // LiveCard, which cancels the UI scope that called endLive().
-        live = null
-        saveLive(null)
-        PlatformEffects.liveChanged(null, 0)
-        PlatformEffects.successFeedback()
-        try {
-            pushWithAllTombs()
-            storage.save(store, markDirty = false)
-            pendingPush = false
-            status = "synced"
-            // route is finalized above; try immediately rather than waiting for the next tick
+        if (finishedShiftId != null) {
+            pushWithTombs(emptyList())
             runCatching { pushRoutes() }
-        } catch (e: Exception) {
-            status = "cached"
-            lastError = e.message
         }
     }
 
@@ -849,24 +875,29 @@ class BakiRepo(
         val id = live?.id
         live = null
         saveLive(null)
-        if (id != null) {
-            clearLiveCover(id)
-            storage.save(store)
-        }
         PlatformEffects.liveChanged(null, 0)
+        if (id != null) {
+            scope.launch {
+                mutex.withLock {
+                    clearLiveCover(id)
+                    storage.save(store)
+                }
+            }
+        }
     }
 
     /** Edit an existing entry in place; a newer `updated` wins the merge. */
     suspend fun updateEntry(
         entry: Entry, type: String, amountCents: Long, cat: String, note: String, date: String,
-        odo: Int? = null,
-    ) =
-        mutex.withLock {
-            if (blocked()) return@withLock
-            if (!isValidIsoDate(date)) return@withLock
+        odo: Int? = null, clearOdo: Boolean = false,
+    ) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (!isValidIsoDate(date)) return@withLock false
             val edited = entry.copy(
                 type = type, amount = amountCents, cat = cat, note = note, date = date,
-                odo = odo ?: entry.odo, updated = nowIso(),
+                odo = if (clearOdo) null else (odo ?: entry.odo),
+                updated = nowIso(),
             )
             val opStamp = nowIso()
             store = store.copy(
@@ -876,25 +907,62 @@ class BakiRepo(
             val opSeq = recordEntry(edited, "upsert")
             storage.save(store, recordOutbox = false)
             markEntrySnapshot(opSeq)
-            pushWithTombs(emptyList())
+            PlatformEffects.haptic(Haptic.Confirm)
+            true
         }
+        if (shouldPush) pushWithTombs(emptyList())
+    }
 
-    /** Persist a compressed receipt JPEG (base64) on an entry; blank means remove it. */
-    suspend fun setEntryReceipt(id: String, receipt: String): Boolean = mutex.withLock {
-        if (blocked()) return@withLock false
-        if (receipt.length > 180_000) return@withLock false
-        val entry = store.entries.firstOrNull { it.id == id } ?: return@withLock false
-        if (entry.receipt == receipt) return@withLock true
-        val stamp = nowIso()
-        store = store.copy(
-            entries = store.entries.map {
-                if (it.id == id) it.copy(receipt = receipt, updated = stamp) else it
-            },
-            updatedAt = stamp,
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
-        true
+    /** Restore a deleted entry with its exact original fields (including odo and linked BillPayment). */
+    suspend fun restoreEntry(entry: Entry, linkedPayment: BillPayment? = null) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            val stamp = nowIso()
+            val revived = entry.copy(updated = stamp)
+            val nextPayments = if (linkedPayment != null) {
+                store.billPayments.map {
+                    if (it.billId == linkedPayment.billId && it.period == linkedPayment.period) {
+                        linkedPayment.copy(active = true, updated = stamp)
+                    } else it
+                }
+            } else store.billPayments
+            store = store.copy(
+                entries = store.entries.filterNot { it.id == revived.id } + revived,
+                billPayments = nextPayments,
+                tomb = store.tomb.copy(ids = store.tomb.ids - revived.id),
+                updatedAt = stamp,
+            )
+            val opSeq = recordEntry(revived, "upsert")
+            storage.save(store, recordOutbox = false)
+            markEntrySnapshot(opSeq)
+            PlatformEffects.haptic(Haptic.Confirm)
+            true
+        }
+        if (shouldPush) pushWithTombs(emptyList())
+    }
+
+    /** Restore a deleted shift with all original fields (payouts, breaks, incentives, tolls, route). */
+    suspend fun restoreShift(shift: Shift, route: ShiftRoute? = null) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            val stamp = nowIso()
+            val revived = shift.copy(updated = stamp)
+            val feeId = "fee-${revived.id}"
+            val next = store.copy(
+                shifts = store.shifts.filterNot { it.id == revived.id } + revived,
+                tomb = store.tomb.copy(ids = store.tomb.ids - setOf(revived.id, feeId)),
+                updatedAt = stamp,
+            )
+            store = recomputeCover(next).first
+            storage.save(store)
+            if (route != null) {
+                runCatching { RouteStore.put(route) }
+                pushedRouteIds.remove(revived.id)
+            }
+            PlatformEffects.haptic(Haptic.Confirm)
+            true
+        }
+        if (shouldPush) pushWithTombs(emptyList())
     }
 
     /** Write the note shown on a day page. */
@@ -960,60 +1028,73 @@ class BakiRepo(
         shift: Shift, date: String, start: String, hours: Double, km: Double,
         grossCents: Long, extraCents: Long, note: String, kmPerLitre: Double?,
         odoStart: Double? = null, odoEnd: Double? = null, reimbursedTolls: Boolean = false,
-    ) = mutex.withLock {
-        if (blocked()) return@withLock
-        if (!isValidIsoDate(date) || !isValidClock(start)) return@withLock
-        // the driver replaced the tracked km with the car's own figure: learn from it
-        var learned: Double? = null
-        if (km > 0.0 && shift.km > 0.0 && abs(km - shift.km) / shift.km > 0.02) {
-            learned = runCatching { Calibration.learn(shift.id, km) }.getOrNull()
+        incentiveCents: Long? = null, breakMinutes: Int? = null,
+    ) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (!isValidIsoDate(date) || !isValidClock(start)) return@withLock false
+            var learned: Double? = null
+            if (km > 0.0 && shift.km > 0.0 && abs(km - shift.km) / shift.km > 0.02) {
+                learned = runCatching { Calibration.learn(shift.id, km) }.getOrNull()
+            }
+            val edited = shift.copy(
+                date = date, start = start, hours = hours, km = km, gross = grossCents, extra = extraCents,
+                incentive = incentiveCents ?: shift.incentive,
+                breakMinutes = breakMinutes ?: shift.breakMinutes,
+                reimbursedTolls = reimbursedTolls, note = note, kmPerLitre = kmPerLitre,
+                odoStart = odoStart, odoEnd = odoEnd, updated = nowIso(),
+            )
+            store = store.copy(
+                shifts = store.shifts.map { if (it.id == shift.id) edited else it },
+                settings = learned?.let { factor ->
+                    store.settings.copy(gpsCorrection = factor)
+                } ?: store.settings,
+                updatedAt = nowIso(),
+            )
+            store = recomputeCover(store).first
+            storage.save(store)
+            PlatformEffects.haptic(Haptic.Confirm)
+            true
         }
-        val edited = shift.copy(
-            date = date, start = start, hours = hours, km = km, gross = grossCents, extra = extraCents,
-            reimbursedTolls = reimbursedTolls, note = note, kmPerLitre = kmPerLitre,
-            odoStart = odoStart, odoEnd = odoEnd, updated = nowIso(),
-        )
-        store = store.copy(
-            shifts = store.shifts.map { if (it.id == shift.id) edited else it },
-            settings = learned?.let { factor ->
-                store.settings.copy(gpsCorrection = factor)
-            } ?: store.settings,
-            updatedAt = nowIso(),
-        )
-        store = recomputeCover(store).first
-        storage.save(store)
-        pushWithTombs(emptyList())
+        if (shouldPush) pushWithTombs(emptyList())
     }
 
     /** Vehicle costs and target rate — the numbers every shift calculation uses. */
-    suspend fun updateProfit(profit: Profit) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(profit = profit),
-            updatedAt = nowIso(),
-        )
-        store = recomputeCover(store).first
-        storage.save(store)
-        pushWithTombs(emptyList())
+    suspend fun updateProfit(profit: Profit) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(profit = profit),
+                updatedAt = nowIso(),
+            )
+            store = recomputeCover(store).first
+            storage.save(store)
+            PlatformEffects.haptic(Haptic.Confirm)
+            true
+        }
+        if (shouldPush) pushWithTombs(emptyList())
     }
 
     /** Removing a shift also removes its linked insurance entry and re-runs the cover rule. */
-    suspend fun deleteShift(id: String) = mutex.withLock {
-        if (blocked()) return@withLock
-        PlatformEffects.haptic(Haptic.Warn)
-        val feeId = "fee-$id"
-        val next = store.copy(
-            shifts = store.shifts.filter { it.id != id },
-            entries = store.entries.filter { it.id != feeId },
-            // tombstone both ids so no other client can bring them back
-            tomb = Tomb(ids = (store.tomb.ids + id + feeId).distinct(), cats = store.tomb.cats),
-            updatedAt = nowIso(),
-        )
-        store = recomputeCover(next).first
-        storage.save(store)
-        // a deleted shift must not leave its movement history behind
-        runCatching { RouteStore.delete(id) }
-        pushWithTombs(listOf(id, feeId))
+    suspend fun deleteShift(id: String): ShiftRoute? {
+        val (shouldPush, savedRoute, feeId) = mutex.withLock {
+            if (blocked()) return@withLock Triple(false, null, "")
+            PlatformEffects.haptic(Haptic.Warn)
+            val route = runCatching { RouteStore.route(id) }.getOrNull()
+            val fId = "fee-$id"
+            val next = store.copy(
+                shifts = store.shifts.filter { it.id != id },
+                entries = store.entries.filter { it.id != fId },
+                tomb = Tomb(ids = (store.tomb.ids + id + fId).distinct(), cats = store.tomb.cats),
+                updatedAt = nowIso(),
+            )
+            store = recomputeCover(next).first
+            storage.save(store)
+            runCatching { RouteStore.delete(id) }
+            Triple(true, route, fId)
+        }
+        if (shouldPush) pushWithTombs(listOf(id, feeId))
+        return savedRoute
     }
 
     suspend fun deleteEntry(id: String): Boolean = mutex.withLock {
@@ -1068,11 +1149,10 @@ class BakiRepo(
      * while an older deletion is still unknown to the server.
      */
     private suspend fun pushWithAllTombs(extraIds: List<String> = emptyList()): Store {
-        // A fee entry can be legitimately re-derived after it was tombstoned (the cover rule changed,
-        // or a renewal now applies). Tombstones are authoritative on the server, so a re-created id
-        // must be undeleted or the ledger silently loses that fee.
-        val neededFees = store.entries.filter { it.cat == "grabfee" }.map { it.id }
-        val resurrect = neededFees.filter { it in store.tomb.ids }
+        val neededDerived = store.entries
+            .filter { it.cat == "grabfee" || it.id.startsWith("statement-auto-") }
+            .map { it.id }
+        val resurrect = neededDerived.filter { it in store.tomb.ids }
         val deleted = (extraIds + store.tomb.ids).distinct()
         val saved = client.push(store, deletedIds = deleted, undeleteIds = resurrect)
         store = mergeStores(store, saved, keepLocalSettings = true)
@@ -1090,7 +1170,6 @@ class BakiRepo(
             status = "synced"
             pendingPush = false
             lastPushAt = nowMillis()
-            PlatformEffects.successFeedback()
         } catch (e: Exception) {
             status = "cached"
             lastError = e.message
@@ -1130,17 +1209,21 @@ class BakiRepo(
         runCatching { pushWithTombs(emptyList()) }
     }
 
-    suspend fun removeCategory(id: String) = mutex.withLock {
-        if (blocked()) return@withLock
-        // refuse while entries still reference it, so history never loses its label
-        if (store.entries.any { it.cat == id }) return@withLock
-        val cats = store.settings.cats
-        store = store.copy(settings = store.settings.copy(cats = cats.copy(catsOut = cats.catsOut.filter { it.id != id })))
-        storage.save(store)
-        runCatching { pushWithAllTombs() }.onSuccess {
-            storage.save(store, markDirty = false)
-            pendingPush = false
+    suspend fun removeCategory(id: String) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            // refuse while entries still reference it, so history never loses its label
+            if (store.entries.any { it.cat == id }) return@withLock false
+            val cats = store.settings.cats
+            store = store.copy(
+                settings = store.settings.copy(cats = cats.copy(catsOut = cats.catsOut.filter { it.id != id })),
+                tomb = store.tomb.copy(cats = (store.tomb.cats + id).distinct()),
+                updatedAt = nowIso(),
+            )
+            storage.save(store)
+            true
         }
+        if (shouldPush) pushWithTombs(emptyList())
     }
 
     /** Remember that a portable backup was created, so Settings can report backup health. */
@@ -1194,9 +1277,12 @@ class BakiRepo(
     }
 
     /** Forget the local copy and pull again from the server. */
-    suspend fun resetLocal() = mutex.withLock {
-        store = Store()
-        storage.save(store)
+    suspend fun resetLocal() {
+        mutex.withLock {
+            store = Store()
+            storage.save(store, markDirty = false)
+            pendingPush = false
+        }
         sync()
     }
 
@@ -1268,14 +1354,17 @@ class BakiRepo(
         ActionFeedback.show("Budgets saved")
     }
 
-    suspend fun setEnvelopeCarry(on: Boolean) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(envelopeCarry = on),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithAllTombs()
+    suspend fun setEnvelopeCarry(on: Boolean) {
+        val shouldPush = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(envelopeCarry = on),
+                updatedAt = nowIso(),
+            )
+            storage.save(store)
+            true
+        }
+        if (shouldPush) pushWithTombs(emptyList())
     }
 
     /** Move envelope money within one month without changing the base allocation. */
@@ -1333,12 +1422,13 @@ class BakiRepo(
      * Upload sealed traces for recent shifts. Opt-in and silent: a failure here must never disturb a
      * ledger sync, so the caller wraps it.
      */
-    suspend fun pushRoutes(days: Int = 45) {
+    suspend fun pushRoutes(days: Int = 45, force: Boolean = false) {
         val secret = config.routeSecret
         if (!config.syncRoutes || secret.isBlank()) return
         val cutoff = addDays(todayIso(), -days)
         val items = mutableListOf<RouteBlob>()
         store.shifts.filter { it.date >= cutoff }.forEach { shift ->
+            if (!force && shift.id in pushedRouteIds) return@forEach
             val route = RouteStore.route(shift.id) ?: return@forEach
             if (route.points.size < 2) return@forEach
             val plain = BakiJson.encodeToString(ShiftRoute.serializer(), route).encodeToByteArray()
@@ -1347,6 +1437,7 @@ class BakiRepo(
         }
         if (items.isNotEmpty()) {
             client.pushRoutes(items)
+            items.forEach { pushedRouteIds += it.shiftId }
             lastPushAt = nowMillis()
         }
     }
@@ -1361,6 +1452,7 @@ class BakiRepo(
                 val plain = RouteCrypto.open(secret, RouteBase64.decode(item.blob))
                 val route = BakiJson.decodeFromString(ShiftRoute.serializer(), plain.decodeToString())
                 RouteStore.put(route)
+                pushedRouteIds += route.shiftId
                 stored++
             }
         }
@@ -1370,7 +1462,8 @@ class BakiRepo(
     fun setRouteSync(enabled: Boolean, secret: String) {
         config = config.copy(syncRoutes = enabled, routeSecret = secret.trim())
         saveConfig(config)
-        if (enabled && secret.isNotBlank()) scope.launch { runCatching { pushRoutes() } }
+        pushedRouteIds.clear()
+        if (enabled && secret.isNotBlank()) scope.launch { runCatching { pushRoutes(force = true) } }
     }
 
     /** A device-wide daily food guardrail; null clears it. */
@@ -1438,6 +1531,7 @@ class BakiRepo(
         config = config.copy(serverUrl = clean, serverToken = token.trim())
         saveConfig(config)
         client = TrackerClient(clean, config.serverToken)
+        startSyncLoops()
         scope.launch { runCatching { sync() } }
     }
 }

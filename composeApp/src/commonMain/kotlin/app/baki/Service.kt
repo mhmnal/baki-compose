@@ -23,9 +23,16 @@ fun serviceInfo(store: Store, baseOdo: Int? = null, baseOn: String? = null): Ser
     val last = store.entries
         .filter { it.cat == "maintenance" }
         .maxWithOrNull(compareBy<Entry> { it.date }.thenBy { it.loggedAt.ifBlank { it.updated } })
-    val latestOdo = (listOfNotNull(baseOdo?.takeIf { it > 0 }) + store.entries
+    val entryOdos = store.entries
         .filter { baseOn == null || it.date >= baseOn }
-        .mapNotNull { it.odo?.takeIf { o -> o > 0 } }).maxOrNull()
+        .mapNotNull { it.odo?.takeIf { o -> o > 0 } }
+    val readingOdos = store.odometerReadings
+        .filter { baseOn == null || it.date >= baseOn }
+        .mapNotNull { it.km.toInt().takeIf { o -> o > 0 } }
+    val shiftOdos = store.shifts
+        .filter { baseOn == null || it.date >= baseOn }
+        .mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }
+    val latestOdo = (listOfNotNull(baseOdo?.takeIf { it > 0 }) + entryOdos + readingOdos + shiftOdos).maxOrNull()
     return ServiceInfo(
         last = last,
         latestOdo = latestOdo,

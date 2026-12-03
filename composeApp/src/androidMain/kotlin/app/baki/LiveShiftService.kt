@@ -110,23 +110,26 @@ class LiveShiftService : Service() {
         val open = action("open")
         val live = runCatching { loadLive() }.getOrNull()
         val paused = live?.let { isPaused(it) } ?: false
-        val store = runCatching { loadLocal() }.getOrNull()
-        val detail = live?.let { liveNotificationLine(store, it) } ?: "since ${startClock(startMs)} — tap to open Baki"
+        val summary = runCatching { loadWidgetSummary() }.getOrNull()
+        val detail = live?.let { liveNotificationLineFromSummary(summary, it) }
+            ?: "since ${startClock(startMs)} — tap to open Baki"
+        val now = nowMillis()
+        val chronoBase = live?.let { now - liveWorkedMs(it, now) } ?: startMs
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_myplaces)
-            .setContentTitle("RM ${rm(totalCents)} · live shift")
+            .setContentTitle("RM ${rm(totalCents)} · ${if (paused) "on break" else "live shift"}")
             .setContentText(detail)
-            .setWhen(startMs)
-            .setUsesChronometer(true)
+            .setWhen(chronoBase)
+            .setUsesChronometer(!paused)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
-            .addAction(0, "+ Expense", action("quick_add"))
+            // Android renders at most 3 actions; tapping the notification opens the live card / wrap-up.
             .addAction(0, "+ Payout", action("payout"))
             .addAction(0, if (paused) "Resume" else "Pause", action("pause"))
-            .addAction(0, "End shift", action("end"))
+            .addAction(0, "+ Expense", action("quick_add"))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }

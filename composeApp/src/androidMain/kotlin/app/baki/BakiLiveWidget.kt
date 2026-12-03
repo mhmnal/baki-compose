@@ -54,7 +54,7 @@ class BakiLiveWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             AppCtx.attach(ctx)
             val views = RemoteViews(ctx.packageName, R.layout.baki_live_widget)
-            val dark = !isNight(ctx)
+            val dark = isNight(ctx)
             views.setInt(R.id.live_root, "setBackgroundResource",
                 if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
             val ink = ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
@@ -81,8 +81,8 @@ class BakiLiveWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.live_money, android.view.View.VISIBLE)
             views.setViewVisibility(R.id.live_clock, android.view.View.VISIBLE)
             views.setViewVisibility(R.id.live_toggle, android.view.View.VISIBLE)
-            // Chronometer counts from elapsedRealtime (uptime), not from epoch millis
-            val base = android.os.SystemClock.elapsedRealtime() - (nowMillis() - live.start)
+            // Chronometer counts from elapsedRealtime (uptime), excluding break duration.
+            val base = android.os.SystemClock.elapsedRealtime() - liveWorkedMs(live)
             views.setChronometer(R.id.live_clock, base, null, !isPaused(live))
             if (isPaused(live)) {
                 views.setTextViewText(R.id.live_label, "ON BREAK")

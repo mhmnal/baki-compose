@@ -10,9 +10,10 @@ class DataHealthTest {
     @Test
     fun reportFindsIncompleteRecordsWithoutJudgingThem() {
         val day = "2026-11-23"
+        val lastWeekDay = "2026-11-18"
         val shift = Shift(
-            id = "s1", date = day, start = "09:00", hours = 2.0, km = 20.0,
-            gross = 10_000, updated = "2026-11-23T09:00:00",
+            id = "s1", date = lastWeekDay, start = "09:00", hours = 2.0, km = 20.0,
+            gross = 10_000, updated = "2026-11-18T09:00:00",
         )
         val bill = Bill(id = "b1", name = "Phone", amount = 5_000, category = "phone")
         val inactive = BillPayment("b1", "2026-11", 5_000, "e1", day, day, active = false)

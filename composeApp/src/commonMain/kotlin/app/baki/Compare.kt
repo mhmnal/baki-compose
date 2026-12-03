@@ -60,9 +60,9 @@ data class CompareRow(
 /** A percentage change from B to A, or the honest "new"/"—" wording when B has nothing. */
 internal fun relativeChange(a: Long, b: Long): Pair<String?, Boolean?> = when {
     b == 0L && a == 0L -> "—" to null
-    b == 0L -> "new" to true
+    b == 0L -> "new" to (a >= 0L)
     else -> {
-        val pct = (a - b) * 100.0 / b
+        val pct = (a - b) * 100.0 / kotlin.math.abs(b)
         ((if (pct >= 0) "+" else "") + "%.0f".format(pct) + "%") to (pct >= 0)
     }
 }

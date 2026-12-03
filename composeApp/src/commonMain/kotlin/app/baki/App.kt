@@ -198,16 +198,17 @@ private fun AppContent(repo: BakiRepo) {
         scope.launch {
             try {
                 if (repo.store.entries.none { it.id == entry.id }) return@launch
+                val linkedPayment = repo.store.billPayments.firstOrNull { it.entryId == entry.id && it.active }
                 if (!repo.deleteEntry(entry.id)) {
                     ActionFeedback.show("Could not delete — enable Allow writes")
                     return@launch
                 }
                 val res = snackbar.showSnackbar(
-                    "Deleted ${entry.note.ifEmpty { entry.cat }} · RM ${rm(entry.amount)}",
+                    "Deleted ${entry.note.ifEmpty { categoryLabel(repo.store, entry.cat) }} · RM ${rm(entry.amount)}",
                     actionLabel = "Undo", duration = SnackbarDuration.Short,
                 )
                 if (res == SnackbarResult.ActionPerformed) {
-                    repo.addEntry(entry.type, entry.amount, entry.cat, entry.note, entry.date)
+                    repo.restoreEntry(entry, linkedPayment)
                 }
             } finally {
                 deletingIds.remove(entry.id)
@@ -635,22 +636,30 @@ private fun AppContent(repo: BakiRepo) {
                 ActionFeedback.show("Quick add needs writes enabled")
             }
         } else {
+            val quickLastOdo = remember(repo.store) {
+                listOfNotNull(
+                    repo.store.entries.mapNotNull { it.odo?.takeIf { o -> o > 0 } }.maxOrNull(),
+                    repo.store.odometerReadings.map { it.km }.filter { it > 0 }.maxOrNull(),
+                    repo.store.shifts.mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }.maxOrNull(),
+                ).maxOrNull()
+            }
             QuickCaptureSheet(
                 request = request,
                 settings = repo.store.settings,
+                lastOdometerKm = quickLastOdo,
                 onDismiss = { QuickCaptureRequest.clear() },
-                onMoreDetails = { cents, note ->
+                onMoreDetails = { chosenType, chosenCat, cents, note ->
                     QuickCaptureRequest.clear()
                     adding = 2
-                    entryType = request.type
-                    presetCat = request.category
+                    entryType = chosenType
+                    presetCat = chosenCat
                     presetAmount = if (cents > 0) "%.2f".format(cents / 100.0) else null
                     presetNote = note.ifBlank { null }
                 },
-                onSave = { type, cents, cat, note ->
+                onSave = { type, cents, cat, note, odo ->
                     QuickCaptureRequest.clear()
                     scope.launch {
-                        val id = repo.addEntry(type, cents, cat, note, todayIso(), null)
+                        val id = repo.addEntry(type, cents, cat, note, todayIso(), odo)
                         ActionFeedback.show(
                             if (id != null) "Added RM ${rm(cents)} · ${categoryLabel(repo.store, cat)}"
                             else "Could not add — check writes"
@@ -689,13 +698,13 @@ private fun AppContent(repo: BakiRepo) {
                         val id = repo.addEntry(type, cents, cat, note, date, odoAtFill)
                         if (id != null) routeAdded(id, type, cat, cents, odoAtFill)
                     } else {
-                        repo.updateEntry(target, type, cents, cat, note, date, odoAtFill)
+                        repo.updateEntry(target, type, cents, cat, note, date, odoAtFill, clearOdo = odoAtFill == null && target.odo != null)
                         val res = snackbar.showSnackbar(
-                            "Saved · was ${target.note.ifEmpty { target.cat }} RM ${rm(target.amount)}",
+                            "Saved · was ${target.note.ifEmpty { categoryLabel(repo.store, target.cat) }} RM ${rm(target.amount)}",
                             actionLabel = "Undo", duration = SnackbarDuration.Long,
                         )
                         if (res == SnackbarResult.ActionPerformed) {
-                            repo.updateEntry(target, target.type, target.amount, target.cat, target.note, target.date, target.odo)
+                            repo.updateEntry(target, target.type, target.amount, target.cat, target.note, target.date, target.odo, clearOdo = target.odo == null)
                         }
                     }
                 }
@@ -739,17 +748,14 @@ private fun AppContent(repo: BakiRepo) {
             onDelete = { shift ->
                 adding = 0; editingShift = null
                 scope.launch {
-                    repo.deleteShift(shift.id)
+                    val savedRoute = repo.deleteShift(shift.id)
                     val res = snackbar.showSnackbar(
                         message = "Deleted shift ${shift.date} ${shift.start}",
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Short,
                     )
                     if (res == SnackbarResult.ActionPerformed) {
-                        repo.addShift(
-                            shift.date, shift.start, shift.hours, shift.km, shift.gross, shift.extra,
-                            shift.note, shift.odoStart, shift.odoEnd,
-                        )
+                        repo.restoreShift(shift, savedRoute)
                     }
                 }
             },
@@ -3563,7 +3569,7 @@ private fun EntryDialog(
                     modifier = Modifier.fillMaxWidth(), colors = bakiFieldColors(),
                 )
                 // fuel needs it for km/L; maintenance needs it to tie the service to the car
-                if (cat == "fuel" || cat == "maintenance" || odo.isNotEmpty()) {
+                if (isFuelCat(cat) || cat == "maintenance" || odo.isNotEmpty()) {
                     val service = cat == "maintenance"
                     val enteredOdo = odo.toIntOrNull()
                     OutlinedTextField(

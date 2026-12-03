@@ -12,13 +12,13 @@ class BakiTile : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        LocalStore.attach(filesDir)
+        AppCtx.attach(this)
         refresh()
     }
 
     override fun onClick() {
         super.onClick()
-        LocalStore.attach(filesDir)
+        AppCtx.attach(this)
         val live = loadLive()
         when {
             live == null -> {
@@ -35,6 +35,8 @@ class BakiTile : TileService() {
                 LiveShiftService.update(this, live.start, liveTotalCents(live))
             }
         }
+        BakiLiveWidget.refresh(this)
+        BakiWidget.refresh(this)
         refresh()
     }
 

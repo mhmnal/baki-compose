@@ -97,7 +97,8 @@ fun dataHealth(
         )
 
     val currentWeek = weekStartOf(today)
-    val open = weekOptions(store, today).firstOrNull { it.weekStart == currentWeek && !it.isClosed && it.shiftCount > 0 }
+    // Only flag completed past weeks as open so Monday morning doesn't raise a false alarm.
+    val open = weekOptions(store, today).firstOrNull { it.weekStart < currentWeek && !it.isClosed && it.shiftCount > 0 }
     val variances = store.weekCloses.keys
         .filter { store.weekCloses[it]?.closedAt?.isNotBlank() == true }
         .sortedDescending()

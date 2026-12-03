@@ -43,12 +43,22 @@ class BakiWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             AppCtx.attach(ctx)
             val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
-            val store = loadLocal()
             val today = todayIso()
-            val totals = dayTotals(store, today)
+            val summary = loadWidgetSummary()
+            val (net, entryCount, shiftCount) = when {
+                summary != null && summary.date == today ->
+                    Triple(summary.todayNetCents, summary.todayEntries, summary.todayShifts)
+                summary != null ->
+                    // New calendar day before app opened today: today's totals start at zero
+                    Triple(0L, 0, 0)
+                else -> {
+                    val totals = dayTotals(loadLocal(), today)
+                    Triple(totals.net, totals.entryCount, totals.shiftCount)
+                }
+            }
 
-            views.setTextViewText(R.id.widget_amount, "RM ${rm(totals.net)}")
-            views.setTextViewText(R.id.widget_sub, "${totals.entryCount} entries · ${totals.shiftCount} shifts")
+            views.setTextViewText(R.id.widget_amount, "RM ${rm(net)}")
+            views.setTextViewText(R.id.widget_sub, "$entryCount entries · $shiftCount shifts")
 
             val open = Intent(ctx, MainActivity::class.java)
             val pending = PendingIntent.getActivity(

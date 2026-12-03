@@ -51,7 +51,9 @@ object DistanceTracker {
     private var fixCount: Int = 0
     private var rejectedCount: Int = 0
     private var lastFixAt: Long = 0
+    private var startedAtMs: Long = 0
     private var rejectsInARow: Int = 0
+    private var gpsThread: android.os.HandlerThread? = null
     private var watchdog: android.os.Handler? = null
     private var watchdogTask: Runnable? = null
 
@@ -93,6 +95,12 @@ object DistanceTracker {
         // resume after a service restart instead of starting from zero
         metres = (loadLive()?.km ?: 0.0) * 1000.0
         last = null
+        startedAtMs = System.currentTimeMillis()
+        lastFixAt = 0L
+
+        val thread = android.os.HandlerThread("baki-gps").apply { start() }
+        gpsThread = thread
+        val bgLooper = thread.looper
 
         val started = runCatching {
             val client = LocationServices.getFusedLocationProviderClient(ctx)
@@ -106,19 +114,19 @@ object DistanceTracker {
                     result.locations.forEach { accept(it) }
                 }
             }
-            client.requestLocationUpdates(request, cb, Looper.getMainLooper())
+            client.requestLocationUpdates(request, cb, bgLooper)
             fused = client
             callback = cb
             providerName = "fused"
             true
         }.getOrDefault(false)
 
-        if (!started) startLegacy(ctx)
+        if (!started) startLegacy(ctx, bgLooper)
         WatchdogContext.ctx = ctx.applicationContext
-        startWatchdog()
+        startWatchdog(bgLooper)
     }
 
-    private fun startLegacy(ctx: Context) {
+    private fun startLegacy(ctx: Context, looper: Looper) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
         manager = lm
         val l = object : LocationListener {
@@ -135,24 +143,26 @@ object DistanceTracker {
             else -> return
         }
         providerName = if (provider == LocationManager.GPS_PROVIDER) "gps" else "network"
-        runCatching { lm.requestLocationUpdates(provider, 1_000L, 0f, l, ctx.mainLooper) }
+        runCatching { lm.requestLocationUpdates(provider, 1_000L, 0f, l, looper) }
     }
 
-    private fun startWatchdog() {
+    private fun startWatchdog(looper: Looper) {
         stopWatchdog()
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val handler = android.os.Handler(looper)
         val task = object : Runnable {
             override fun run() {
                 val live = runCatching { loadLive() }.getOrNull()
                 if (live == null) { stopWatchdog(); return }
-                val silentFor = System.currentTimeMillis() - lastFixAt
-                if (lastFixAt > 0 && silentFor > 90_000) {
-                    // the fused request was dropped (doze, provider churn): restart it in place
+                val reference = if (lastFixAt > 0L) lastFixAt else startedAtMs
+                val silentFor = System.currentTimeMillis() - reference
+                if (reference > 0L && silentFor > 90_000) {
+                    // the fused request was dropped (doze, provider churn, basement start): restart it
                     val metresBefore = metres
                     stop()
                     start(WatchdogContext.ctx ?: return)
                     metres = metresBefore
                     lastFixAt = System.currentTimeMillis()   // back off: try again in 90s, not 30s
+                    return
                 }
                 handler.postDelayed(this, 30_000)
             }
@@ -169,6 +179,7 @@ object DistanceTracker {
     }
 
     fun stop() {
+        stopWatchdog()
         // A service restart or process teardown can happen between the 20-point / 30-second
         // batches. Flush those fixes onto the current live route before dropping the provider.
         flushRouteBuffer()
@@ -180,6 +191,8 @@ object DistanceTracker {
         val l = listener
         if (lm != null && l != null) runCatching { lm.removeUpdates(l) }
         manager = null; listener = null
+        gpsThread?.quitSafely()
+        gpsThread = null
     }
 
     private fun flushRouteBuffer() {
@@ -192,6 +205,13 @@ object DistanceTracker {
     private fun accept(loc: Location) {
         fixCount++
         lastFixAt = System.currentTimeMillis()
+        // Never count distance or record personal routes while on break (paused).
+        val live = loadLive() ?: return
+        if (isPaused(live)) {
+            last = null
+            rejectsInARow = 0
+            return
+        }
         if (loc.accuracy > MAX_ACCURACY_M) {
             rejectedCount++
             // after a run of poor fixes the anchor is stale: a good fix would look like a teleport.
@@ -230,10 +250,6 @@ object DistanceTracker {
         )
         metres += travelled
         last = loc
-
-        // Coalesce disk writes: each one is a JSON encode + AES-GCM encrypt + file write.
-        // 25 m of travel or 3 s, whichever comes first, is plenty for a live display.
-        val live = loadLive() ?: return
 
         // capture the path for this shift (2 s cadence is a deliberate choice: the phone is charging)
         if (live.id.isNotBlank()) {

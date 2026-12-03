@@ -63,8 +63,12 @@ fun postStatementIncome(
     }
 
     val ids = autoStatementEntryIds(weekStart)
+    val generatedIds = generated.map { it.id }.toSet()
+    val droppedIds = store.entries.mapNotNull { e -> e.id.takeIf { it in ids && it !in generatedIds } }
+    val nextTombIds = (store.tomb.ids.filterNot { it in generatedIds } + droppedIds).distinct()
     return store.copy(
         entries = store.entries.filterNot { it.id in ids } + generated,
+        tomb = store.tomb.copy(ids = nextTombIds),
         updatedAt = now,
     )
 }

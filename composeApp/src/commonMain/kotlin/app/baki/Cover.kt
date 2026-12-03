@@ -121,13 +121,13 @@ fun recomputeCover(store: Store, now: String = nowIso()): Pair<Store, Boolean> {
             if (current != null) { byId.remove(id); changed = true }
             continue
         }
-        val row = Entry(
-            id = id, date = sh.date, type = "expense", cat = "grabfee", amount = want,
-            note = "Grab insurance", updated = current?.updated ?: now,
-            loggedAt = current?.loggedAt ?: now,
-        )
-        if (current == null || current.amount != row.amount || current.date != row.date) {
-            byId[id] = row
+        val needsUpdate = current == null || current.amount != want || current.date != sh.date
+        if (needsUpdate) {
+            byId[id] = Entry(
+                id = id, date = sh.date, type = "expense", cat = "grabfee", amount = want,
+                note = "Grab insurance", updated = now,
+                loggedAt = current?.loggedAt ?: now,
+            )
             changed = true
         }
     }

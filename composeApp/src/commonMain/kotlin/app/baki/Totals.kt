@@ -10,6 +10,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
@@ -343,16 +344,28 @@ data class MeasuredEconomy(val km: Double, val litres: Double, val kml: Double, 
  */
 fun measuredEconomy(store: Store): MeasuredEconomy? {
     val price = store.settings.profit.fuelPrice.takeIf { it > 0 } ?: 1.99
-    val rows = store.entries
+    val anchored = store.entries
         .filter { isFuelCat(it.cat) && (it.odo ?: 0) > 0 }
-        .sortedBy { it.date }
-    if (rows.size < 2) return null
-    val first = rows.first()
-    val last = rows.last()
+        .sortedWith(compareBy<Entry> { it.date }.thenBy { it.odo ?: 0 }.thenBy { it.loggedAt.ifBlank { it.updated } })
+    if (anchored.size < 2) return null
+    val first = anchored.first()
+    val last = anchored.last()
     val km = (last.odo!! - first.odo!!).toDouble()
-    val litres = rows.drop(1).sumOf { (it.amount / 100.0) / price }
+    // Count every fuel fill strictly after the first anchor up to and including the last anchor
+    // (including intermediate fills without an odometer reading so km/L isn't inflated).
+    val firstKey = Triple(first.date, first.loggedAt.ifBlank { first.updated }, first.id)
+    val lastKey = Triple(last.date, last.loggedAt.ifBlank { last.updated }, last.id)
+    val inWindow = store.entries.filter { e ->
+        if (!isFuelCat(e.cat) || e.id == first.id) return@filter false
+        if (e.id == last.id) return@filter true
+        val k = Triple(e.date, e.loggedAt.ifBlank { e.updated }, e.id)
+        k.first >= firstKey.first && k.first <= lastKey.first &&
+            (k.first > firstKey.first || k.second >= firstKey.second) &&
+            (k.first < lastKey.first || k.second <= lastKey.second)
+    }
+    val litres = inWindow.sumOf { (it.amount / 100.0) / price }
     if (km <= 0 || litres <= 0) return null
-    return MeasuredEconomy(km, litres, km / litres, rows.size, first.date, last.date)
+    return MeasuredEconomy(km, litres, km / litres, anchored.size, first.date, last.date)
 }
 
 /** One 4-hour block of a weekday, with the hours spent there and the money earned. */
@@ -449,11 +462,17 @@ fun monthCost(store: Store, month: String): MonthCost {
 }
 
 /** The last [count] months ending at [endMonth], oldest first. */
-fun monthCostSeries(store: Store, endMonth: String, count: Int = 4): List<MonthCost> =
-    (count - 1 downTo 0).map { back ->
-        val m = addDays("$endMonth-01", -back * 28).take(7)   // step back roughly a month
+fun monthCostSeries(store: Store, endMonth: String, count: Int = 4): List<MonthCost> {
+    val endDate = runCatching { LocalDate.parse("$endMonth-01") }.getOrNull()
+    return (count - 1 downTo 0).map { back ->
+        val m = if (endDate != null) {
+            endDate.minus(DatePeriod(months = back)).toString().take(7)
+        } else {
+            addDays("$endMonth-01", -back * 30).take(7)
+        }
         monthCost(store, m)
     }.distinctBy { it.month }
+}
 
 // ---------------------------------------------------------------- budgets
 
@@ -481,14 +500,15 @@ fun budgetUsage(store: Store, month: String): List<BudgetUse> {
     fun spentIn(cat: String, m: String): Double = store.entries
         .filter { it.type != "income" && it.cat == cat && it.date.startsWith(m) }
         .sumOf { it.amount } / 100.0
-    fun carryFor(cat: String, m: String): Double {
-        if (!store.settings.envelopeCarry) return 0.0
+    fun carryFor(cat: String, m: String, depth: Int = 0): Double {
+        if (!store.settings.envelopeCarry || depth >= 6) return 0.0
         val prev = addDays("$m-01", -1).take(7)
         val prevMoved = moves[prev]?.get(cat) ?: 0.0
         val prevSpent = spentIn(cat, prev)
+        val priorCarry = carryFor(cat, prev, depth + 1)
         // Do not invent a carry for months with no envelope activity at all.
-        if (prevMoved == 0.0 && prevSpent <= 0.0) return 0.0
-        val prevAllocated = (base[cat] ?: 0.0) + prevMoved
+        if (prevMoved == 0.0 && prevSpent <= 0.0 && priorCarry <= 0.0) return 0.0
+        val prevAllocated = (base[cat] ?: 0.0) + priorCarry + prevMoved
         return (prevAllocated - prevSpent).coerceAtLeast(0.0)
     }
     val cats = (base.keys + moves[month].orEmpty().keys).toSet()

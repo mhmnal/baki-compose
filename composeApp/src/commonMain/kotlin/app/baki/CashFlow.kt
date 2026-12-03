@@ -46,7 +46,7 @@ fun cashFlowDay(store: Store, iso: String): CashFlowDay {
     val shifts = store.shifts.filter { it.date == iso }
     val bills = store.bills.filter { bill ->
         bill.active && bill.dueDay == iso.takeLast(2).trimStart('0').toIntOrNull() &&
-            (bill.cadence == "monthly" || bill.anchorMonth == iso.take(4).toInt())
+            (bill.cadence == "monthly" || bill.anchorMonth == iso.substring(5, 7).toIntOrNull())
     }
     val payoutCents = store.shifts.sumOf { shift ->
         shift.payouts.filter { p ->

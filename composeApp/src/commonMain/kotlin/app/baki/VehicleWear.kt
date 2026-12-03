@@ -84,7 +84,8 @@ fun odometerWear(store: Store): OdometerWear {
     for (e in store.entries) {
         val km = e.odo ?: continue
         if (!isFuelCat(e.cat) || km <= 0) continue
-        val at = shiftStartMs(noon.copy(date = e.date))
+        val loggedClock = e.loggedAt.takeIf { it.length >= 16 && it.startsWith(e.date) }?.substring(11, 16)
+        val at = shiftStartMs(noon.copy(date = e.date, start = loggedClock ?: "12:00"))
         if (at > 0L) anchors += Anchor(at, e.date, km.toDouble())
     }
     val ordered = anchors
@@ -211,10 +212,9 @@ fun VehicleWearCard(store: Store, modifier: Modifier = Modifier, onAddReading: (
                 style = MaterialTheme.typography.bodySmall,
             )
             val perKm = if (wear.coveredKm > 0.01) wear.totalWear / wear.coveredKm else 0.0
-            val workPerKm = if (wear.workKm > 0.01) wear.workWear / wear.workKm else 0.0
-            val personalPerKm = if (wear.personalKm > 0.01) wear.personalWear / wear.personalKm else 0.0
+            val workShare = if (wear.coveredKm > 0.01) (wear.workKm / wear.coveredKm * 100.0).toInt() else 0
             Text(
-                "RM ${"%.2f".format(perKm)}/km total · work ${"%.2f".format(workPerKm)} · personal ${"%.2f".format(personalPerKm)}",
+                "RM ${"%.2f".format(perKm)}/km · $workShare% work / ${100 - workShare}% personal",
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             )
