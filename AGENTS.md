@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 3 December 2026
 
 ```text
-Version       0.94.1
-Code          302
+Version       0.95.0
+Code          303
 Tests         262 green (0 failures)
-R8 APK        dist/baki-compose-0.94.1.apk (16.92 MB, signed, published on /dl)
-Phone         0.94.1 R8 installed on app.baki.compose; all 3 distinct AGSL ribbons + seal verified
-Desktop       0.93.0 installed; 0.94.1 desktop fixes, shortcuts and Audit verified in previews
+R8 APK        dist/baki-compose-0.95.0.apk (16.92 MB, signed, published on /dl)
+Phone         0.95.0 R8 signed & published on /dl (awaiting ADB port or /dl install)
+Desktop       0.93.0 installed; 0.95.0 design system verified across all dark/light previews
 ```
 
 Standing decisions:
@@ -167,5 +167,5 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 ## Next work
 
 1. Merge `handoff/0.94-seal` into `master` when ready.
-2. Package/update the desktop installation to 0.94.1 when ready.
+2. Package/update the desktop installation to 0.95.0 when ready.
 3. Keep R8 and packaging inside the capped services.

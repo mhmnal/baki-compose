@@ -1,5 +1,26 @@
 # Baki — current status
 
+## Release — 0.95.0 (2026-12-03)
+
+| | |
+|---|---|
+| Version | **0.95.0** |
+| versionCode | **303** |
+| APK | `dist/baki-compose-0.95.0.apk` · R8 · 16.92 MB (`17,737,453` bytes) |
+| SHA-256 | `c06b5354cb4e2b20142a404d0ee9944aed2a4d4e06339087c058b6677b5a5e40` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.95.0.apk`) |
+| Tests | **262 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --offline`) |
+| Phone | **0.95.0 R8 ready on `/dl`** (awaiting wireless ADB port or direct `/dl` install; 0.94.1 currently installed) |
+| Desktop | **0.93.0 installed**; 0.95.0 design system verified across all dark/light previews |
+
+## Changed in 0.95.0
+
+- **Botanical Prism AGSL + soft Canvas fallback.** Shifted Android AGSL ramp to obsidian pine (`#07110B`) → deep forest → luminous emerald → Baki acid lime (`#DFF56A`) → warm cream core (`#FFF6DC`) across all 3 distinct `uKind` ribbon geometries (`TODAY`, `SPEND`, `SHIFTS`), widened the decimal keepout and added a top-right `BakiSeal` pocket; rewrote Desktop/fallback `CanvasBloom` into soft multi-stop radial glows matching the 3 `uKind` placements.
+- **Single signature palette & typography cleanup.** Removed alternate editions (`Bone & Ink`, `Clay & Olive`, `Slate & Brass`), dead shape tokens, and unused `archivo_expanded_800.ttf`; kept **Oat & Pine** (light) / **Roast & Pine** (dark) + High Contrast; baked display negative tracking + `tnum` into `bakiTypography()` and mapped Plex Mono Bold to SemiBold.
+- **Solid dock socket, pill tab indicator, receipts & icons.** Replaced the `BlendMode.Clear` transparent dock moat with a solid 6 dp machined recessed socket + hairline dock border; replaced `SoftBurst` on active dock/rail tabs with a calm pill indicator (reserving `SoftBurst` for Brand Mark + Cover Seal); fixed dark-mode receipt shadow to true black (52%); added `LocalReducedMotion` guard on `BakiStamp`; replaced Unicode `◎`/`◉` privacy toggle with vector `BakiIcons.Visibility` / `VisibilityOff`.
+- **Flat accounting gauges, charts, dark cartography & More layout.** Replaced wavy progress bars across Today and Stats with flat `LinearProgressIndicator` (`gapSize = 0.dp`, no trailing stop dot); replaced `✓`/`×` `CoverMark` with `BakiIcons.Shield` + `COVER`; upgraded Stats `Monthly Statement` numeral to bold `displayMedium`, removed grid behind `CHART PENDING`, added Y-axis RM ticks + 30D area fill to `MonthInkChart`, replaced `HoursHeatmap` text legend with a 5-swatch scale bar, and added desaturated roast-charcoal dark cartography tinting to `RouteMap`; upgraded Desktop `DeskRunningCard` (negative unclamping, area fill, Y-axis ticks, hover crosshair) and rail logo/shortcut hint; removed decorative `MoreHero` banner, grouped `VEHICLE & TARGET` under **Work**, and moved `BACKUP` above `ABOUT & DEVELOPER` under **App**. Updated `DESIGN_LAW.md` to canon `0.95.0` and refreshed all 7 golden baselines.
+
 ## Release — 0.94.1 (2026-12-03)
 
 | | |
