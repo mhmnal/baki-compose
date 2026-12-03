@@ -2,16 +2,16 @@
 
 Read [STATUS.md](STATUS.md) first for current release, data and pending installs. Read [DESIGN_LAW.md](DESIGN_LAW.md) before changing visual surfaces. Use [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) to tell current canon from historical design notes.
 
-## Current handoff — 2 December 2026
+## Current handoff — 3 December 2026
 
 ```text
 Version       0.94.0
 Code          301
-Tests         261 green at 0.93; 0.94 shader untested
-R8 APK        no 0.94 APK; last release is 0.93.0
-Unminified    not built; R8 APK is the release
-Phone         0.94.0 unminified AGSL test installed
-Desktop       0.93.0 installed; 0.94 unverified
+Tests         261 green (0 failures)
+R8 APK        dist/baki-compose-0.94.0.apk (16.92 MB, signed, published on /dl)
+Unminified    app.baki.compose.verify debug verified on-device (AGSL + seal)
+Phone         0.94.0 R8 published on /dl; install on app.baki.compose pending (wireless ADB offline)
+Desktop       0.93.0 installed; 0.94 Canvas fallback verified in previews
 ```
 
 Standing decisions:
@@ -167,8 +167,6 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Restore the seal animation removed during shader debugging.
-2. Run the full suite and inspect Today, Spend and Shifts AGSL covers.
-3. Verify the rectangle does not return across animation phases.
-4. Build and sign 0.94 only after 1–3 pass.
-5. Keep R8 and packaging inside the capped services.
+1. Install signed R8 `baki-compose-0.94.0.apk` on the phone (live on `/dl`) and verify live-shift seal breathing/stamping on R8.
+2. Optionally update the desktop installation to 0.94.0 once ready.
+3. Keep R8 and packaging inside the capped services.

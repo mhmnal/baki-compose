@@ -1,36 +1,24 @@
 # Baki — current status
 
-## In flight — 2026-12-03
+## Release — 0.94.0 (2026-12-03)
 
-**Branch:** `master` · **Pre-handoff HEAD:** `0213529`
-**Version:** 0.94.0 / code 301, **not released**
+| | |
+|---|---|
+| Version | **0.94.0** |
+| versionCode | **301** |
+| APK | `dist/baki-compose-0.94.0.apk` · R8 · 16.92 MB |
+| SHA-256 | `d2cff1aa3b72751ad2779a7f48075cc1e1c7c95b3e7683f14d03c0e937c4f862` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.94.0.apk`) |
+| Tests | **261 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --offline`) |
+| Phone | `app.baki.compose.verify` (0.94.0 debug) verified live AGSL + restored `BakiSeal` across Today, Spend, Shifts and multi-frame motion; signed R8 install on `app.baki.compose` pending (wireless ADB offline, available on `/dl`) |
+| Desktop | **0.93.0 installed**; 0.94 Canvas fallback verified in previews |
 
-This is an uncommitted AGSL bloom experiment on the three hero covers.
+## Changed in 0.94.0
 
-- `Bloom.kt` — Canvas fallback and bloom types
-- `BloomShader.android.kt` — active AGSL shader via hardware `ShaderBrush`
-- `BloomShader.desktop.kt` — desktop Canvas fallback
-- edits to `App.kt`, `Theme.kt`, `CoverBoard.kt`, `TodayScreen.kt`, `Version.kt`, `build.gradle.kts`
-- `design-drafts/bloom-review/` and the paper/quiet/soft drafts are untracked
-
-**Verified**
-
-- logcat: `BakiBloom: AGSL active`
-- one settled frame is free of the previous rectangular shader artifact
-- fixed near-black cover, readable number, AGSL renders on-device
-- detached capped build kept the harness alive; no R8 and no release build
-
-**Not verified**
-
-- full test suite after the shader work; last green suite was 0.93, **261 tests**
-- R8 APK, signing, install, or desktop build for 0.94
-- Spend/Shifts shader covers and the desktop fallback
-- motion performance, reduced-motion path, and the rectangle across all animation phases
-- **`BakiCoverBoard`'s seal `graphicsLayer` was removed during debugging**, so the seal no longer breathes/stamps; this is a regression, not a decision
-
-**Next step**
-
-Restore the seal animation without the removed `graphicsLayer`, then run the full suite and inspect all three covers.
+- **AGSL cover bloom on Today, Spend and Shifts.** Fixed near-black grained hero face, two edge-bleeding warped ribbons (green → coral → violet/ice ramp), hardware `ShaderBrush` on Android 13+, Canvas fallback on desktop (`Bloom.kt`, `BloomShader.android.kt`, `BloomShader.desktop.kt`).
+- **Restored `BakiSeal` animation without `graphicsLayer`.** Replaced the nested `Box`es with `Spacer` + `drawWithCache` (`drawOutline`, `scale`, `translate`, alpha) in `CoverBoard.kt`, restoring entrance press, live-shift breathing, and shift-stop stamp with no rectangular shader artifact across all animation frames.
+- **Goldens & verification.** Updated the four Today golden baselines; **261/261 JVM tests green**; dark and light `PhoneShot` previews checked; real AGSL confirmed active on-device (`BakiBloom: AGSL active`) across Today, Spend, Shifts, entrance, and multi-frame motion; R8 release built safely via `./scripts/release-r8-safe.sh`, signed, and published to `/dl`.
 
 ---
 

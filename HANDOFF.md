@@ -18,17 +18,17 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 
 ## Current state
 
-- Source: **0.94.0 / code 301**, uncommitted when this handoff was written
-- Last green suite: **261 tests at 0.93**; 0.94 shader work is not tested
-- No 0.94 R8 APK, no 0.94 release, no signed install
-- AGSL is active on the test phone; the desktop uses the Canvas fallback
-- Phone currently runs an unminified 0.94 shader test build
-- Disk freed to ~13 GB available on 2026-12-03
+- Source: **0.94.0 / code 301**, committed on `handoff/0.94-seal`
+- Full JVM suite: **261 tests, 0 failures**
+- Signed R8 APK: `dist/baki-compose-0.94.0.apk` (16.92 MB), built via `./scripts/release-r8-safe.sh` and published to `/dl` & `/apk`
+- `BakiSeal` animation restored in `CoverBoard.kt` via `drawWithCache` (no `graphicsLayer`)
+- Real AGSL verified on-device (`app.baki.compose.verify`) across Today, Spend, Shifts, entrance, and multi-frame motion with no rectangular artifact
+- Desktop remains on 0.93.0; 0.94 Canvas fallback verified in dark/light `PhoneShot` previews
 
 Read `STATUS.md` → `DESIGN_LAW.md` before touching visuals. Read `AGENTS.md` for
 build safety and the ban on committing ledger data.
 
-## First task
+## Next work
 
-**Restore the cover seal animation in `CoverBoard.kt` without the removed
-`graphicsLayer`, then run the full test suite and inspect Today, Spend and Shifts.**
+- Install signed `baki-compose-0.94.0.apk` onto `app.baki.compose` (from `/dl` or via ADB once reconnected) and verify live-shift seal breathing/stamp on R8.
+- Keep R8 and packaging inside the capped services.
