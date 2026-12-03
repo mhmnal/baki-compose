@@ -34,7 +34,9 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -154,74 +156,79 @@ fun PayoutsSheet(
         if (editable) Text("Tap a payout to edit it · swipe left to delete", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(Space.s))
 
+        val reduceMotion = LocalReducedMotion.current
         payouts.forEachIndexed { index, payout ->
-            val dismiss = rememberSwipeToDismissBoxState()
-            SwipeToDismissBox(
-                state = dismiss,
-                modifier = Modifier.clip(MaterialTheme.shapes.large),
-                enableDismissFromStartToEnd = false,
-                enableDismissFromEndToStart = editable,
-                backgroundContent = {
-                    Row(
-                        Modifier.fillMaxSize()
-                            .clip(MaterialTheme.shapes.large)
-                            .background(scheme.error.copy(alpha = 0.22f))
-                            .padding(horizontal = Space.ml),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
+            key("${payout.at}-${payout.c}-$index") {
+                ReceiptLine(index, reduceMotion, shown = true, onDelete = { if (editable) onDelete(index) }) { requestDelete ->
+                    val dismiss = rememberSwipeToDismissBoxState()
+                    SwipeToDismissBox(
+                        state = dismiss,
+                        modifier = Modifier.clip(MaterialTheme.shapes.large),
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = editable,
+                        backgroundContent = {
+                            Row(
+                                Modifier.fillMaxSize()
+                                    .clip(MaterialTheme.shapes.large)
+                                    .background(scheme.error.copy(alpha = 0.22f))
+                                    .padding(horizontal = Space.ml),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                Text("Delete", color = scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            }
+                        },
+                        onDismiss = { if (editable) requestDelete() },
                     ) {
-                        Text("Delete", color = scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                    }
-                },
-                onDismiss = { if (editable) onDelete(index) },
-            ) {
-                Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(MaterialTheme.shapes.large)
-                        .background(scheme.surfaceContainerLow)
-                        .clickable(enabled = editable) { editing = index }
-                        .semantics {
-                            if (editable) {
-                                role = androidx.compose.ui.semantics.Role.Button
-                                contentDescription = "Payout RM ${rm(payout.c)} at ${clockTime(payout.at)}; tap to edit"
-                                customActions = listOf(
-                                    CustomAccessibilityAction("Delete payout") { onDelete(index); true },
-                                )
+                        Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(MaterialTheme.shapes.large)
+                                .background(scheme.surfaceContainerLow)
+                                .clickable(enabled = editable) { editing = index }
+                                .semantics {
+                                    if (editable) {
+                                        role = androidx.compose.ui.semantics.Role.Button
+                                        contentDescription = "Payout RM ${rm(payout.c)} at ${clockTime(payout.at)}; tap to edit"
+                                        customActions = listOf(
+                                            CustomAccessibilityAction("Delete payout") { requestDelete(); true },
+                                        )
+                                    }
+                                }
+                                .heightIn(min = Control.primary)
+                                .padding(horizontal = Space.m, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.tertiaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("•", color = scheme.onTertiaryContainer, style = MaterialTheme.typography.labelLarge)
+                            }
+                            Spacer(Modifier.width(Space.m))
+                            Text(
+                                clockTime(payout.at),
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            )
+                            Spacer(Modifier.width(Space.m))
+                            Text(
+                                "RM ${rm(payout.c)}",
+                                color = scheme.onSurface,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (payout.source.isNotBlank()) {
+                                Text("allocated", color = scheme.tertiary, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                            } else if (editable) {
+                                Text("Edit", color = scheme.primary, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
-                        .heightIn(min = Control.primary)
-                        .padding(horizontal = Space.m, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(scheme.tertiaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("•", color = scheme.onTertiaryContainer, style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                    Spacer(Modifier.width(Space.m))
-                    Text(
-                        clockTime(payout.at),
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    )
-                    Spacer(Modifier.width(Space.m))
-                    Text(
-                        "RM ${rm(payout.c)}",
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (payout.source.isNotBlank()) {
-                        Text("allocated", color = scheme.tertiary, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                    } else if (editable) {
-                        Text("Edit", color = scheme.primary, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
                 }
             }
         }
@@ -262,6 +269,11 @@ private fun PayoutAmountDialog(
     val scheme = MaterialTheme.colorScheme
     var text by remember { mutableStateOf(centsDigits(initialCents)) }
     val amount = centsFromDigits(text)
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(250)
+        runCatching { focus.requestFocus() }
+    }
     BakiSheet(
         onDismiss = onDismiss,
         footer = {
@@ -305,14 +317,15 @@ private fun PayoutAmountDialog(
             shape = MaterialTheme.shapes.extraLarge,
             filled = true,
             contentDescription = "Payout amount in Malaysian ringgit",
+            focusRequester = focus,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = scheme.secondaryContainer,
-                unfocusedContainerColor = scheme.secondaryContainer,
-                focusedTextColor = scheme.onSecondaryContainer,
-                unfocusedTextColor = scheme.onSecondaryContainer,
-                focusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                cursorColor = scheme.onSecondaryContainer,
+                focusedContainerColor = scheme.primaryContainer,
+                unfocusedContainerColor = scheme.surfaceContainerHigh,
+                focusedTextColor = scheme.onPrimaryContainer,
+                unfocusedTextColor = scheme.onSurface,
+                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                unfocusedLabelColor = scheme.onSurfaceVariant,
+                cursorColor = scheme.onPrimaryContainer,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),

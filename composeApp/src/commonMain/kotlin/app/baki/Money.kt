@@ -66,11 +66,16 @@ fun monthlyOverhead(profit: Profit): Double =
 fun monthDrivenHours(store: Store, month: String): Double =
     store.shifts.filter { it.date.startsWith(month) }.sumOf { it.hours }
 
-/** Fixed costs apportioned over the hours actually driven that month. */
+/** Fixed costs apportioned over the hours actually driven that month, with an early-month floor. */
 fun overheadPerHour(store: Store, month: String): Double {
     val hours = monthDrivenHours(store, month)
     if (hours <= 0.0) return 0.0
-    return monthlyOverhead(store.settings.profit) / hours
+    val denom = if (month == todayIso().take(7) && hours < 20.0) {
+        val cutoff = addDays(todayIso(), -30)
+        val trailing30Hours = store.shifts.filter { it.date >= cutoff && it.date <= todayIso() }.sumOf { it.hours }
+        maxOf(hours, trailing30Hours, 20.0)
+    } else hours
+    return monthlyOverhead(store.settings.profit) / denom
 }
 
 /** Gross needed for this shift shape to clear [target] per hour, all else unchanged. */

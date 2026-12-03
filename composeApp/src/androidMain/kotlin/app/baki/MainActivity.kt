@@ -54,13 +54,6 @@ class MainActivity : ComponentActivity() {
         askLocationPermission()
 
         setContent {
-            val dark = isSystemInDarkTheme()
-            // status/navigation icons must invert with the theme, not follow the system default
-            SideEffect {
-                val c = WindowCompat.getInsetsController(window, window.decorView)
-                c.isAppearanceLightStatusBars = !dark
-                c.isAppearanceLightNavigationBars = !dark
-            }
             App()
         }
     }

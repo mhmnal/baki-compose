@@ -1,11 +1,18 @@
 package app.baki
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -64,7 +72,7 @@ internal enum class DeskScreen(val label: String, val subtitle: String, val icon
     ROUTES("Routes", "the drives behind the numbers", BakiIcons.Route),
     COMPARE("Compare", "two periods, side by side", BakiIcons.Insights),
     YEAR("Year", "the long view", BakiIcons.Doc),
-    AUDIT("Audit", "the week under review", BakiIcons.Insights),
+    AUDIT("Audit", "the week under review", BakiIcons.Shield),
     SETTINGS("Settings", "connection and appearance", BakiIcons.More),
 }
 
@@ -89,10 +97,11 @@ fun DeskApp(repo: BakiRepo) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val monthScoped = screen == DeskScreen.OVERVIEW || screen == DeskScreen.LEDGER || screen == DeskScreen.SHIFTS || screen == DeskScreen.ROUTES
+    val reduceMotion = LocalReducedMotion.current
 
     DeskTypography {
     Row(
-        Modifier.fillMaxSize().background(scheme.background).onPreviewKeyEvent { ev ->
+        Modifier.fillMaxSize().background(scheme.surface).onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
                 ev.isCtrlPressed && ev.key == Key.One -> { screen = DeskScreen.OVERVIEW; true }
@@ -103,6 +112,7 @@ fun DeskApp(repo: BakiRepo) {
                 ev.isCtrlPressed && ev.key == Key.Six -> { screen = DeskScreen.YEAR; true }
                 ev.isCtrlPressed && ev.key == Key.Seven -> { screen = DeskScreen.AUDIT; true }
                 ev.isCtrlPressed && ev.key == Key.Eight -> { screen = DeskScreen.SETTINGS; true }
+                ev.isCtrlPressed && ev.key == Key.H -> { repo.setDiscreet(!repo.config.discreet); true }
                 (ev.isCtrlPressed && ev.key == Key.R) || ev.key == Key.F5 -> { scope.launch { runCatching { repo.sync() } }; true }
                 monthScoped && ev.isAltPressed && ev.key == Key.DirectionLeft -> { month = addDays("$month-01", -1).take(7); true }
                 monthScoped && ev.isAltPressed && ev.key == Key.DirectionRight -> { month = addDays("$month-01", 32).take(7); true }
@@ -115,7 +125,10 @@ fun DeskApp(repo: BakiRepo) {
             DeskHeader(repo = repo, screen = screen, month = month, onMonth = { month = it }, onSync = { scope.launch { runCatching { repo.sync() } } })
             AnimatedContent(
                 targetState = screen,
-                transitionSpec = { fadeIn().togetherWith(fadeOut()) },
+                transitionSpec = {
+                    if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                    else fadeIn(tween(BakiMotion.TabFadeMs)) togetherWith fadeOut(tween(120))
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 label = "desk-screen",
             ) { current ->
@@ -165,7 +178,7 @@ private fun DeskRail(selected: DeskScreen, onSelect: (DeskScreen) -> Unit) {
                     Spacer(Modifier.height(Space.xs))
                     Text("Ledger editing happens on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(Space.s))
-                    Text("Ctrl+1–8 · Ctrl+R", color = scheme.onSurfaceVariant.copy(alpha = 0.72f), fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
+                    Text("Ctrl+1–8 · Ctrl+H/R · Alt+←/→", color = scheme.onSurfaceVariant.copy(alpha = 0.72f), fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -175,11 +188,23 @@ private fun DeskRail(selected: DeskScreen, onSelect: (DeskScreen) -> Unit) {
 @Composable
 private fun DeskRailItem(item: DeskScreen, active: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            active -> scheme.primaryContainer
+            hovered -> scheme.onSurface.copy(alpha = 0.055f)
+            else -> Color.Transparent
+        },
+        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.HoverMs),
+        label = "desk-rail-hover",
+    )
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
             .clip(MaterialTheme.shapes.large)
-            .background(if (active) scheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
+            .background(bg)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics {
                 role = Role.Tab
                 selected = active
@@ -198,6 +223,7 @@ private fun DeskRailItem(item: DeskScreen, active: Boolean, onClick: () -> Unit)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DeskHeader(repo: BakiRepo, screen: DeskScreen, month: String, onMonth: (String) -> Unit, onSync: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
@@ -219,6 +245,27 @@ private fun DeskHeader(repo: BakiRepo, screen: DeskScreen, month: String, onMont
             color = scheme.surfaceContainerHigh,
             modifier = Modifier
                 .clip(CircleShape)
+                .clickable { repo.setDiscreet(!repo.config.discreet) }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = if (repo.config.discreet) "Show amounts (Ctrl+H)" else "Hide amounts (Ctrl+H)"
+                },
+        ) {
+            Box(Modifier.padding(7.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    if (repo.config.discreet) BakiIcons.VisibilityOff else BakiIcons.Visibility,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(Space.s))
+        Surface(
+            shape = CircleShape,
+            color = scheme.surfaceContainerHigh,
+            modifier = Modifier
+                .clip(CircleShape)
                 .clickable(onClick = onSync)
                 .semantics {
                     role = Role.Button
@@ -226,7 +273,14 @@ private fun DeskHeader(repo: BakiRepo, screen: DeskScreen, month: String, onMont
                 },
         ) {
             Row(Modifier.padding(horizontal = Space.m, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(if (repo.status == "offline") scheme.error else scheme.tertiary))
+                if (repo.status == "syncing") {
+                    LoadingIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = scheme.primary,
+                    )
+                } else {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (repo.status == "offline") scheme.error else scheme.tertiary))
+                }
                 Text("desk · read-only · ${repo.status}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -242,7 +296,10 @@ internal fun DeskMonthStepper(month: String, onMonth: (String) -> Unit, compact:
             monthLabel(month),
             color = scheme.onSurface,
             style = if (compact) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(horizontal = Space.xs),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable { onMonth(todayIso().take(7)) }
+                .padding(horizontal = Space.s, vertical = 4.dp),
         )
         DeskArrow("›", "Next month") { onMonth(addDays("$month-01", 32).take(7)) }
     }
@@ -251,9 +308,17 @@ internal fun DeskMonthStepper(month: String, onMonth: (String) -> Unit, compact:
 @Composable
 internal fun DeskArrow(label: String, description: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh,
+        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.HoverMs),
+        label = "desk-arrow-hover",
+    )
     Box(
-        Modifier.size(34.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
+        Modifier.size(34.dp).clip(CircleShape).background(bg)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Text(label, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium) }

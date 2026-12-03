@@ -103,14 +103,27 @@ fun WeeklyAuditPage(
                             )
                         }
                         Spacer(Modifier.height(Space.s))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                            AuditMetric("Recorded net", "RM ${rm(view.recordedNet)}", Modifier.weight(1.2f), emphasis = true)
-                            AuditMetric("Received", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}", Modifier.weight(1f))
-                            AuditMetric(
-                                "Gross variance",
-                                if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross),
-                                Modifier.weight(0.9f),
-                            )
+                        val largeType = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+                        if (largeType) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                                AuditMetric("Operating net", "RM ${rm(view.recordedNet)}", Modifier.fillMaxWidth(), emphasis = true)
+                                AuditMetric("Received", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}", Modifier.fillMaxWidth())
+                                AuditMetric(
+                                    "Gross variance",
+                                    if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross),
+                                    Modifier.fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                                AuditMetric("Operating net", "RM ${rm(view.recordedNet)}", Modifier.weight(1.2f), emphasis = true)
+                                AuditMetric("Received", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}", Modifier.weight(1f))
+                                AuditMetric(
+                                    "Gross variance",
+                                    if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross),
+                                    Modifier.weight(0.9f),
+                                )
+                            }
                         }
                         Spacer(Modifier.height(Space.s))
                         Text(
@@ -124,8 +137,8 @@ fun WeeklyAuditPage(
                     AuditPlate("Shifts", "${rows.size} ${if (rows.size == 1) "shift" else "shifts"}") {
                         AuditLine("Hours", "${"%.1f".format(hours)}h")
                         AuditLine("Distance", "${"%.0f".format(km)} km")
-                        AuditLine("Recorded net", "RM ${rm(net)}")
-                        AuditLine("Net per hour", "RM ${"%.2f".format(netHr)}/hr")
+                        AuditLine("Operating net", "RM ${rm(net)}")
+                        AuditLine("Net per hour", "RM ${rm((netHr * 100.0).roundToLong())}/hr")
                         AuditLine("Floor breaches", if (floorBreaches == 0) "none below RM ${"%.0f".format(cfg.targetRate)}/hr" else "$floorBreaches below RM ${"%.0f".format(cfg.targetRate)}/hr")
                     }
                 }
@@ -152,7 +165,7 @@ fun WeeklyAuditPage(
                     }
                 }
                 item {
-                    AuditPlate("Running cost", "RM ${"%.2f".format(netHr)}/hr") {
+                    AuditPlate("Running cost", "RM ${rm((netHr * 100.0).roundToLong())}/hr") {
                         AuditLine("Measured km/L", measuredKml?.let { "%.1f".format(it) } ?: "not measured")
                         AuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
                         AuditLine("Grab cover", "RM ${rm(shifts.sumOf { it.grabFee ?: 0L })}")
@@ -191,7 +204,7 @@ private fun AuditPlate(
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).semantics { heading() })
-                Text(trailing, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+                Text(trailing, color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
             }
             HorizontalDivider(color = scheme.outlineVariant)
             content()

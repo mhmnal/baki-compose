@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,10 +24,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToLong
 
 /** What the vehicle actually returns, and what a kilometre costs. */
 @Composable
-fun VehicleEconomyCard(store: Store, modifier: Modifier = Modifier) {
+fun VehicleEconomyCard(
+    store: Store,
+    modifier: Modifier = Modifier,
+    onUseKml: ((Double) -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val economy = remember(store) { measuredEconomy(store) }
     val fuelFills = remember(store) {
@@ -68,6 +74,18 @@ fun VehicleEconomyCard(store: Store, modifier: Modifier = Modifier) {
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 )
+                if (onUseKml != null && economy.fills >= 3 && kotlin.math.abs(economy.kml - store.settings.profit.kmPerLitre) > 0.3) {
+                    TextButton(
+                        onClick = { onUseKml(economy.kml) },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            "Use ${"%.1f".format(economy.kml)} km/L in shift cost",
+                            color = scheme.primary,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
             } else {
                 Text("No measured km/L yet", color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 Text(
@@ -83,7 +101,7 @@ fun VehicleEconomyCard(store: Store, modifier: Modifier = Modifier) {
                 Column(Modifier.weight(1f)) {
                     Text("COST PER KM · ${monthLabel(month).uppercase()}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                     Text(
-                        if (currentCost.km > 0.01) "RM ${"%.2f".format(currentCost.perKm)}/km" else "No distance this month",
+                        if (currentCost.km > 0.01) "RM ${rm((currentCost.perKm * 100.0).roundToLong())}/km" else "No distance this month",
                         color = scheme.onSurface,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                     )

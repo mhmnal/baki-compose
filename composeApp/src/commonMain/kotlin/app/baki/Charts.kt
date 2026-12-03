@@ -32,11 +32,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 
 /** Net per day across the month, as bars above and below a zero line. */
@@ -48,6 +53,8 @@ fun HoursHeatmap(store: Store) {
     if (blocks.isEmpty()) return
     val peak = blocks.maxOf { it.rate }.coerceAtLeast(1.0)
     val days = listOf("M", "T", "W", "T", "F", "S", "S")
+    val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+    var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -72,8 +79,9 @@ fun HoursHeatmap(store: Store) {
                     val fraction = if (has) (rate / peak).coerceIn(0.08, 1.0).toFloat() else 0f
                     val start = "%02d:00".format(b * 4)
                     val end = "%02d:00".format((b + 1) * 4)
+                    val isSel = selected == (d to b)
                     val blockDescription = if (has) {
-                        "${dayNames[d]} $start–$end, RM ${"%.0f".format(rate)} per hour"
+                        "${dayNames[d]} $start–$end, RM ${rm((rate * 100.0).roundToLong())} per hour"
                     } else {
                         "${dayNames[d]} $start–$end, no driving"
                     }
@@ -81,6 +89,11 @@ fun HoursHeatmap(store: Store) {
                         Modifier.weight(1f).height(16.dp)
                             .clip(if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                             .background(if (has) scheme.primary.copy(alpha = 0.15f + fraction * 0.85f) else scheme.surfaceContainerHigh)
+                            .then(if (isSel) Modifier.border(1.5.dp, scheme.onSurface, if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall) else Modifier)
+                            .clickable {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                selected = if (isSel) null else (d to b)
+                            }
                             .semantics { contentDescription = blockDescription },
                     )
                 }
@@ -104,6 +117,22 @@ fun HoursHeatmap(store: Store) {
                 )
             }
             Text("High · empty = off", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        }
+        selected?.let { (d, b) ->
+            val cell = blocks.firstOrNull { it.day == d && it.block == b }
+            val start = "%02d:00".format(b * 4)
+            val end = "%02d:00".format((b + 1) * 4)
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                if (cell != null && cell.hours >= 0.25) {
+                    "${shortDays[d]} $start–$end · RM ${rm((cell.rate * 100.0).roundToLong())}/hr · ${"%.1f".format(cell.hours)}h"
+                } else {
+                    "${shortDays[d]} $start–$end · no driving"
+                },
+                color = scheme.onSurface,
+                fontFamily = LocalBakiMono.current,
+                style = MaterialTheme.typography.labelSmall,
+            )
         }
     }
 }

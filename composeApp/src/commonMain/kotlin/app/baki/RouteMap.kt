@@ -134,8 +134,10 @@ fun RouteMap(
             } else {
                 null
             }
+            var drawnTiles = 0
             for ((z, x, y) in proj.visibleTiles()) {
                 val bitmap = TileCache.peek(z, x, y) ?: continue
+                drawnTiles++
                 val topLeft = proj.tileTopLeft(x, y)
                 drawImage(
                     image = bitmap,
@@ -144,25 +146,41 @@ fun RouteMap(
                     colorFilter = darkFilter,
                 )
             }
+            if (drawnTiles == 0) {
+                // Subtle graticule when OSM tiles haven't loaded yet (offline or first paint).
+                val gridColor = scheme.outlineVariant.copy(alpha = 0.25f)
+                val step = 36.dp.toPx()
+                var gx = step
+                while (gx < size.width) {
+                    drawLine(gridColor, Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f)
+                    gx += step
+                }
+                var gy = step
+                while (gy < size.height) {
+                    drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
+                    gy += step
+                }
+            }
             // a faint veil keeps the paths readable over busy streets
             drawRect(scheme.surface.copy(alpha = if (darkBasemap) 0.10f else 0.18f))
 
             // routes: dark casing for bright strokes on light OSM tiles, white casing for dark strokes
+            val chevronSpacing = 72.dp.toPx()
             routes.forEach { mapRoute ->
                 val points = mapRoute.route.points
                 if (points.size < 2) return@forEach
                 val path = Path()
                 val first = proj.project(points.first())
                 path.moveTo(first.x, first.y)
+                val projected = ArrayList<Offset>(points.size).apply { add(first) }
                 for (i in 1 until points.size) {
                     val q = proj.project(points[i])
                     path.lineTo(q.x, q.y)
+                    projected.add(q)
                 }
-                val casing = if (mapRoute.color.luminance() > 0.45f) {
-                    Color(0xD9121614)
-                } else {
-                    Color.White.copy(alpha = 0.72f)
-                }
+                val bright = mapRoute.color.luminance() > 0.45f
+                val casing = if (bright) Color(0xD9121614) else Color.White.copy(alpha = 0.72f)
+                val chevronColor = if (bright) Color(0xFF07110B) else Color.White
                 drawPath(
                     path, casing,
                     style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
@@ -171,12 +189,43 @@ fun RouteMap(
                     path, mapRoute.color,
                     style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
+                // Subtle directional chevrons along the route so round-trips show travel direction.
+                var sinceChevron = chevronSpacing * 0.5f
+                for (i in 1 until projected.size) {
+                    val p0 = projected[i - 1]
+                    val p1 = projected[i]
+                    val dx = p1.x - p0.x
+                    val dy = p1.y - p0.y
+                    val segLen = kotlin.math.hypot(dx, dy)
+                    if (segLen < 1f) continue
+                    sinceChevron += segLen
+                    if (sinceChevron >= chevronSpacing) {
+                        sinceChevron = 0f
+                        val ux = dx / segLen
+                        val uy = dy / segLen
+                        val mid = Offset((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f)
+                        val wing = 3.6.dp.toPx()
+                        val chev = Path().apply {
+                            moveTo(mid.x - ux * wing - uy * wing * 0.8f, mid.y - uy * wing + ux * wing * 0.8f)
+                            lineTo(mid.x + ux * wing * 0.6f, mid.y + uy * wing * 0.6f)
+                            lineTo(mid.x - ux * wing + uy * wing * 0.8f, mid.y - uy * wing - ux * wing * 0.8f)
+                        }
+                        drawPath(chev, chevronColor, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
             }
 
-            // A / B markers per shift
+            // A (hollow ring) / B (filled dot) markers per shift with luminance-safe ink
             routes.forEach { mapRoute ->
-                mapRoute.route.start?.let { drawEndpoint(proj.project(it), mapRoute.color, "A", measurer, endpointStyle) }
-                mapRoute.route.end?.let { drawEndpoint(proj.project(it), mapRoute.color, "B", measurer, endpointStyle) }
+                val textColor = if (mapRoute.color.luminance() > 0.45f) Color(0xFF07110B) else Color.White
+                val rimColor = if (mapRoute.color.luminance() > 0.45f) Color(0xFF07110B) else Color.White
+                val markerStyle = endpointStyle.copy(color = textColor)
+                mapRoute.route.start?.let {
+                    drawEndpoint(proj.project(it), mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)
+                }
+                mapRoute.route.end?.let {
+                    drawEndpoint(proj.project(it), mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+                }
             }
 
             if (showAttribution) {
@@ -202,23 +251,31 @@ fun RouteMap(
 private fun DrawScope.drawEndpoint(
     center: Offset,
     color: Color,
+    rimColor: Color,
     label: String,
     measurer: TextMeasurer,
     style: TextStyle,
+    isStart: Boolean,
+    fillBg: Color,
 ) {
-    drawCircle(Color.White, radius = 8.dp.toPx(), center = center)
-    drawCircle(color, radius = 6.dp.toPx(), center = center)
-    val layout = measurer.measure(
-        AnnotatedString(label),
-        style,
-    )
-    drawText(
-        layout,
-        topLeft = Offset(
-            center.x - layout.size.width / 2f,
-            center.y - layout.size.height / 2f,
-        ),
-    )
+    if (isStart) {
+        drawCircle(color, radius = 8.5.dp.toPx(), center = center)
+        drawCircle(fillBg, radius = 5.5.dp.toPx(), center = center)
+        val startStyle = style.copy(color = color)
+        val layout = measurer.measure(AnnotatedString(label), startStyle)
+        drawText(
+            layout,
+            topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f),
+        )
+    } else {
+        drawCircle(rimColor, radius = 8.5.dp.toPx(), center = center)
+        drawCircle(color, radius = 6.5.dp.toPx(), center = center)
+        val layout = measurer.measure(AnnotatedString(label), style)
+        drawText(
+            layout,
+            topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f),
+        )
+    }
 }
 
 

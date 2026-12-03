@@ -20,9 +20,7 @@ fun mergeStores(
         if (e.id in deadIds) continue
         val cur = entries[e.id]
         if (cur == null || e.updated >= cur.updated) {
-            // Older clients do not know about receipts. Do not erase one when the rest of an
-            // entry is edited there; an explicit empty string means the receipt was removed.
-            entries[e.id] = if (e.receipt == null && cur?.receipt != null) e.copy(receipt = cur.receipt) else e
+            entries[e.id] = e
         }
     }
     val shifts = LinkedHashMap<String, Shift>()

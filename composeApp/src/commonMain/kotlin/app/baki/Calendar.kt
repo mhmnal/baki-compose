@@ -1,21 +1,19 @@
 package app.baki
 
 import androidx.compose.foundation.shape.CircleShape
-
-import androidx.compose.material3.toShape
-
-import androidx.compose.material3.MaterialShapes
-
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-
 import androidx.compose.material3.MaterialTheme
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,15 +22,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** Month heat map: green when the day kept money, coral when it cost you. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CalendarHeat(store: Store, month: String, compact: Boolean = false) {
+fun CalendarHeat(
+    store: Store,
+    month: String,
+    compact: Boolean = false,
+    onOpenDay: ((String) -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
-    val cells = monthGrid(month)
+    val cells = remember(month) { monthGrid(month) }
+    val flowMap = remember(store, month) { cashFlowMonth(store, month) }
     val today = todayIso()
+    var selectedIso by remember(month) { mutableStateOf<String?>(null) }
 
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -47,7 +50,21 @@ fun CalendarHeat(store: Store, month: String, compact: Boolean = false) {
                     Box(
                         Modifier.weight(1f).then(if (compact) Modifier.height(30.dp) else Modifier.aspectRatio(1f)),
                     ) {
-                        if (iso != null) DayCell(iso, store, today, scheme)
+                        if (iso != null) {
+                            val flow = flowMap[iso] ?: CashFlowDay(iso, 0L, emptyList(), 0L, 0, 0)
+                            DayCell(
+                                iso = iso,
+                                store = store,
+                                flow = flow,
+                                today = today,
+                                selected = iso == selectedIso,
+                                scheme = scheme,
+                                onSelect = {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    selectedIso = if (selectedIso == iso) null else iso
+                                },
+                            )
+                        }
                     }
                 }
                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
@@ -59,16 +76,59 @@ fun CalendarHeat(store: Store, month: String, compact: Boolean = false) {
             CalendarLegendDot(scheme.error, "loss")
             CalendarLegendDot(scheme.surfaceContainerHigh, "not driven")
             CalendarLegendDot(scheme.tertiary, "bill due")
-            CalendarLegendDot(scheme.primary, "payout")
+            CalendarLegendDot(scheme.secondary, "payout")
+        }
+        selectedIso?.let { iso ->
+            val flow = flowMap[iso]
+            if (flow != null) {
+                Spacer(Modifier.height(Space.xs))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = Space.s, vertical = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        buildString {
+                            append(prettyDate(iso))
+                            append(" · ")
+                            append(if (flow.shiftCount == 0 && flow.entryCount == 0) "no entries" else "Net RM ${rm(flow.net)}")
+                            if (flow.shiftCount > 0) append(" · ${flow.shiftCount}s")
+                            if (flow.payoutCents > 0) append(" · payout RM ${rm(flow.payoutCents)}")
+                            if (flow.bills.isNotEmpty()) append(" · ${flow.bills.joinToString { it.name }}")
+                        },
+                        color = scheme.onSurface,
+                        fontFamily = LocalBakiMono.current,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onOpenDay != null) {
+                        TextButton(
+                            onClick = { onOpenDay(iso) },
+                            contentPadding = PaddingValues(horizontal = Space.xs, vertical = 0.dp),
+                        ) {
+                            Text("Open day →", color = scheme.primary, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DayCell(iso: String, store: Store, today: String, scheme: androidx.compose.material3.ColorScheme) {
+private fun DayCell(
+    iso: String,
+    store: Store,
+    flow: CashFlowDay,
+    today: String,
+    selected: Boolean,
+    scheme: androidx.compose.material3.ColorScheme,
+    onSelect: () -> Unit,
+) {
     val t = dayTotals(store, iso)
-    val flow = cashFlowDay(store, iso)
     val future = iso > today
     val magnitude = when {
         t.entryCount == 0 && t.shiftCount == 0 -> 0
@@ -99,8 +159,16 @@ private fun DayCell(iso: String, store: Store, today: String, scheme: androidx.c
     }
     Box(
         Modifier.fillMaxSize()
-            .clip(if (isToday) MaterialShapes.SoftBurst.toShape() else CircleShape)
+            .clip(CircleShape)
             .background(fill)
+            .then(
+                when {
+                    selected -> Modifier.border(2.dp, scheme.onSurface, CircleShape)
+                    isToday -> Modifier.border(2.dp, scheme.primary, CircleShape)
+                    else -> Modifier
+                },
+            )
+            .clickable(onClick = onSelect)
             .semantics(mergeDescendants = true) { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -112,7 +180,7 @@ private fun DayCell(iso: String, store: Store, today: String, scheme: androidx.c
                 positive && magnitude >= 2 -> scheme.onPrimary
                 else -> scheme.onSurface
             },
-            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodyMedium )
+            fontWeight = if (isToday || selected) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodyMedium )
         Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -121,8 +189,12 @@ private fun DayCell(iso: String, store: Store, today: String, scheme: androidx.c
             if (!future && !positive && magnitude > 0) {
                 Box(Modifier.width(5.dp).height(2.dp).background(scheme.onSurface))
             }
-            if (flow.bills.isNotEmpty()) Box(Modifier.size(4.dp).clip(CircleShape).background(scheme.tertiary))
-            if (flow.payoutCents > 0) Box(Modifier.size(4.dp).clip(CircleShape).background(scheme.primary))
+            if (flow.bills.isNotEmpty()) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(scheme.surface).padding(1.dp).clip(CircleShape).background(scheme.tertiary))
+            }
+            if (flow.payoutCents > 0) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(scheme.surface).padding(1.dp).clip(CircleShape).background(scheme.secondary))
+            }
         }
     }
 }

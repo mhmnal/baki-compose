@@ -29,14 +29,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -99,7 +98,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(repo: BakiRepo = remember { BakiRepo() }) {
 
@@ -139,13 +137,10 @@ fun App(repo: BakiRepo = remember { BakiRepo() }) {
                 // Desktop is a separate read-only review surface, not a stretched phone.
                 DeskApp(repo)
             } else {
-                SharedTransitionLayout {
-                    androidx.compose.runtime.CompositionLocalProvider(LocalSharedTransition provides this) {
-                        AppContent(repo)
-                    }
-                }
+                AppContent(repo)
             }
-            ActionFeedbackOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+            val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            ActionFeedbackOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp + gestureInset))
         }
     }
 }
@@ -163,6 +158,7 @@ private fun AppContent(repo: BakiRepo) {
     val scheme = MaterialTheme.colorScheme
     var tab by remember { mutableStateOf(PhonePreview.initialTab) }
     var adding by remember { mutableStateOf(0) }   // 0 none, 2 entry, 3 shift, 4 payout
+    var endingShift by remember { mutableStateOf(false) }
     var addMenuOpen by remember { mutableStateOf(PhonePreview.menuOpen) }
     var day by remember { mutableStateOf(todayIso()) }
     var month by remember { mutableStateOf(todayIso().take(7)) }
@@ -235,7 +231,7 @@ private fun AppContent(repo: BakiRepo) {
         when (pendingAction) {
             "payout" -> if (repo.live != null) adding = 4
             "qr" -> tab = 4
-            "end" -> if (repo.live != null) { PlatformEffects.tapFeedback(); repo.endLive() }
+            "end" -> if (repo.live != null) { PlatformEffects.tapFeedback(); endingShift = true }
             "pause" -> repo.live?.let { live ->
                 PlatformEffects.tapFeedback()
                 if (isPaused(live)) repo.resumeLive() else repo.pauseLive()
@@ -271,10 +267,8 @@ private fun AppContent(repo: BakiRepo) {
         // sit above the gesture bar, not on top of it
         val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val barGap = gestureInset
-        val snackbarBottom = barHeight + barGap + 10.dp
-        val sheetOpen = adding != 0 || payoutsTarget != null
-        var headerCollapsed by remember { mutableStateOf(false) }
-        LaunchedEffect(tab) { headerCollapsed = false }
+        val snackbarBottom = measuredNavHeight + barGap + 10.dp
+        val sheetOpen = adding != 0 || payoutsTarget != null || endingShift
         LaunchedEffect(sheetOpen) { if (sheetOpen) addMenuOpen = false }
         val quickAction: (@Composable () -> Unit)? =
             if (!repo.readOnly && repo.live == null) {
@@ -310,19 +304,23 @@ private fun AppContent(repo: BakiRepo) {
             if (repo.store.entries.isEmpty() && repo.store.shifts.isEmpty() && repo.status == "offline") {
                 FirstRunCard(onOpenMore = { tab = 4 })
             }
-            val motionScheme = MaterialTheme.motionScheme
+            val reduceMotion = LocalReducedMotion.current
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
-                    val spatial = motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-                    val effects = motionScheme.defaultEffectsSpec<Float>()
-                    (fadeIn(effects) + scaleIn(initialScale = 0.985f) + slideInVertically(spatial) { it / 12 })
-                        .togetherWith(fadeOut(effects) + scaleOut(targetScale = 1.01f))
+                    if (reduceMotion) {
+                        androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
+                    } else {
+                        val dir = if (targetState >= initialState) 1 else -1
+                        val fade = BakiMotion.tweenSpec<Float>(BakiMotion.TabFadeMs)
+                        val slide = BakiMotion.tweenSpec<IntOffset>(BakiMotion.TabFadeMs)
+                        (fadeIn(fade) + slideInHorizontally(slide) { dir * (it / 24) })
+                            .togetherWith(fadeOut(fade) + slideOutHorizontally(slide) { -dir * (it / 24) })
+                    }
                 },
                 modifier = Modifier.fillMaxSize(),
                 label = "tab",
             ) { current ->
-            androidx.compose.runtime.CompositionLocalProvider(LocalAnimatedVisibility provides this) {
             when (current) {
                 0 -> TodayScreen(
                     repo = repo,
@@ -337,6 +335,7 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onPayout = { adding = 4 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Live },
+                    onEndShift = { endingShift = true },
                     onQuickAdd = { cat, cents ->
                         scope.launch {
                             val id = repo.addExpense(cents, cat, "", todayIso())
@@ -352,7 +351,6 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                     onSeeAll = { tab = 1 },
-                    onHeaderCollapsed = { headerCollapsed = it },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 1 -> SpendingScreen(
@@ -369,34 +367,39 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                     onDeleteEntry = { entry -> deleteEntryWithUndo(entry) },
-                    onHeaderCollapsed = { headerCollapsed = it },
+                    bottomInset = measuredNavHeight + 24.dp,
                 )
                 2 -> ShiftsScreen(
                     repo = repo,
                     onAddShift = { editingShift = null; adding = 3 },
                     onEditShift = { editingShift = it; adding = 3 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
-                    onHeaderCollapsed = { headerCollapsed = it },
+                    bottomInset = measuredNavHeight + 24.dp,
                     onDeleteShift = { shift ->
                         scope.launch {
-                            repo.deleteShift(shift.id)
+                            val savedRoute = repo.deleteShift(shift.id)
                             val res = snackbar.showSnackbar(
                                 "Deleted shift ${shift.date} ${shift.start}",
                                 actionLabel = "Undo", duration = SnackbarDuration.Short,
                             )
                             if (res == SnackbarResult.ActionPerformed) {
-                                repo.addShift(
-                                    shift.date, shift.start, shift.hours, shift.km, shift.gross,
-                                    shift.extra, shift.note, shift.odoStart, shift.odoEnd,
-                                )
+                                repo.restoreShift(shift, savedRoute)
                             }
                         }
                     },
                 )
-                3 -> SummaryScreen(repo = repo, store = repo.store, month = month, onMonth = { month = it }, onHeaderCollapsed = { headerCollapsed = it })
+                3 -> SummaryScreen(
+                    repo = repo,
+                    store = repo.store,
+                    month = month,
+                    onMonth = { month = it },
+                    onOpenDay = { picked ->
+                        day = picked
+                        tab = 0
+                    },
+                )
                 else -> MoreScreen(
                     repo,
-                    onHeaderCollapsed = { headerCollapsed = it },
                     onOpenWeek = { tab = 3 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
                     onEditBudgets = { editingBudgets = true; adding = 5 },
@@ -409,7 +412,6 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                 )
-            }
             }
             }
         }
@@ -435,11 +437,12 @@ private fun AppContent(repo: BakiRepo) {
     }
 
     // A light scrim separates the open menu from the ledger; the dock stays crisp above it.
+    val reduceMotion = LocalReducedMotion.current
     if (!wide) {
         AnimatedVisibility(
             visible = addMenuOpen,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(120)),
+            enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(160)),
+            exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)),
         ) {
             Box(
                 Modifier.fillMaxSize()
@@ -469,7 +472,6 @@ private fun AppContent(repo: BakiRepo) {
     }
 
     // M3 Expressive quick-action menu, blooming from the tab's corner.
-    val reduceMotion = LocalReducedMotion.current
     val menuMotion = MaterialTheme.motionScheme
     val menuEnter = if (reduceMotion) snap<Float>() else menuMotion.defaultSpatialSpec<Float>()
     val menuSlide = if (reduceMotion) snap<IntOffset>() else menuMotion.defaultSpatialSpec<IntOffset>()
@@ -481,16 +483,20 @@ private fun AppContent(repo: BakiRepo) {
         ) {
             AnimatedVisibility(
                 visible = addMenuOpen,
-                enter = fadeIn(tween(140)) + scaleIn(
-                    animationSpec = menuEnter,
-                    initialScale = 0.72f,
-                    transformOrigin = TransformOrigin(1f, 1f),
-                ) + slideInVertically(menuSlide) { it / 2 },
-                exit = fadeOut(tween(120)) + scaleOut(
-                    animationSpec = tween(140),
-                    targetScale = 0.8f,
-                    transformOrigin = TransformOrigin(1f, 1f),
-                ) + slideOutVertically(tween(140)) { it / 3 },
+                enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else {
+                    fadeIn(tween(140)) + scaleIn(
+                        animationSpec = menuEnter,
+                        initialScale = 0.72f,
+                        transformOrigin = TransformOrigin(1f, 1f),
+                    ) + slideInVertically(menuSlide) { it / 2 }
+                },
+                exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else {
+                    fadeOut(tween(120)) + scaleOut(
+                        animationSpec = tween(140),
+                        targetScale = 0.8f,
+                        transformOrigin = TransformOrigin(1f, 1f),
+                    ) + slideOutVertically(tween(140)) { it / 3 }
+                },
             ) {
                 QuickActionsMenu(
                     onSpending = {
@@ -528,6 +534,38 @@ private fun AppContent(repo: BakiRepo) {
 
 
     // ---- level 2: the sheets sit above everything, on a scrim over the blurred app ----
+    if (endingShift) {
+        val liveNow = repo.live
+        if (liveNow != null) {
+            EndShiftSheet(
+                store = repo.store,
+                live = liveNow,
+                onDismiss = { endingShift = false },
+                onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd ->
+                    endingShift = false
+                    scope.launch {
+                        repo.endLive(
+                            overrideGrossCents = gross,
+                            incentiveCents = inc,
+                            extraCents = extra,
+                            reimbursedTolls = reimb,
+                            note = note,
+                            odoEnd = odoEnd,
+                        )
+                        ActionFeedback.show("Shift saved")
+                    }
+                },
+                onDiscard = {
+                    endingShift = false
+                    repo.discardLive()
+                    ActionFeedback.show("Live shift discarded")
+                },
+            )
+        } else {
+            LaunchedEffect(Unit) { endingShift = false }
+        }
+    }
+
     payoutsTarget?.let { target ->
         val liveShift = repo.live
         val stored = (target as? PayoutsTarget.Stored)
@@ -686,6 +724,7 @@ private fun AppContent(repo: BakiRepo) {
                     repo.store.shifts.mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }.maxOrNull(),
                 ).maxOrNull()
             },
+            autoFocusAmount = editingEntry == null && presetAmount == null,
             onDismiss = { adding = 0; editingEntry = null; presetCat = null; presetAmount = null; presetNote = null },
             onSave = { type, cents, cat, note, date, odoAtFill ->
                 presetCat = null
@@ -722,14 +761,23 @@ private fun AppContent(repo: BakiRepo) {
                 payoutsTarget = PayoutsTarget.Stored(shift.id)
             },
             onDismiss = { adding = 0; editingShift = null },
-            onSave = { date, start, hours, km, gross, extra, kmPerLitre, odoS, odoE, reimbursed ->
+            onSave = { date, start, hours, km, gross, extra, note, kmPerLitre, odoS, odoE, reimbursed, incentiveCents, breakMin ->
                 val target = editingShift
                 adding = 0; editingShift = null
                 scope.launch {
                     if (target == null) {
-                        repo.addShift(date, start, hours, km, gross, extra, odoStart = odoS, odoEnd = odoE, reimbursedTolls = reimbursed)
+                        repo.addShift(
+                            date, start, hours, km, gross, extra,
+                            note = note, odoStart = odoS, odoEnd = odoE,
+                            reimbursedTolls = reimbursed,
+                            incentiveCents = incentiveCents,
+                            breakMinutes = breakMin,
+                        )
                     } else {
-                        repo.updateShift(target, date, start, hours, km, gross, extra, target.note, kmPerLitre, odoS, odoE, reimbursed)
+                        repo.updateShift(
+                            target, date, start, hours, km, gross, extra, note, kmPerLitre,
+                            odoS, odoE, reimbursed, incentiveCents, breakMin,
+                        )
                         val res = snackbar.showSnackbar(
                             "Shift saved · was RM ${rm(target.gross)}",
                             actionLabel = "Undo", duration = SnackbarDuration.Long,
@@ -739,6 +787,7 @@ private fun AppContent(repo: BakiRepo) {
                                 target, target.date, target.start, target.hours, target.km,
                                 target.gross, target.extra, target.note, target.kmPerLitre,
                                 target.odoStart, target.odoEnd, target.reimbursedTolls,
+                                target.incentive, target.breakMinutes,
                             )
                         }
                     }
@@ -877,7 +926,10 @@ fun Header(repo: BakiRepo) {
             Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .clickable { repo.setDiscreet(!repo.config.discreet) }
+                .clickable {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    repo.setDiscreet(!repo.config.discreet)
+                }
                 .semantics {
                     role = Role.Button
                     contentDescription = if (repo.config.discreet) "Show ledger amounts" else "Hide ledger amounts"
@@ -913,7 +965,7 @@ private fun QuickActionsMenu(
         shape = MaterialTheme.shapes.large,
         color = scheme.primaryContainer,
         contentColor = scheme.onPrimaryContainer,
-        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.widthIn(max = 300.dp),
     ) {
         Column(Modifier.padding(vertical = Space.xs)) {
@@ -1049,7 +1101,7 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecified, size: Int = 46, bloom: BloomKind = BloomKind.TODAY) {
+private fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind.TODAY) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
@@ -1062,7 +1114,7 @@ private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecifi
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
                 ink = board.ink,
-                decimalInk = board.ink.copy(alpha = 0.78f),
+                decimalInk = board.ink.copy(alpha = 0.94f),
                 largeText = false,
                 height = 180.dp,
                 description = label.lowercase(),
@@ -1263,6 +1315,7 @@ fun LiveCard(
     onPayout: () -> Unit,
     onPayouts: () -> Unit = {},
     onQuickLog: (String) -> Unit = {},
+    onEndShift: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(nowMillis()) }
@@ -1373,6 +1426,17 @@ fun LiveCard(
                     },
                     scheme.onSurfaceVariant,
                 )
+                val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
+                if (coverUntil != null) {
+                    val coverRemMin = ((coverUntil - now) / 60_000L).toInt()
+                    if (coverRemMin in 1..180) {
+                        LiveMetric(
+                            "Cover renews",
+                            if (coverRemMin >= 60) "${coverRemMin / 60}h ${coverRemMin % 60}m" else "${coverRemMin}m",
+                            if (coverRemMin <= 30) scheme.error else scheme.secondary,
+                        )
+                    }
+                }
             }
         }
     }
@@ -1393,14 +1457,10 @@ fun LiveCard(
             ) { Text(if (onBreak) "Resume" else "Pause", style = MaterialTheme.typography.labelLargeEmphasized) }
             Button(
                 enabled = !repo.readOnly && !ending,
-                onClick = {
-                    if (ending) return@Button
-                    ending = true
-                    scope.launch { try { repo.endLive() } finally { ending = false } }
-                },
+                onClick = onEndShift,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.onErrorContainer),
-            ) { Text(if (ending) "Ending…" else "End", style = MaterialTheme.typography.labelLargeEmphasized) }
+            ) { Text("End", style = MaterialTheme.typography.labelLargeEmphasized) }
         }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -1414,14 +1474,10 @@ fun LiveCard(
             ) { Text(if (onBreak) "Resume" else "Pause", style = MaterialTheme.typography.labelLargeEmphasized) }
             Button(
                 enabled = !repo.readOnly && !ending,
-                onClick = {
-                    if (ending) return@Button
-                    ending = true
-                    scope.launch { try { repo.endLive() } finally { ending = false } }
-                },
+                onClick = onEndShift,
                 modifier = Modifier.weight(0.82f),
                 colors = ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.onErrorContainer),
-            ) { Text(if (ending) "Ending…" else "End", style = MaterialTheme.typography.labelLargeEmphasized) }
+            ) { Text("End", style = MaterialTheme.typography.labelLargeEmphasized) }
         }
     }
     if (!repo.readOnly) {
@@ -1486,7 +1542,17 @@ internal fun MonthHeader(month: String, onChange: (String) -> Unit, subtitle: St
             onClick = { onChange(addDays("$month-01", -1).take(7)) },
             description = "Previous month",
         )
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    onChange(todayIso().take(7))
+                }
+                .padding(vertical = Space.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             PhoneSectionLabel("month in play", color = scheme.primary, style = MaterialTheme.typography.labelSmall)
             Text(
                 monthLabel(month),
@@ -1523,14 +1589,10 @@ private fun SpendingScreen(
     onEditEntry: (Entry) -> Unit,
     onRepeatEntry: (Entry) -> Unit,
     onDeleteEntry: (Entry) -> Unit,
-    onHeaderCollapsed: (Boolean) -> Unit = {},
+    bottomInset: androidx.compose.ui.unit.Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) -> onHeaderCollapsed(index > 0 || offset > 56) }
-    }
     var query by remember { mutableStateOf("") }
     var catFilter by remember { mutableStateOf("all") }
     val t = monthTotals(repo.store, month)
@@ -1565,14 +1627,14 @@ private fun SpendingScreen(
         state = listState,
         modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 188.dp),
+        contentPadding = PaddingValues(bottom = bottomInset),
     ) {
         item {
             Column {
                 Spacer(Modifier.height(Space.m))
                 MonthHeader(month, onMonth)
                 Spacer(Modifier.height(Space.s))
-                Hero(shownLabel, shown, scheme.onSurface, 40, BloomKind.SPEND)
+                Hero(shownLabel, shown, BloomKind.SPEND)
                 Text(
                     (if (filtering) {
                         "${entries.size} ${if (entries.size == 1) "purchase" else "purchases"}${catName?.let { " · $it" } ?: ""} of ${t.entryCount} this month"
@@ -1586,6 +1648,13 @@ private fun SpendingScreen(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("Search note, category, amount") },
                     leadingIcon = { Text("⌕", style = MaterialTheme.typography.titleMedium) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Text("×", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                            }
+                        }
+                    } else null,
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
@@ -1609,7 +1678,10 @@ private fun SpendingScreen(
                         val chipShape = morphChipShape(catFilter == id)
                         FilterChip(
                             selected = catFilter == id,
-                            onClick = { catFilter = id },
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                catFilter = id
+                            },
                             label = { Text(label) },
                             leadingIcon = if (id != "all") {
                                 { Icon(categoryIcon(id), contentDescription = null, modifier = Modifier.size(IconSize.inline)) }
@@ -1655,44 +1727,57 @@ private fun SpendingScreen(
 
             if (envelopes.isNotEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("ENVELOPES", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text("base + carry + moves", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        }
-                        Spacer(Modifier.height(Space.s))
-                        envelopes.forEach { b ->
-                            val name = repo.store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
-                            val ink = when {
-                                b.over -> scheme.error
-                                b.fraction >= 0.8 -> scheme.secondary
-                                else -> scheme.tertiary
+                    val reduceMotion = LocalReducedMotion.current
+                    Surface(
+                        shape = InstrumentShape,
+                        color = scheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(Space.m)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                PhoneSectionLabel("envelopes", modifier = Modifier.weight(1f))
+                                Text("base + carry + moves", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
-                            Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                    Text(
-                                        "RM ${rm(b.spent)} / ${rm(b.limit)}" +
-                                            if (b.over) " · RM ${rm(-b.remaining)} over"
-                                            else " · RM ${rm(b.remaining)} left",
-                                        color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                    )
+                            Spacer(Modifier.height(Space.s))
+                            envelopes.forEach { b ->
+                                val name = repo.store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
+                                val ink = when {
+                                    b.over -> scheme.error
+                                    b.fraction >= 0.8 -> scheme.secondary
+                                    else -> scheme.tertiary
                                 }
-                                if (b.carried != 0.0 || b.moved != 0.0) {
-                                    Text(
-                                        "base RM ${rm(b.base)}" +
-                                            (if (b.carried != 0.0) " · carry +RM ${rm(b.carried)}" else "") +
-                                            (if (b.moved != 0.0) " · move ${if (b.moved > 0) "+" else "−"}RM ${rm(kotlin.math.abs(b.moved))}" else ""),
-                                        color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                                Spacer(Modifier.height(Space.s))
-                                Box(
-                                    Modifier.fillMaxWidth().height(3.dp).background(scheme.surfaceContainerHigh),
-                                ) {
-                                    Box(
-                                        Modifier.fillMaxWidth(b.fraction.toFloat().coerceIn(0f, 1f))
-                                            .fillMaxHeight().background(ink),
+                                val targetFrac = b.fraction.toFloat().coerceIn(0f, 1f)
+                                val barFrac by animateFloatAsState(
+                                    targetValue = targetFrac,
+                                    animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                                    label = "env-bar-${b.cat}",
+                                )
+                                Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text(
+                                            "RM ${rm(b.spent)} / ${rm(b.limit)}" +
+                                                if (b.over) " · RM ${rm(-b.remaining)} over"
+                                                else " · RM ${rm(b.remaining)} left",
+                                            color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                    }
+                                    if (b.carried != 0.0 || b.moved != 0.0) {
+                                        Text(
+                                            "base RM ${rm(b.base)}" +
+                                                (if (b.carried != 0.0) " · carry +RM ${rm(b.carried)}" else "") +
+                                                (if (b.moved != 0.0) " · move ${if (b.moved > 0) "+" else "−"}RM ${rm(kotlin.math.abs(b.moved))}" else ""),
+                                            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(Space.s))
+                                    LinearProgressIndicator(
+                                        progress = { barFrac },
+                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                        color = ink,
+                                        trackColor = scheme.surfaceContainerHigh,
+                                        gapSize = 0.dp,
+                                        drawStopIndicator = {},
                                     )
                                 }
                             }
@@ -1834,17 +1919,19 @@ private fun ShiftWeekReceipt(
         rows.forEachIndexed { index, row ->
             val sh = row.first
             val m = row.second
-            StaggeredReceiptRow(index, reduceMotion, linesIn) {
-                RowCard(
-                    sh.start.ifBlank { "Shift" },
-                    "${weekdayShort(sh.date)} ${prettyDateShort(sh.date)} · ${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h",
-                    "RM ${rm(m.net)}",
-                    scheme.onSurface,
-                    onClick = { onEditShift(sh) },
-                    onLongPress = { onEditShift(sh) },
-                    onDelete = { onDeleteShift(sh) },
-                    receipt = true,
-                )
+            key(sh.id) {
+                ReceiptLine(index, reduceMotion, linesIn, onDelete = { onDeleteShift(sh) }) { requestDelete ->
+                    RowCard(
+                        sh.start.ifBlank { "Shift" },
+                        "${weekdayShort(sh.date)} ${prettyDateShort(sh.date)} · ${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h",
+                        "RM ${rm(m.net)}",
+                        scheme.onSurface,
+                        onClick = { onEditShift(sh) },
+                        onLongPress = { onEditShift(sh) },
+                        onDelete = requestDelete,
+                        receipt = true,
+                    )
+                }
             }
             if (index != rows.lastIndex) ReceiptRule()
         }
@@ -1858,14 +1945,10 @@ private fun ShiftsScreen(
     onEditShift: (Shift) -> Unit,
     onPayouts: (Shift) -> Unit,
     onDeleteShift: (Shift) -> Unit,
-    onHeaderCollapsed: (Boolean) -> Unit = {},
+    bottomInset: androidx.compose.ui.unit.Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) -> onHeaderCollapsed(index > 0 || offset > 56) }
-    }
     val store = repo.store
     val cfg = store.settings.profit
     val rows = remember(store) {
@@ -1883,12 +1966,12 @@ private fun ShiftsScreen(
         state = listState,
         modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 188.dp),
+        contentPadding = PaddingValues(bottom = bottomInset),
     ) {
         item {
             Column {
                 Spacer(Modifier.height(Space.l))
-                Hero("ALL-TIME SHIFT NET", cents(net), scheme.onSurface, 40, BloomKind.SHIFTS)
+                Hero("ALL-TIME SHIFT NET", cents(net), BloomKind.SHIFTS)
                 Text(
                     "all time · tap a shift to edit or add payout",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
@@ -1952,99 +2035,96 @@ private fun BillEditorDialog(
     var anchor by remember { mutableStateOf(existing?.anchorMonth?.toString() ?: "1") }
     var dueDay by remember { mutableStateOf(existing?.dueDay?.toString() ?: "") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { BakiDialogHeader(if (existing == null) "New bill" else "Edit bill", "recurring money", "▣") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it }, singleLine = true,
-                    label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
-                )
-                CentsField(
-                    digits = amountDigits,
-                    onDigitsChange = { amountDigits = it },
-                    label = "Amount RM",
-                    prefix = "",
-                    colors = bakiFieldColorsPublic(),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Monthly", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                    Switch(checked = annual, onCheckedChange = { annual = it })
-                    Text("Annual", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                }
-                if (annual) {
-                    OutlinedTextField(
-                        value = anchor,
-                        onValueChange = { anchor = it.filter { c -> c.isDigit() }.take(2) },
-                        singleLine = true, label = { Text("Renews in month (1-12)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
-                    )
-                }
-                OutlinedTextField(
-                    value = dueDay,
-                    onValueChange = { dueDay = it.filter { c -> c.isDigit() }.take(2) },
-                    singleLine = true, label = { Text("Due day (optional, 1-31)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
-                )
-                Text("Category", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                ) {
-                    categories.forEach { c ->
-                        val on = c.id == category
-                        val chipShape = morphChipShape(on)
-                        Box(
-                            Modifier.clip(chipShape)
-                                .background(if (on) scheme.primaryContainer else scheme.surfaceContainerLow)
-                                .clickable { category = c.id }
-                                .padding(horizontal = Space.m, vertical = Space.xs),
-                        ) {
-                            Text(c.name, color = if (on) scheme.onPrimaryContainer else scheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                        }
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                if (existing != null) {
+                    TextButton(onClick = onDelete, enabled = canDelete) {
+                        Text("Delete", color = if (canDelete) scheme.error else scheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Optional (pay from leftovers)", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.weight(1f))
-                    Switch(checked = optional, onCheckedChange = { optional = it })
-                }
+                Button(
+                    enabled = name.isNotBlank() && centsFromDigits(amountDigits) > 0L,
+                    onClick = {
+                        val cents = centsFromDigits(amountDigits)
+                        onSave(
+                            Bill(
+                                id = existing?.id ?: "",
+                                name = name,
+                                amount = cents,
+                                cadence = if (annual) "annual" else "monthly",
+                                category = category,
+                                optional = optional,
+                                anchorMonth = if (annual) anchor.toIntOrNull()?.coerceIn(1, 12) ?: 1 else null,
+                                dueDay = dueDay.toIntOrNull()?.takeIf { it in 1..31 },
+                            ),
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) { Text("Save bill", fontWeight = FontWeight.Bold) }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val cents = centsFromDigits(amountDigits)
-                    onSave(
-                        Bill(
-                            id = existing?.id ?: "",
-                            name = name,
-                            amount = cents,
-                            cadence = if (annual) "annual" else "monthly",
-                            category = category,
-                            optional = optional,
-                            anchorMonth = if (annual) anchor.toIntOrNull()?.coerceIn(1, 12) ?: 1 else null,
-                            dueDay = dueDay.toIntOrNull()?.takeIf { it in 1..31 },
-                        ),
-                    )
-                },
-                enabled = name.isNotBlank() && centsFromDigits(amountDigits) > 0L,
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            Row {
-                if (existing != null) {
-                    TextButton(onClick = onDelete, enabled = canDelete) { Text("Delete", color = if (canDelete) scheme.error else scheme.onSurfaceVariant) }
+    ) {
+        BakiDialogHeader(if (existing == null) "New bill" else "Edit bill", "recurring money", "▣")
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, singleLine = true,
+            label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
+        )
+        CentsField(
+            digits = amountDigits,
+            onDigitsChange = { amountDigits = it },
+            label = "Amount RM",
+            prefix = "",
+            colors = bakiFieldColorsPublic(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Monthly", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+            Switch(checked = annual, onCheckedChange = { annual = it })
+            Text("Annual", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+        }
+        if (annual) {
+            OutlinedTextField(
+                value = anchor,
+                onValueChange = { anchor = it.filter { c -> c.isDigit() }.take(2) },
+                singleLine = true, label = { Text("Renews in month (1-12)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
+            )
+        }
+        OutlinedTextField(
+            value = dueDay,
+            onValueChange = { dueDay = it.filter { c -> c.isDigit() }.take(2) },
+            singleLine = true, label = { Text("Due day (optional, 1-31)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
+        )
+        Text("Category", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
+            categories.forEach { c ->
+                val on = c.id == category
+                val chipShape = morphChipShape(on)
+                Box(
+                    Modifier.clip(chipShape)
+                        .background(if (on) scheme.primaryContainer else scheme.surfaceContainerLow)
+                        .clickable { category = c.id }
+                        .padding(horizontal = Space.m, vertical = Space.xs),
+                ) {
+                    Text(c.name, color = if (on) scheme.onPrimaryContainer else scheme.onSurface, style = MaterialTheme.typography.labelLarge)
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
             }
-        },
-    )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Optional (pay from leftovers)", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.weight(1f))
+            Switch(checked = optional, onCheckedChange = { optional = it })
+        }
+    }
 }
 
 private enum class MoreTab(val label: String) { MONEY("Money"), SHIFT("Work"), APP("App") }
@@ -2068,7 +2148,6 @@ private fun MoreScreen(
     onAddService: () -> Unit = {},
     onOpenWeek: () -> Unit = {},
     onPayouts: (Shift) -> Unit = {},
-    onHeaderCollapsed: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     var url by remember { mutableStateOf(repo.config.serverUrl) }
@@ -2103,8 +2182,6 @@ private fun MoreScreen(
     val undoSnackbar = remember { SnackbarHostState() }
     LaunchedEffect(moreTab) { moreScroll.scrollTo(0) }
     LaunchedEffect(routeSaved) { if (routeSaved) { delay(1800); routeSaved = false } }
-    // More is a settings page: keep the tabs reachable while its sections scroll.
-    LaunchedEffect(Unit) { onHeaderCollapsed(false) }
     val pickRestore = rememberJsonImport { text ->
         if (text == null) return@rememberJsonImport
         if (isEncryptedBackup(text)) {
@@ -2186,7 +2263,15 @@ private fun MoreScreen(
         Spacer(Modifier.height(Space.l))
         SectionTitle("VEHICLE ECONOMY")
         Spacer(Modifier.height(Space.s))
-        VehicleEconomyCard(repo.store)
+        VehicleEconomyCard(
+            repo.store,
+            onUseKml = { measured ->
+                scope.launch {
+                    repo.updateProfit(repo.store.settings.profit.copy(kmPerLitre = measured))
+                    ActionFeedback.show("Updated km/L to ${"%.1f".format(measured)}")
+                }
+            },
+        )
         Spacer(Modifier.height(Space.l))
         SectionTitle("VEHICLE WEAR")
         Spacer(Modifier.height(Space.s))
@@ -3390,7 +3475,6 @@ private fun SwitchRow(
 
 @OptIn(
     ExperimentalMaterial3Api::class,
-    ExperimentalSharedTransitionApi::class,
     ExperimentalLayoutApi::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
@@ -3428,19 +3512,6 @@ private fun EntryDialog(
         .filterNot { isDerivedCategory(it.id) }
     var cat by remember(type) { mutableStateOf(existing?.cat ?: initialCat ?: cats.firstOrNull()?.id ?: "other") }
     val cents = centsFromDigits(amountDigits)
-
-    // the sheet header shares its bounds with the row that opened it
-    val sharedScope = LocalSharedTransition.current
-    val visibilityScope = LocalAnimatedVisibility.current
-    val sharedKey = existing?.let { "entry-${it.id}" }
-    val headerMod = if (sharedScope != null && visibilityScope != null && sharedKey != null) {
-        with(sharedScope) {
-            Modifier.sharedBounds(
-                rememberSharedContentState(key = sharedKey),
-                animatedVisibilityScope = visibilityScope,
-            )
-        }
-    } else Modifier
 
     BakiSheet(
         onDismiss = onDismiss,
@@ -3485,7 +3556,6 @@ private fun EntryDialog(
                     Text(
                         if (existing == null) "LOG MONEY" else "EDIT MONEY",
                         color = scheme.onSurface,
-                        modifier = headerMod,
                         letterSpacing = 1.sp,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     )
@@ -3521,13 +3591,13 @@ private fun EntryDialog(
                     contentDescription = "Amount in Malaysian ringgit",
                     focusRequester = amountFocus,
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = scheme.secondaryContainer,
-                        unfocusedContainerColor = scheme.secondaryContainer,
-                        focusedTextColor = scheme.onSecondaryContainer,
-                        unfocusedTextColor = scheme.onSecondaryContainer,
-                        focusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                        unfocusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                        cursorColor = scheme.onSecondaryContainer,
+                        focusedContainerColor = scheme.primaryContainer,
+                        unfocusedContainerColor = scheme.surfaceContainerHigh,
+                        focusedTextColor = scheme.onPrimaryContainer,
+                        unfocusedTextColor = scheme.onSurface,
+                        focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                        unfocusedLabelColor = scheme.onSurfaceVariant,
+                        cursorColor = scheme.onPrimaryContainer,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                     ),
@@ -3653,7 +3723,7 @@ private fun ShiftDialog(
     existing: Shift?,
     onDismiss: () -> Unit,
     onPayouts: (Shift) -> Unit = {},
-    onSave: (String, String, Double, Double, Long, Long, Double?, Double?, Double?, Boolean) -> Unit,
+    onSave: (String, String, Double, Double, Long, Long, String, Double?, Double?, Double?, Boolean, Long, Int) -> Unit,
     onDelete: (Shift) -> Unit,
     onCalibrate: (Double) -> Unit = {},
 ) {
@@ -3663,7 +3733,10 @@ private fun ShiftDialog(
     var hours by remember { mutableStateOf(existing?.hours?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: "") }
     var km by remember { mutableStateOf(existing?.km?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: "") }
     var gross by remember { mutableStateOf(existing?.gross?.takeIf { it > 0 }?.let(::centsDigits).orEmpty()) }
+    var incentiveDigits by remember { mutableStateOf(existing?.incentive?.takeIf { it > 0 }?.let(::centsDigits).orEmpty()) }
     var extra by remember { mutableStateOf(existing?.extra?.takeIf { it > 0 }?.let(::centsDigits).orEmpty()) }
+    var breakMinText by remember { mutableStateOf(existing?.breakMinutes?.takeIf { it > 0 }?.toString() ?: "") }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
     var reimbursed by remember { mutableStateOf(existing?.reimbursedTolls ?: false) }
     var kml by remember { mutableStateOf(existing?.kmPerLitre?.let { "%.1f".format(it) } ?: "") }
     var odoA by remember { mutableStateOf(existing?.odoStart?.let { "%.0f".format(it) } ?: "") }
@@ -3674,16 +3747,18 @@ private fun ShiftDialog(
     val startValid = remember(start) { isValidClock(start) }
 
     val grossCents = centsFromDigits(gross)
+    val incentiveCents = centsFromDigits(incentiveDigits)
+    val breakMin = breakMinText.toIntOrNull() ?: 0
     val hoursValue = hours.toDoubleOrNull() ?: 0.0
     val kmValue = km.toDoubleOrNull() ?: 0.0
     val kmlValue = kml.toDoubleOrNull()?.takeIf { it > 0 }
 
-    val preview = remember(date, start, hoursValue, kmValue, grossCents, kmlValue, odoStart, odoEnd, extra, reimbursed) {
+    val preview = remember(date, start, hoursValue, kmValue, grossCents, incentiveCents, breakMin, kmlValue, odoStart, odoEnd, extra, reimbursed) {
         val charge = existing?.grabFee ?: draftCoverCharge(store, date, start)
         val probe = Shift(
             id = "__preview", date = date, start = start, hours = hoursValue, km = kmValue,
-            gross = grossCents, extra = centsFromDigits(extra),
-            reimbursedTolls = reimbursed,
+            gross = grossCents, incentive = incentiveCents, extra = centsFromDigits(extra),
+            breakMinutes = breakMin, reimbursedTolls = reimbursed,
             grabFee = charge, kmPerLitre = kmlValue, odoStart = odoStart, odoEnd = odoEnd,
         )
         shiftMetrics(probe, store.settings.profit, overheadPerHour(store, date.take(7)))
@@ -3708,7 +3783,13 @@ private fun ShiftDialog(
                 }
                 Button(
                     enabled = grossCents > 0 && hoursValue > 0 && dateValid && startValid,
-                    onClick = { onSave(date, start, hoursValue, kmValue, grossCents, centsFromDigits(extra), kmlValue, odoStart, odoEnd, reimbursed) },
+                    onClick = {
+                        onSave(
+                            date, start, hoursValue, kmValue, grossCents,
+                            centsFromDigits(extra), note.trim(), kmlValue,
+                            odoStart, odoEnd, reimbursed, incentiveCents, breakMin,
+                        )
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -3779,6 +3860,16 @@ private fun ShiftDialog(
                     first = { m -> CentsField(digits = extra, onDigitsChange = { extra = it }, label = "Tolls (RM)", prefix = "", modifier = m, colors = bakiFieldColors()) },
                     second = { m -> OutlinedTextField(value = kml, onValueChange = { kml = it.filter { c -> c.isDigit() || c == '.' } },
                         label = { Text("km/L (opt)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = m, colors = bakiFieldColors()) },
+                )
+                PairFields(
+                    first = { m -> CentsField(digits = incentiveDigits, onDigitsChange = { incentiveDigits = it }, label = "Incentive (RM)", prefix = "", modifier = m, colors = bakiFieldColors()) },
+                    second = { m -> OutlinedTextField(value = breakMinText, onValueChange = { breakMinText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Break (min)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = m, colors = bakiFieldColors()) },
+                )
+                OutlinedTextField(
+                    value = note, onValueChange = { note = it },
+                    label = { Text("Note (optional)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), colors = bakiFieldColors(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -3874,46 +3965,45 @@ private fun ProfitDialog(profit: Profit, onDismiss: () -> Unit, onSave: (Profit)
     val roadTax = field("roadTax", profit.roadTaxYearly)
     val carIns = field("carIns", profit.carInsuranceYearly)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { BakiDialogHeader("Vehicle costs & target", "the car's real numbers", "◎") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                ProfitField("Fuel price RM/L", fuel, scheme)
-                ProfitField("Fuel economy km/L", kml, scheme)
-                ProfitField("Wear RM/km", wear, scheme)
-                ProfitField("Target RM/hr", target, scheme)
-                ProfitField("Average speed km/h", speed, scheme)
-                ProfitField("Grab insurance RM/day", cover, scheme)
-                Spacer(Modifier.height(Space.xs))
-                Text("Fixed costs, spread over the hours you drive", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-                ProfitField("Car loan RM/month", loan, scheme)
-                ProfitField("Road tax RM/year", roadTax, scheme)
-                ProfitField("Car insurance RM/year", carIns, scheme)
-                Text("Saving re-derives every shift's cost, cover and overhead.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(
-                    Profit(
-                        fuelPrice = fuel.value.toDoubleOrNull() ?: profit.fuelPrice,
-                        kmPerLitre = kml.value.toDoubleOrNull() ?: profit.kmPerLitre,
-                        wearPerKm = wear.value.toDoubleOrNull() ?: profit.wearPerKm,
-                        targetRate = target.value.toDoubleOrNull() ?: profit.targetRate,
-                        avgSpeed = speed.value.toDoubleOrNull() ?: profit.avgSpeed,
-                        grabInsurance = cover.value.toDoubleOrNull() ?: profit.grabInsurance,
-                        loanMonthly = loan.value.toDoubleOrNull() ?: profit.loanMonthly,
-                        roadTaxYearly = roadTax.value.toDoubleOrNull() ?: profit.roadTaxYearly,
-                        carInsuranceYearly = carIns.value.toDoubleOrNull() ?: profit.carInsuranceYearly,
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Button(
+                onClick = {
+                    onSave(
+                        Profit(
+                            fuelPrice = fuel.value.toDoubleOrNull() ?: profit.fuelPrice,
+                            kmPerLitre = kml.value.toDoubleOrNull() ?: profit.kmPerLitre,
+                            wearPerKm = wear.value.toDoubleOrNull() ?: profit.wearPerKm,
+                            targetRate = target.value.toDoubleOrNull() ?: profit.targetRate,
+                            avgSpeed = speed.value.toDoubleOrNull() ?: profit.avgSpeed,
+                            grabInsurance = cover.value.toDoubleOrNull() ?: profit.grabInsurance,
+                            loanMonthly = loan.value.toDoubleOrNull() ?: profit.loanMonthly,
+                            roadTaxYearly = roadTax.value.toDoubleOrNull() ?: profit.roadTaxYearly,
+                            carInsuranceYearly = carIns.value.toDoubleOrNull() ?: profit.carInsuranceYearly,
+                        )
                     )
-                )
-            }) { Text("Save", color = scheme.primary, fontWeight = FontWeight.Bold) }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+            ) { Text("Save vehicle costs", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = scheme.onSurfaceVariant) } },
-    )
+    ) {
+        BakiDialogHeader("Vehicle costs & target", "the car's real numbers", "◎")
+        ProfitField("Fuel price RM/L", fuel, scheme)
+        ProfitField("Fuel economy km/L", kml, scheme)
+        ProfitField("Wear RM/km", wear, scheme)
+        ProfitField("Target RM/hr", target, scheme)
+        ProfitField("Average speed km/h", speed, scheme)
+        ProfitField("Grab insurance RM/day", cover, scheme)
+        Spacer(Modifier.height(Space.xs))
+        Text("Fixed costs, spread over the hours you drive", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        ProfitField("Car loan RM/month", loan, scheme)
+        ProfitField("Road tax RM/year", roadTax, scheme)
+        ProfitField("Car insurance RM/year", carIns, scheme)
+        Text("Saving re-derives every shift's cost, cover and overhead.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 @Composable
@@ -3971,13 +4061,13 @@ private fun AddPayoutDialog(onDismiss: () -> Unit, onAdd: (Long) -> Unit) {
                 shape = MaterialTheme.shapes.extraLarge,
                 filled = true,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = scheme.secondaryContainer,
-                    unfocusedContainerColor = scheme.secondaryContainer,
-                    focusedTextColor = scheme.onSecondaryContainer,
-                    unfocusedTextColor = scheme.onSecondaryContainer,
-                    focusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                    unfocusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                    cursorColor = scheme.onSecondaryContainer,
+                    focusedContainerColor = scheme.primaryContainer,
+                    unfocusedContainerColor = scheme.surfaceContainerHigh,
+                    focusedTextColor = scheme.onPrimaryContainer,
+                    unfocusedTextColor = scheme.onSurface,
+                    focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                    unfocusedLabelColor = scheme.onSurfaceVariant,
+                    cursorColor = scheme.onPrimaryContainer,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
@@ -4165,10 +4255,11 @@ private fun ActionFeedbackOverlay(modifier: Modifier = Modifier) {
             ActionFeedback.clear(message)
         }
     }
+    val reduceMotion = LocalReducedMotion.current
     AnimatedVisibility(
         visible = message != null,
-        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 3 },
-        exit = androidx.compose.animation.fadeOut(),
+        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 3 },
+        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(),
         modifier = modifier.padding(horizontal = Space.xl, vertical = Space.s),
     ) {
         Surface(

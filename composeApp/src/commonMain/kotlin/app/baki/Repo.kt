@@ -628,6 +628,7 @@ class BakiRepo(
         grossCents: Long, extraCents: Long = 0, note: String = "",
         odoStart: Double? = null, odoEnd: Double? = null,
         reimbursedTolls: Boolean = false,
+        incentiveCents: Long = 0L, breakMinutes: Int = 0,
     ) {
         mutex.withLock {
         if (blocked()) return@withLock
@@ -635,7 +636,8 @@ class BakiRepo(
         val charge = draftCoverCharge(store, date, start)
         val shift = Shift(
             id = newId("s"), date = date, start = start, hours = hours, km = km,
-            gross = grossCents, extra = extraCents, reimbursedTolls = reimbursedTolls,
+            gross = grossCents, extra = extraCents, incentive = incentiveCents,
+            breakMinutes = breakMinutes, reimbursedTolls = reimbursedTolls,
             grabFee = charge, note = note, odoStart = odoStart, odoEnd = odoEnd, updated = nowIso(),
         )
         // recompute over the whole timeline so earlier shifts stay correct

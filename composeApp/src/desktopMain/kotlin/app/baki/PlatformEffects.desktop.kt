@@ -85,3 +85,9 @@ actual object PlatformEffects {
     actual fun successFeedback() = Unit
 }
 
+@androidx.compose.runtime.Composable
+actual fun PlatformSystemBars(dark: Boolean) {}
+
+@androidx.compose.runtime.Composable
+actual fun platformReducedMotion(): Boolean = false
+

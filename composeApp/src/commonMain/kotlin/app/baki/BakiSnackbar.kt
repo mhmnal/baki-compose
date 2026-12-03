@@ -58,7 +58,10 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
                             Modifier
                                 .clip(CircleShape)
                                 .heightIn(min = 48.dp)
-                                .clickable { data.performAction() }
+                                .clickable {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    data.performAction()
+                                }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             Text(label, color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
@@ -71,10 +74,11 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
                 actionContentColor = scheme.primary,
                 dismissActionContentColor = scheme.onSurfaceVariant,
             ) {
+                val reduced = LocalReducedMotion.current
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AnimatedVisibility(
                         visible = success && tick,
-                        enter = scaleIn(
+                        enter = if (reduced) androidx.compose.animation.EnterTransition.None else scaleIn(
                             initialScale = 0.6f,
                             animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                         ) + fadeIn(),

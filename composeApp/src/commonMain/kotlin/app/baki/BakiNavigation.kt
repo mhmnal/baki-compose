@@ -154,9 +154,11 @@ private fun BottomItem(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reduced) androidx.compose.animation.core.snap()
+        else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "bottomItemScale",
     )
     Column(
@@ -226,9 +228,11 @@ fun BakiWideNavigation(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
     val width by animateDpAsState(
         targetValue = if (expanded) 236.dp else 92.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduced) androidx.compose.animation.core.snap()
+        else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "railWidth",
     )
     Surface(
@@ -236,7 +240,7 @@ fun BakiWideNavigation(
         shape = MaterialTheme.shapes.extraLarge,
         color = scheme.surfaceContainerHigh,
         contentColor = scheme.onSurfaceVariant,
-        shadowElevation = 8.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = if (expanded) Space.m else Space.s)) {
             Row(

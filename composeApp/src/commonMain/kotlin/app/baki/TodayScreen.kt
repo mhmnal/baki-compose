@@ -23,9 +23,7 @@ import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -68,10 +66,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
+import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -111,15 +109,11 @@ fun TodayScreen(
     onPreset: (String) -> Unit,
     onSeeAll: () -> Unit,
     onAdd: () -> Unit,
-    onHeaderCollapsed: (Boolean) -> Unit = {},
+    onEndShift: () -> Unit = {},
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) -> onHeaderCollapsed(index > 0 || offset > 56) }
-    }
     val store = repo.store
     // memoised: a sync tick or the 1s live tick must not re-scan the whole store
     val t = remember(store, day) { dayTotals(store, day) }
@@ -232,9 +226,14 @@ fun TodayScreen(
                         }
                     }
                     Spacer(Modifier.height(Space.xs))
+                    val animTarget by animateFloatAsState(
+                        targetValue = progress.toFloat(),
+                        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                        label = "todayTargetProgress",
+                    )
                     LinearProgressIndicator(
-                        progress = { progress.toFloat() },
-                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                        progress = { animTarget },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                         color = scheme.primary,
                         trackColor = scheme.surfaceContainerHigh,
                         gapSize = 0.dp,
@@ -254,18 +253,20 @@ fun TodayScreen(
 
         if (live != null && day == today) {
             item {
-                // one-shot entrance: start from false so the first composition actually animates in
+                val reduced = LocalReducedMotion.current
                 val visible = remember {
-                    MutableTransitionState(false).apply { targetState = true }
+                    MutableTransitionState(reduced).apply { targetState = true }
                 }
                 val motion = MaterialTheme.motionScheme
                 AnimatedVisibility(
                     visibleState = visible,
-                    enter = fadeIn(motion.defaultEffectsSpec<Float>()) +
-                        scaleIn(initialScale = 0.97f, animationSpec = motion.defaultSpatialSpec<Float>()) +
-                        slideInVertically(motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()) { it / 12 },
+                    enter = if (reduced) androidx.compose.animation.EnterTransition.None else {
+                        fadeIn(motion.defaultEffectsSpec<Float>()) +
+                            scaleIn(initialScale = 0.97f, animationSpec = motion.defaultSpatialSpec<Float>()) +
+                            slideInVertically(motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()) { it / 12 }
+                    },
                 ) {
-                    LiveCard(repo, live, onPayout, onPayouts, onQuickLog = onPreset)
+                    LiveCard(repo, live, onPayout, onPayouts, onQuickLog = onPreset, onEndShift = onEndShift)
                 }
             }
         }
@@ -274,32 +275,43 @@ fun TodayScreen(
             item { StartShiftCard(hasShift = shift != null, onStart = { repo.startLive() }) }
         }
 
-        if (shift != null) {
+        if (shifts.isNotEmpty()) {
             item {
-                val m = shiftMetrics(shift, cfg, overheadPerHour(store, shift.date.take(7)))
+                val overheadHr = overheadPerHour(store, day.take(7))
+                val metrics = shifts.map { it to shiftMetrics(it, cfg, overheadHr) }
+                val totalNet = metrics.sumOf { it.second.net }
+                val totalHours = shifts.sumOf { it.hours }
+                val totalKm = metrics.sumOf { it.second.km }
+                val totalRunning = metrics.sumOf { it.second.running }
+                val blendedHr = if (totalHours > 0.01) totalNet / totalHours else null
                 val largeText = LocalDensity.current.fontScale >= 1.6f
+                val reduced = LocalReducedMotion.current
                 Surface(
                     shape = InstrumentShape,
                     color = scheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { shiftExpanded = !shiftExpanded }
+                        .clickable {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            shiftExpanded = !shiftExpanded
+                        }
                         .semantics {
                             role = Role.Button
                             contentDescription = if (shiftExpanded) "Collapse shift details" else "Expand shift details"
                         }
-                        .animateContentSize(),
+                        .then(if (reduced) Modifier else Modifier.animateContentSize()),
                 ) {
                     Column(Modifier.padding(Space.m)) {
+                        val titleLabel = if (shifts.size == 1) "Shift pay" else "Shift pay · ${shifts.size} shifts"
                         if (largeText) {
-                            Text("Shift pay", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             Text(
-                                "RM ${rm(m.net)}",
+                                "RM ${rm(totalNet)}",
                                 color = scheme.onSurface,
                                 style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                                m.netHr?.let {
+                                blendedHr?.let {
                                     Text("RM ${rm(it)}/hr", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -308,15 +320,15 @@ fun TodayScreen(
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Shift pay", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     Text(
-                                        "RM ${rm(m.net)}",
+                                        "RM ${rm(totalNet)}",
                                         color = scheme.onSurface,
                                         style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    m.netHr?.let {
+                                    blendedHr?.let {
                                         Text("RM ${rm(it)}/hr", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                                     }
                                 }
@@ -327,19 +339,27 @@ fun TodayScreen(
                         if (shiftExpanded) {
                             Spacer(Modifier.height(Space.s))
                             Text(
-                                "${"%.1f".format(shift.hours)}h · ${"%.0f".format(m.km)} km" +
-                                    (m.grossPerKm?.let { " · RM ${rm(it)}/km" } ?: "") +
-                                    " · fuel + wear RM ${rm(m.running)}",
+                                "${"%.1f".format(totalHours)}h · ${"%.0f".format(totalKm)} km · fuel + wear RM ${rm(totalRunning)}",
                                 color = scheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            m.netHr?.let { rate ->
+                            blendedHr?.let { rate ->
                                 val delta = rate - cfg.targetRate
                                 Text(
                                     "Target delta: ${if (delta >= 0) "+" else "−"}RM ${rm(kotlin.math.abs(delta))}/hr",
                                     color = scheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
+                            }
+                            if (shifts.size > 1) {
+                                Spacer(Modifier.height(Space.xs))
+                                metrics.forEach { (sh, sm) ->
+                                    Text(
+                                        "${sh.start.ifEmpty { sh.date }} · ${"%.1f".format(sh.hours)}h · ${"%.0f".format(sm.km)} km · RM ${rm(sm.net)}",
+                                        color = scheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    )
+                                }
                             }
                         }
                     }
@@ -412,28 +432,11 @@ fun TodayScreen(
             )
         }
         if (shifts.isEmpty() && entries.isEmpty()) item {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(scheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(BakiIcons.Receipt, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(IconSize.bar))
-                }
-                Spacer(Modifier.height(Space.m))
-                Text("A clean page.", color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    "Tap +. Your wallet isn't going to log itself.",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                )
-                
-            }
+            EmptyState(
+                title = "A clean page.",
+                hint = "Tap +. Your wallet isn't going to log itself.",
+                stamp = "NO ACTIVITY",
+            )
         }
     }
     }
@@ -482,7 +485,20 @@ private fun DayPill(day: String, today: String, onChange: (String) -> Unit) {
             label = "‹", enabled = true, onClick = { onChange(addDays(day, -1)) },
             description = "Previous day",
         )
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(MaterialTheme.shapes.medium)
+                .then(
+                    if (!isToday) {
+                        Modifier.clickable {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            onChange(today)
+                        }
+                    } else Modifier,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             PhoneSectionLabel(
                 if (isToday) "day in play" else weekdayShort(day),
                 color = scheme.primary,
@@ -497,8 +513,8 @@ private fun DayPill(day: String, today: String, onChange: (String) -> Unit) {
                     .copy(fontWeight = FontWeight.Bold),
             )
             Text(
-                if (isToday) "a day in the life" else "tap ‹ › to move",
-                color = scheme.onSurfaceVariant,
+                if (isToday) "a day in the life" else "tap to jump to today",
+                color = if (isToday) scheme.onSurfaceVariant else scheme.primary,
                 style = MaterialTheme.typography.labelSmall,
             )
         }
@@ -511,7 +527,6 @@ private fun DayPill(day: String, today: String, onChange: (String) -> Unit) {
 
 @OptIn(
     ExperimentalMaterial3Api::class,
-    ExperimentalSharedTransitionApi::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
@@ -574,7 +589,7 @@ private fun DayReceipt(
                     icon = categoryIcon(e.cat),
                     title = e.note.ifEmpty { categoryLabel(store, e.cat) },
                     sub = listOfNotNull(
-                        e.cat,
+                        categoryLabel(store, e.cat),
                         e.odo?.takeIf { it > 0 }?.let { "$it km" },
                         loggedTime(e.loggedAt)?.let { "logged $it" },
                     ).joinToString(" · "),
@@ -611,16 +626,6 @@ fun RowCardIcon(
     val rowShape = if (receipt) ReceiptCorner else MaterialTheme.shapes.large
     val gestureScope = rememberCoroutineScope()
     var acted by remember { mutableStateOf(false) }
-    val sharedScope = LocalSharedTransition.current
-    val visibilityScope = LocalAnimatedVisibility.current
-    val sharedMod = if (sharedScope != null && visibilityScope != null && sharedKey != null) {
-        with(sharedScope) {
-            Modifier.sharedBounds(
-                rememberSharedContentState(key = sharedKey),
-                animatedVisibilityScope = visibilityScope,
-            )
-        }
-    } else Modifier
 
     val swipe = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -665,7 +670,7 @@ fun RowCardIcon(
     }
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().then(sharedMod)
+            Modifier.fillMaxWidth()
                 .then(
                     Modifier.clip(rowShape).background(if (receipt) scheme.surface else scheme.surfaceContainerLow)
                 )
@@ -704,14 +709,14 @@ private fun TodayCover(
 ) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY, live = live, stampKey = stampKey) {
             HeroAmount(
                 cents = cents, reducedMotion = reducedMotion,
                 fontFamily = archivoVariableFontFamily(800, 75f),
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
                 ink = board.ink,
-                decimalInk = board.ink.copy(alpha = 0.78f), largeText = largeText,
+                decimalInk = board.ink.copy(alpha = 0.94f), largeText = largeText,
                 height = if (largeText) null else 180.dp,
                 description = description,
                 modifier = Modifier.fillMaxWidth(),
@@ -744,8 +749,8 @@ internal fun HeroAmount(
             shown.snapTo(cents.toFloat())
             appear.snapTo(1f)
         } else {
-            shown.animateTo(cents.toFloat(), motion.defaultSpatialSpec())
-            appear.animateTo(1f, motion.defaultSpatialSpec())
+            launch { shown.animateTo(cents.toFloat(), motion.defaultSpatialSpec()) }
+            launch { appear.animateTo(1f, motion.defaultSpatialSpec()) }
         }
     }
     val raw = rm(shown.value.roundToLong())
@@ -781,11 +786,6 @@ internal fun HeroAmount(
         modifier
             .fillMaxWidth()
             .height(cardHeight)
-            .graphicsLayer {
-                alpha = 1f
-                scaleX = appear.value
-                scaleY = appear.value
-            }
             .semantics { contentDescription = "$description, RM ${rm(cents)}" },
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -800,25 +800,21 @@ internal fun HeroAmount(
                 measurer.measure(it, decimalStyle, maxLines = 1, softWrap = false)
             }
             val currency = measurer.measure("RM", currencyStyle, maxLines = 1, softWrap = false)
-            val currencyGap = 6.dp.toPx()
+            val currencyGap = 10.dp.toPx()
+            val leftOverhang = (-int.getLineLeft(0)).coerceAtLeast(0f)
             val signWidth = if (negative) (size.width * 0.12f).coerceIn(16.dp.toPx(), 34.dp.toPx()) else 0f
-            // Positive: reserve room for RM before the number. Negative: RM sits under the
-            // drawn minus, so the number keeps the space after the sign instead.
-            val currencySpace = if (negative) 0f else currency.size.width + currencyGap
+            // Positive: reserve room for RM + any negative glyph overhang before the number.
+            val currencySpace = if (negative) 0f else currency.size.width + currencyGap + leftOverhang
             val numberWidth = int.size.width + (dec?.size?.width ?: 0) + if (dec != null) gap else 0f
             val numberAvailable = (available - signWidth - (if (negative) gap else 0f) - currencySpace).coerceAtLeast(1f)
-            // A positive hero must never upscale past the space left by RM; otherwise the decimal
-            // runs off the card. Negative heroes keep the original 1.18× fill because RM sits under
-            // the minus and does not consume number width.
             val maxScale = if (negative) 1.18f else 1f
             val scaleX = (numberAvailable / numberWidth).coerceIn(0.20f, maxScale)
             val targetHeight = size.height * 0.90f
-            val scaleY = (targetHeight / int.size.height.toFloat()).coerceIn(0.35f, 2.6f)
+            val maxAspectY = (scaleX * 1.45f).coerceIn(0.65f, 2.2f)
+            val scaleY = (targetHeight / int.size.height.toFloat()).coerceIn(0.35f, maxAspectY)
             val left = if (negative) {
                 edge + signWidth + gap + (numberAvailable - numberWidth * scaleX).coerceAtLeast(0f) / 2f
             } else {
-                // RM is the leading element; the number starts immediately after it. Centering the
-                // number here would leave a gap and could push the decimal past the card edge.
                 edge + currencySpace
             }
             val top = (size.height - int.size.height * scaleY) / 2f
@@ -829,21 +825,23 @@ internal fun HeroAmount(
                 edge + ((signWidth - currency.size.width) / 2f).coerceAtLeast(0f)
             } else edge
             val decTop = dec?.let { intBaseline - it.getLineBaseline(0) - int.size.height * 0.08f } ?: 0f
-            drawText(currency, color = ink.copy(alpha = 0.82f), topLeft = androidx.compose.ui.geometry.Offset(currencyLeft, currencyTop))
-            if (negative) {
-                drawRoundRect(
-                    color = ink,
-                    topLeft = androidx.compose.ui.geometry.Offset(edge, size.height * 0.49f),
-                    size = androidx.compose.ui.geometry.Size(signWidth, 4.dp.toPx()),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
-                )
-            }
-            withTransform({
-                translate(left, top)
-                scale(scaleX, scaleY, pivot = androidx.compose.ui.geometry.Offset.Zero)
-            }) {
-                drawText(int, color = ink, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f))
-                dec?.let { drawText(it, color = decimalInk, topLeft = androidx.compose.ui.geometry.Offset(int.size.width + gap, decTop)) }
+            scale(appear.value, appear.value, pivot = Offset(size.width / 2f, size.height / 2f)) {
+                drawText(currency, color = ink.copy(alpha = 0.82f), topLeft = Offset(currencyLeft, currencyTop))
+                if (negative) {
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(edge, size.height * 0.49f),
+                        size = androidx.compose.ui.geometry.Size(signWidth, 4.dp.toPx()),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                    )
+                }
+                withTransform({
+                    translate(left, top)
+                    scale(scaleX, scaleY, pivot = Offset.Zero)
+                }) {
+                    drawText(int, color = ink, topLeft = Offset(0f, 0f))
+                    dec?.let { drawText(it, color = decimalInk, topLeft = Offset(int.size.width + gap, decTop)) }
+                }
             }
         }
     }
@@ -902,14 +900,26 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
 @Composable
 private fun FoodStrip(food: DailyFood?, paidUntil: Long?, animate: Boolean = true, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val cover = paidUntil?.takeIf { it > nowMillis() }
+    val reduced = LocalReducedMotion.current
+    val now = nowMillis()
+    val cover = paidUntil?.takeIf { it > now }
     val status = food?.let { if (it.over) "RM ${rm(-it.remaining)} over" else "RM ${rm(it.remaining)} left" } ?: "no cap set"
     val target = if (food != null && food.cap > 0) (food.spent.toFloat() / food.cap).coerceIn(0f, 1f) else 0f
     val fraction by animateFloatAsState(
         targetValue = target,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = if (!animate || reduced) androidx.compose.animation.core.snap()
+        else MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "food cap progress",
     )
+    val coverWarn = cover?.let { until ->
+        val remMin = ((until - now) / 60_000L).toInt()
+        if (remMin in 1..180) {
+            val h = remMin / 60
+            val m = remMin % 60
+            val dur = if (h > 0) "${h}h ${m}m" else "${m}m"
+            "renews in $dur (${clockOf(until)})"
+        } else null
+    }
     Surface(modifier, shape = InstrumentShape, color = scheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.ml, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -924,13 +934,17 @@ private fun FoodStrip(food: DailyFood?, paidUntil: Long?, animate: Boolean = tru
                         color = if (food?.over == true) scheme.error else scheme.onSurface,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
-                    Text("today's cap", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        coverWarn?.let { "today's cap · cover $it" } ?: "today's cap",
+                        color = if (coverWarn != null) scheme.tertiary else scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
                 CoverMark(cover != null, paidUntil)
             }
             Spacer(Modifier.height(Space.s))
             LinearProgressIndicator(
-                progress = { if (animate || target == 0f) fraction else target },
+                progress = { if (animate && !reduced) fraction else target },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 color = if (food?.over == true) scheme.error else scheme.primary,
                 trackColor = scheme.surfaceContainerHigh,

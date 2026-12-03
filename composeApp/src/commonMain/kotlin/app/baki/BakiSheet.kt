@@ -35,6 +35,7 @@ fun BakiSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -50,7 +51,7 @@ fun BakiSheet(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 20.dp)
                     .padding(top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -58,6 +59,11 @@ fun BakiSheet(
                 content()
             }
             if (footer != null) {
+                if (scrollState.canScrollForward) {
+                    androidx.compose.material3.HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+                }
                 Column(
                     Modifier
                         .fillMaxWidth()

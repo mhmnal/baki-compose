@@ -21,8 +21,6 @@ data class Entry(
     /** immutable creation time; blank on rows imported before this field existed */
     val loggedAt: String = "",
     val odo: Int? = null,
-    /** Small JPEG as base64; receipts stay in the synced store so both devices see them. */
-    val receipt: String? = null,
     val sample: Boolean? = null,
 )
 

@@ -90,17 +90,6 @@ val ActionMoat = 6.dp
 /** Square icon stamp for instruments and navigation, never for actions. */
 val InstrumentStampShape = RoundedCornerShape(4.dp)
 
-
-/** Keeps a long money total inside its column without flattening the hierarchy. */
-fun heroMoneyStyle(cents: Long, typography: Typography): TextStyle {
-    val value = kotlin.math.abs(cents)
-    return when {
-        value >= 100_000_00L -> typography.headlineMediumEmphasized.copy(fontFeatureSettings = "tnum")
-        value >= 10_000_00L -> typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum")
-        else -> typography.displayLargeEmphasized.copy(fontFeatureSettings = "tnum")
-    }
-}
-
 /** The one empty state: an open ruled blank with one stamp. */
 @Composable
 fun EmptyState(
@@ -146,7 +135,10 @@ fun ConnectedChoiceGroup(
             val checked = selected == label
             androidx.compose.material3.ToggleButton(
                 checked = checked,
-                onCheckedChange = { onSelect(label) },
+                onCheckedChange = {
+                    if (!checked) PlatformEffects.haptic(Haptic.Tick)
+                    onSelect(label)
+                },
                 shapes = when {
                     options.size == 1 -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
                     index == 0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -209,12 +201,17 @@ fun ShapeNavButton(
     background: Color = MaterialTheme.colorScheme.primaryContainer,
     ink: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
+    val interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         modifier
             .size(48.dp)
+            .bakiPressSquish(interactionSource)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (enabled) background else background.copy(alpha = 0.35f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = androidx.compose.material3.ripple()) {
+                PlatformEffects.haptic(Haptic.Tick)
+                onClick()
+            }
             .semantics {
                 role = Role.Button
                 contentDescription = description

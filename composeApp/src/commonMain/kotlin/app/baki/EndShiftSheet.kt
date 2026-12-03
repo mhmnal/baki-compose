@@ -1,0 +1,206 @@
+package app.baki
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlin.math.max
+import kotlin.math.roundToLong
+
+/**
+ * Wrap-up sheet shown when ending a live shift: summarizes worked time, break minutes,
+ * corrected GPS distance, logged payouts and Grab cover, and lets the driver adjust final
+ * gross, incentive, tolls, odometer end or explicitly discard an empty shift.
+ */
+@Composable
+fun EndShiftSheet(
+    store: Store,
+    live: LiveShift,
+    onDismiss: () -> Unit,
+    onConfirmEnd: (
+        grossCents: Long,
+        incentiveCents: Long,
+        extraCents: Long,
+        reimbursedTolls: Boolean,
+        note: String,
+        odoEnd: Double?,
+    ) -> Unit,
+    onDiscard: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val now = nowMillis()
+    val workedMs = liveWorkedMs(live, now)
+    val workedHours = max(0.05, workedMs / 3_600_000.0)
+    val breakMin = ((pausedMs(live, now) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
+    val correctedKm = live.km * store.settings.gpsCorrection
+    val payoutsCents = liveTotalCents(live)
+    val coverCents = draftCoverCharge(store, startDate(live.start), startClock(live.start))
+
+    var grossDigits by remember(live.id) { mutableStateOf(if (payoutsCents > 0L) payoutsCents.toString() else "") }
+    var incentiveDigits by remember(live.id) { mutableStateOf("") }
+    var extraDigits by remember(live.id) { mutableStateOf("") }
+    var reimbursedTolls by remember(live.id) { mutableStateOf(false) }
+    var note by remember(live.id) { mutableStateOf("") }
+    var odoEndText by remember(live.id) { mutableStateOf("") }
+    var confirmDiscard by remember { mutableStateOf(false) }
+
+    val grossCents = centsFromDigits(grossDigits)
+    val incentiveCents = centsFromDigits(incentiveDigits)
+    val extraCents = centsFromDigits(extraDigits)
+    val odoEnd = odoEndText.toDoubleOrNull()?.takeIf { it > 0.0 }
+
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                if (confirmDiscard) {
+                    Text(
+                        "Discard this live shift and its GPS trace?",
+                        color = scheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                        TextButton(onClick = { confirmDiscard = false }, modifier = Modifier.weight(1f)) {
+                            Text("Keep shift", color = scheme.onSurfaceVariant)
+                        }
+                        Button(
+                            onClick = onDiscard,
+                            colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        ) { Text("Confirm discard") }
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            if (grossCents > 0L) {
+                                onConfirmEnd(grossCents, incentiveCents, extraCents, reimbursedTolls, note, odoEnd)
+                            }
+                        },
+                        enabled = grossCents > 0L,
+                        colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Text(
+                            if (grossCents > 0L) "Save shift · RM ${rm(grossCents)}" else "Enter shift gross to save",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { confirmDiscard = true }) {
+                            Text("Discard shift", color = scheme.error)
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text("Keep driving", color = scheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+    ) {
+        BakiDialogHeader(
+            title = "Wrap up shift",
+            subtitle = "since ${startClock(live.start)} · review before saving",
+            symbol = "■",
+            background = scheme.primaryContainer,
+            ink = scheme.onPrimaryContainer,
+        )
+        Surface(shape = InstrumentShape, color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                WrapUpRow("Worked", "${liveClock(workedMs)} (${"%.1f".format(workedHours)}h)")
+                if (breakMin > 0) WrapUpRow("Breaks", "${breakMin}m")
+                WrapUpRow("Corrected GPS", "${"%.1f".format(correctedKm)} km")
+                WrapUpRow("Logged payouts", "${live.payouts.size} · RM ${rm(payoutsCents)}")
+                WrapUpRow("Grab cover", if (coverCents > 0L) "RM ${rm(coverCents)}" else "already covered")
+            }
+        }
+        CentsField(
+            digits = grossDigits,
+            onDigitsChange = { grossDigits = it },
+            label = "Final shift gross (RM)",
+            textStyle = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+            shape = MaterialTheme.shapes.large,
+            filled = true,
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedContainerColor = scheme.primaryContainer,
+                unfocusedContainerColor = scheme.primaryContainer,
+                focusedTextColor = scheme.onPrimaryContainer,
+                unfocusedTextColor = scheme.onPrimaryContainer,
+                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                unfocusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                cursorColor = scheme.onPrimaryContainer,
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            CentsField(
+                digits = incentiveDigits,
+                onDigitsChange = { incentiveDigits = it },
+                label = "Incentive (opt)",
+                modifier = Modifier.weight(1f),
+            )
+            CentsField(
+                digits = extraDigits,
+                onDigitsChange = { extraDigits = it },
+                label = "Tolls / extra",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Tolls reimbursed by Grab", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Switch(checked = reimbursedTolls, onCheckedChange = { reimbursedTolls = it })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            OutlinedTextField(
+                value = odoEndText,
+                onValueChange = { odoEndText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
+                label = { Text("End odometer (opt)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Note (opt)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(Space.xs))
+    }
+}
+
+@Composable
+private fun WrapUpRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+    }
+}

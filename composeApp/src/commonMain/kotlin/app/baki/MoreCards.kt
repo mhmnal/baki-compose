@@ -34,13 +34,18 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
     val allocated = statuses.values.count { it.allocated }
     val reconciled = statuses.values.count { it.reconciled }
     val closed = statuses.values.count { it.closed }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { BakiDialogHeader("Statement history", "the paper trail", "▤") },
-        text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+            ) { Text("Done", fontWeight = FontWeight.Bold) }
+        },
+    ) {
+        BakiDialogHeader("Statement history", "the paper trail", "▤")
         Text(
             "${rows.size} imported week${if (rows.size == 1) "" else "s"} · $allocated allocated · $reconciled reconciled · $closed closed",
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
@@ -134,9 +139,6 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
             }
         }
         }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) } },
-    )
 }
 
 /** Add or remove spending categories; a category still in use can't be deleted. */

@@ -26,13 +26,13 @@ class LogicIntegrationTest {
     }
 
     @Test fun weekCloseUsesEachShiftsOwnMonthForOverhead() {
-        // The week 2026-11-30..12-06 crosses a month boundary. Each month has one hour,
+        // The week 2025-12-01..12-07 or 2025-11-30..12-06 crosses a month boundary. Each month has one hour,
         // so each shift carries the full RM100 monthly overhead for its own month.
         val s = store(
-            shift("nov", "2026-11-30", hours = 1.0, gross = 10_000),
-            shift("dec", "2026-12-01", hours = 1.0, gross = 10_000),
+            shift("nov", "2025-11-30", hours = 1.0, gross = 10_000),
+            shift("dec", "2025-12-01", hours = 1.0, gross = 10_000),
         )
-        val view = weekCloseView(s, "2026-11-30")
+        val view = weekCloseView(s, "2025-11-30")
         assertEquals(0, view.recordedNet)
     }
 

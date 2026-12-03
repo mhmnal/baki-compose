@@ -29,10 +29,10 @@ suspend fun backupBundleJson(repo: BakiRepo): String {
 /** Entries and shifts as CSV, for spreadsheets. */
 fun exportCsv(store: Store): String {
     val sb = StringBuilder()
-    sb.appendLine("kind,date,time,category,note,amount_rm,payout_rm,hours,km,band,net_rm")
+    sb.appendLine("kind,date,time,category,note,amount_rm,payout_rm,hours,km,band,net_rm,incentive_rm,tolls_rm,tolls_reimbursed,grab_fee_rm,fuel_est_rm,wear_est_rm,odo_start,odo_end")
     for (e in store.entries.sortedBy { it.date }) {
         val sign = if (e.type == "income") "" else "-"
-        sb.appendLine(listOf("entry", e.date, "", e.cat, e.note.csv(), "$sign${e.amount / 100.0}", "", "", "", "", "").joinToString(","))
+        sb.appendLine(listOf("entry", e.date, "", e.cat, e.note.csv(), "$sign${e.amount / 100.0}", "", "", "", "", "", "", "", "", "", "", "", "", "").joinToString(","))
     }
     for (s in store.shifts.sortedBy { it.date }) {
         val m = operatingMetrics(store, s)
@@ -41,6 +41,14 @@ fun exportCsv(store: Store): String {
                 "shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0,
                 s.payouts.sumOf { it.c } / 100.0,
                 s.hours, "%.1f".format(m.km), m.band, "%.2f".format(m.net),
+                "%.2f".format(s.incentive / 100.0),
+                "%.2f".format(s.extra / 100.0),
+                s.reimbursedTolls.toString(),
+                "%.2f".format(m.grabFee),
+                "%.2f".format(m.fuel),
+                "%.2f".format(m.wear),
+                s.odoStart?.let { "%.1f".format(it) } ?: "",
+                s.odoEnd?.let { "%.1f".format(it) } ?: "",
             ).joinToString(",")
         )
     }
@@ -79,7 +87,7 @@ fun statementHtml(store: Store, month: String): String {
     val shifts = store.shifts.filter { it.date.startsWith(month) }.sortedBy { it.date }
     val rows = store.entries.filter { it.date.startsWith(month) }.sortedBy { it.date }
         .joinToString("") { e ->
-            "<tr><td>${e.date}</td><td>${e.cat}</td><td>${e.note.escapeHtml()}</td>" +
+            "<tr><td>${e.date}</td><td>${categoryLabel(store, e.cat).escapeHtml()}</td><td>${e.note.escapeHtml()}</td>" +
                 "<td class=n>${if (e.type == "income") "+" else "−"}RM ${rmRaw(e.amount)}</td></tr>"
         }
     val shiftRows = shifts.joinToString("") { s ->

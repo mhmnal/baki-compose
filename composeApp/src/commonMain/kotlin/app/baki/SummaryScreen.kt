@@ -7,7 +7,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -95,14 +99,10 @@ fun SummaryScreen(
     store: Store,
     month: String,
     onMonth: (String) -> Unit,
-    onHeaderCollapsed: (Boolean) -> Unit = {},
+    onOpenDay: ((String) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) -> onHeaderCollapsed(index > 0 || offset > 56) }
-    }
     val t = remember(store, month) { monthTotals(store, month) }
     val cash = remember(store, month) { cashTruth(store, month) }
     val days = remember(store, month) { monthDays(store, month) }
@@ -170,7 +170,7 @@ fun SummaryScreen(
         }
         item {
             InstrumentPlate("Calendar", monthLabel(month)) {
-                CalendarHeat(store, month, compact = true)
+                CalendarHeat(store, month, compact = true, onOpenDay = onOpenDay)
             }
         }
         item {
@@ -440,11 +440,11 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
             WeekCloseRow("Gross", "RM ${rm((st.income * 100).roundToLong())}")
             WeekCloseRow("Deductions", "− RM ${rm((kotlin.math.abs(st.deductions) * 100).roundToLong())}")
             WeekCloseRow("Weekly payout", "RM ${rm((st.weekly * 100).roundToLong())}")
-            if (st.netGsf > 0) WeekCloseRow("Net GSF · informational", "RM ${"%.2f".format(st.netGsf)}")
+            if (st.netGsf > 0) WeekCloseRow("Net GSF · informational", "RM ${rm((st.netGsf * 100.0).roundToLong())}")
             if (st.netGsfRate > 0) WeekCloseRow("Net GSF rate", "${"%.1f".format(st.netGsfRate)}%")
-            if (st.deliveryIncentive > 0) WeekCloseRow("Delivery incentive · app", "RM ${"%.2f".format(st.deliveryIncentive)}")
+            if (st.deliveryIncentive > 0) WeekCloseRow("Delivery incentive · app", "RM ${rm((st.deliveryIncentive * 100.0).roundToLong())}")
             if (st.incentives > 0 || st.tips > 0) {
-                WeekCloseRow("Incentives / tips", "RM ${"%.2f".format(st.incentives)} / ${"%.2f".format(st.tips)}")
+                WeekCloseRow("Incentives / tips", "RM ${rm((st.incentives * 100.0).roundToLong())} / ${rm((st.tips * 100.0).roundToLong())}")
             }
             WeekCloseRow("Reconciled", if (view.statementReconciled) "yes" else "no")
             WeekCloseRow("Statement payout allocation", if (alreadyAllocated) "allocated" else "not allocated")
@@ -698,7 +698,7 @@ private fun InstrumentPlate(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            Text(trailing, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+            Text(trailing, color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
         }
         Spacer(Modifier.height(Space.s))
         content()
@@ -883,6 +883,12 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
         }
         Spacer(Modifier.height(Space.s))
         Box(Modifier.fillMaxWidth()) {
+        val axisMeasurer = rememberTextMeasurer()
+        val monoFont = LocalBakiMono.current
+        val axisStyle = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = monoFont,
+            color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
+        )
         Canvas(
             Modifier.fillMaxWidth().height(142.dp).clipToBounds()
                 .pointerInput(shown) {
@@ -890,7 +896,21 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                         if (shown.isNotEmpty()) {
                             val index = (point.x / (size.width.toFloat() / shown.size))
                                 .toInt().coerceIn(0, shown.lastIndex)
+                            PlatformEffects.haptic(Haptic.Tick)
                             selected = if (selected == index) null else index
+                        }
+                    }
+                }
+                .pointerInput(shown) {
+                    detectHorizontalDragGestures { change, _ ->
+                        if (shown.isNotEmpty()) {
+                            change.consume()
+                            val index = (change.position.x / (size.width.toFloat() / shown.size))
+                                .toInt().coerceIn(0, shown.lastIndex)
+                            if (selected != index) {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                selected = index
+                            }
                         }
                     }
                 }
@@ -909,8 +929,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
             val topPad = 8.dp.toPx()
             val zeroY = size.height * 0.58f
             val usable = minOf(size.height * 0.40f, zeroY - topPad, size.height - zeroY - topPad)
-            // Keep one-off purchases from flattening the month. Values beyond 2× target clip at
-            // the edge and remain readable in the selected-day detail.
             val dataMax = if (range == 7) {
                 shown.maxOfOrNull { abs(it.net) / 100.0 } ?: 1.0
             } else {
@@ -923,15 +941,17 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                 .coerceIn(topPad, size.height - topPad)
             val step = size.width / shown.size.coerceAtLeast(1)
 
-            // Selection is a quiet vertical wash, not a bar-shaped object.
+            // Selection: quiet vertical wash + crisp 1 dp hairline
             if (selected != null && selected!! in shown.indices) {
                 val left = selected!! * step + step * 0.12f
                 drawRoundRect(
-                    color = scheme.primaryContainer.copy(alpha = 0.32f),
+                    color = scheme.primaryContainer.copy(alpha = 0.28f),
                     topLeft = Offset(left, topPad),
                     size = Size(step * 0.76f, size.height - topPad * 2),
                     cornerRadius = CornerRadius(step * 0.38f, step * 0.38f),
                 )
+                val hx = (selected!! + 0.5f) * step
+                drawLine(scheme.primary.copy(alpha = 0.45f), Offset(hx, topPad), Offset(hx, size.height - topPad), 1.dp.toPx())
             }
             drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
             if (range == 7 && targetPerDay > 0.01) {
@@ -944,7 +964,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
             }
 
             if (range == 7) {
-                // Lollipop: thin stem, solid dot. One active day still reads as one value.
                 shown.forEachIndexed { i, day ->
                     val value = day.net / 100.0
                     val x = (i + 0.5f) * step
@@ -963,8 +982,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                     }
                 }
             } else {
-                // 30D: cumulative running net. The final point is the current month total;
-                // days off hold the line flat rather than inventing a zero-value gap.
                 val points = runningPoints.mapIndexed { i, total ->
                     Offset((i + 0.5f) * step, (zeroY - (total / 100.0 / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad))
                 }
@@ -988,40 +1005,22 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                         points.forEach { lineTo(it.x, it.y) }
                     }
                     drawPath(path, scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    val end = points.last()
+                    val focusPt = selected?.takeIf { it in points.indices }?.let { points[it] } ?: points.last()
+                    val focusNeg = selected?.takeIf { it in runningPoints.indices }?.let { runningPoints[it] < 0 } ?: (runningTotal < 0)
                     drawCircle(
-                        color = if (runningTotal < 0) scheme.error else scheme.primary,
-                        radius = 6.dp.toPx(), center = end,
+                        color = if (focusNeg) scheme.error else scheme.primary,
+                        radius = 6.dp.toPx(), center = focusPt,
                     )
                     drawCircle(
-                        color = scheme.surface, radius = 2.dp.toPx(), center = end,
+                        color = scheme.surface, radius = 2.5.dp.toPx(), center = focusPt,
                     )
                 }
             }
-        }
-        val axisMax = if (range == 7) {
-            if (targetPerDay > 0.01) maxOf(1.0, targetPerDay * 2.0) else maxOf(1.0, maxAbs)
-        } else {
-            maxOf(1.0, (runningPoints.maxOfOrNull { abs(it) / 100.0 } ?: 1.0) * 1.06)
-        }
-        if (anyActive) {
-            Column(
-                Modifier.align(Alignment.TopEnd).height(142.dp).padding(vertical = 4.dp, horizontal = 2.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(
-                    "+RM ${"%.0f".format(axisMax)}",
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
-                    fontFamily = LocalBakiMono.current,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Text(
-                    "0",
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    fontFamily = LocalBakiMono.current,
-                    style = MaterialTheme.typography.labelSmall,
-                )
+            if (anyActive) {
+                val topLayout = axisMeasurer.measure(AnnotatedString("+RM ${rm((scaleMax * 100.0).roundToLong())}"), axisStyle)
+                drawText(topLayout, topLeft = Offset(size.width - topLayout.size.width - 2.dp.toPx(), topPad))
+                val zeroLayout = axisMeasurer.measure(AnnotatedString("0"), axisStyle)
+                drawText(zeroLayout, topLeft = Offset(size.width - zeroLayout.size.width - 2.dp.toPx(), zeroY - zeroLayout.size.height - 2.dp.toPx()))
             }
         }
         if (!anyActive) {
@@ -1088,8 +1087,13 @@ private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Stor
                 Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.width(34.dp), textAlign = TextAlign.End)
             }
             Spacer(Modifier.height(Space.xs))
+            val animShare by animateFloatAsState(
+                targetValue = share.toFloat().coerceIn(0.01f, 1f),
+                animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                label = "whereItWent",
+            )
             LinearProgressIndicator(
-                progress = { share.toFloat().coerceIn(0.01f, 1f) },
+                progress = { animShare },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 color = scheme.primary,
                 trackColor = scheme.surfaceContainerHigh,
@@ -1139,8 +1143,13 @@ private fun FundRow(
             }
         }
         Spacer(Modifier.height(Space.xs))
+        val animProgress by animateFloatAsState(
+            targetValue = progress.toFloat(),
+            animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+            label = "fundProgress",
+        )
         LinearProgressIndicator(
-            progress = { progress.toFloat() },
+            progress = { animProgress },
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
             color = if (fund.balance >= 0) scheme.onSurface else scheme.error,
             trackColor = scheme.surfaceContainerHigh,

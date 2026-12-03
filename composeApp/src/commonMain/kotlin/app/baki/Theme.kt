@@ -97,8 +97,6 @@ data class BakiBloom(
     val b: androidx.compose.ui.graphics.Color,
     val c: androidx.compose.ui.graphics.Color,
     val core: androidx.compose.ui.graphics.Color,
-    val red: androidx.compose.ui.graphics.Color,
-    val cyan: androidx.compose.ui.graphics.Color,
 )
 
 /** Botanical prism ink spectrum: emerald -> electric lime -> warm cream-gold core. */
@@ -107,8 +105,6 @@ private val OatBloom = BakiBloom(
     b = hex(0xFF1E7A46),
     c = hex(0xFF56D49A),
     core = hex(0xFFFFF6DC),
-    red = hex(0xFFE8B45A),
-    cyan = hex(0xFF7AF0C8),
 )
 
 data class BakiBoardColors(
@@ -145,16 +141,18 @@ fun BakiTheme(
         dark -> BakiDarkColors
         else -> BakiLightColors
     }
+    val effectiveReducedMotion = reducedMotion || platformReducedMotion()
+    PlatformSystemBars(dark)
     val board = BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
     val sans = bakiSansFamily()
     val mono = bakiMonoFamily()
     val type = remember(sans) { bakiTypography(sans) }
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalBakiMono provides mono, LocalBakiBoard provides board) {
+    CompositionLocalProvider(LocalReducedMotion provides effectiveReducedMotion, LocalBakiMono provides mono, LocalBakiBoard provides board) {
     MaterialTheme(
         colorScheme = scheme,
         typography = type,
         shapes = Md3Shapes,
-        motionScheme = if (reducedMotion) {
+        motionScheme = if (effectiveReducedMotion) {
             MotionScheme.standard()
         } else if (PhonePreview.active && PhonePreview.motionMode == "slow") {
             PreviewSlowMotionScheme

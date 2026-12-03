@@ -168,3 +168,22 @@ actual object PlatformEffects {
         }
     }
 }
+
+@androidx.compose.runtime.Composable
+actual fun PlatformSystemBars(dark: Boolean) {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    androidx.compose.runtime.SideEffect {
+        val act = activity ?: return@SideEffect
+        val c = androidx.core.view.WindowCompat.getInsetsController(act.window, act.window.decorView)
+        c.isAppearanceLightStatusBars = !dark
+        c.isAppearanceLightNavigationBars = !dark
+    }
+}
+
+@androidx.compose.runtime.Composable
+actual fun platformReducedMotion(): Boolean {
+    val ctx = AppCtx.ctx ?: return false
+    return runCatching {
+        Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }.getOrDefault(false)
+}

@@ -15,31 +15,18 @@ class PhaseOneDataTest {
     }
 
     @Test
-    fun dayNotesAndReceiptsRoundTrip() {
+    fun dayNotesRoundTripAndLegacyReceiptIgnored() {
         val store = Store(
-            entries = listOf(Entry(id = "e", date = "2026-11-14", amount = 100, receipt = "abc")),
+            entries = listOf(Entry(id = "e", date = "2026-11-14", amount = 100)),
             dayNotes = mapOf("2026-11-14" to DayNote("rainy", "2026-11-14T10:00:00Z")),
         )
         val copy = BakiJson.decodeFromString<Store>(BakiJson.encodeToString(Store.serializer(), store))
-        assertEquals("abc", copy.entries.single().receipt)
+        assertEquals(100L, copy.entries.single().amount)
         assertEquals("rainy", copy.dayNotes["2026-11-14"]?.text)
-    }
 
-    @Test
-    fun mergeKeepsReceiptWhenAnOlderClientEditsTheEntry() {
-        val old = Entry(id = "e", date = "2026-11-14", amount = 100, updated = "2026-11-14T10:00:00Z", receipt = "abc")
-        val newerWithoutReceipt = old.copy(amount = 200, updated = "2026-11-14T11:00:00Z", receipt = null)
-        val merged = mergeStores(Store(entries = listOf(old)), Store(entries = listOf(newerWithoutReceipt)))
-        assertEquals(200, merged.entries.single().amount)
-        assertEquals("abc", merged.entries.single().receipt)
-    }
-
-    @Test
-    fun mergeHonoursAnExplicitReceiptRemoval() {
-        val old = Entry(id = "e", date = "2026-11-14", amount = 100, updated = "2026-11-14T10:00:00Z", receipt = "abc")
-        val removed = old.copy(updated = "2026-11-14T11:00:00Z", receipt = "")
-        val merged = mergeStores(Store(entries = listOf(old)), Store(entries = listOf(removed)))
-        assertEquals("", merged.entries.single().receipt)
+        val legacyRaw = """{"v":1,"entries":[{"id":"e","date":"2026-11-14","amount":100,"receipt":"abc"}],"shifts":[],"settings":{"profit":{}}}"""
+        val legacyStore = BakiJson.decodeFromString<Store>(legacyRaw)
+        assertEquals(100L, legacyStore.entries.single().amount)
     }
 
     @Test
@@ -48,10 +35,5 @@ class PhaseOneDataTest {
         val second = Store(dayNotes = mapOf("2026-11-14" to DayNote("second", "2026-11-14T11:00:00Z")))
         assertEquals("second", mergeStores(first, second).dayNotes["2026-11-14"]?.text)
         assertEquals("first", mergeStores(second, first).dayNotes["2026-11-14"]?.text)
-    }
-
-    @Test
-    fun missingReceiptIsNull() {
-        assertNull(Entry(id = "e", date = "2026-11-14", amount = 100).receipt)
     }
 }

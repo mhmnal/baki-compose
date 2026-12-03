@@ -329,6 +329,15 @@ Dynamic/wallpaper colour and alternate editions (`Bone & Ink`, `Clay & Olive`, `
 - if the file is missing, the report says so instead of calling the backup recent
 - no automatic portable backup is implied
 
+## Motion, reduced motion & shader canon (Wave 3/4)
+
+- **Single motion registry:** `BakiMotion` (`Motion.kt`) owns canonical durations (`TabFadeMs`, `GaugeMs`, `CollapseMs`, `ReceiptRiseMs`, `CoverEdgeMs`, `HoverMs`) and `bakiPressSquish` (`0.97×` press scale).
+- **Reduced motion (`LocalReducedMotion`):** honours both user preference and Android `ANIMATOR_DURATION_SCALE == 0f`. Disables tab slides/fades, press squish, gauge sweeps, snackbar entrance, and shader idle drift.
+- **Calm sheet fills:** amount `CentsField`s inside `BakiSheet` use `primaryContainer` when focused and `surfaceContainerHigh` when unfocused.
+- **Hairline borders over drop shadows:** floating rails, menus, and tooltips prefer `1.dp` `outlineVariant` borders over heavy drop shadows.
+- **AGSL cover bloom:** keeps a wide `numCentre` quiet pocket for 5-digit `RM` amounts, runs ~30 fps draw-phase uniforms (`uPhase`, `uLive`, `uPulse`), and never wraps inner composables in `.graphicsLayer`.
+- **Desktop Ledger:** interleaves shifts (at operating net) and entries chronologically with `All / Entries / Shifts` filter so `RUNNING` reflects true net cash flow.
+
 ## Decision test
 
 Before adding a surface:
