@@ -10,8 +10,8 @@ Code          299
 Tests         261, 0 failures (full suite)
 R8 APK        dist/baki-compose-0.92.0.apk (signed)
 Unminified    not built; R8 APK is the release
-Phone         0.91.0 installed (code 298), moat + slip verified
-Desktop       0.91.0 installed (older installs kept as backups)
+Phone         0.92.0 installed (code 299), logic parity
+Desktop       0.92.0 installed (older installs kept as backups)
 ```
 
 Standing decisions:
