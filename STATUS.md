@@ -1,18 +1,25 @@
 # Baki — current status
 
-## Release — 0.94.0 (2026-12-03)
+## Release — 0.94.1 (2026-12-03)
 
 | | |
 |---|---|
-| Version | **0.94.0** |
-| versionCode | **301** |
-| APK | `dist/baki-compose-0.94.0.apk` · R8 · 16.92 MB |
-| SHA-256 | `d2cff1aa3b72751ad2779a7f48075cc1e1c7c95b3e7683f14d03c0e937c4f862` |
+| Version | **0.94.1** |
+| versionCode | **302** |
+| APK | `dist/baki-compose-0.94.1.apk` · R8 · 16.92 MB |
+| SHA-256 | `7bdd4cc958de6d13b03af3a485544c1f3ec77b2b7a53733b40836827b2df146a` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.94.0.apk`) |
-| Tests | **261 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --offline`) |
-| Phone | `app.baki.compose.verify` (0.94.0 debug) verified live AGSL + restored `BakiSeal` across Today, Spend, Shifts and multi-frame motion; signed R8 install on `app.baki.compose` pending (wireless ADB offline, available on `/dl`) |
-| Desktop | **0.93.0 installed**; 0.94 Canvas fallback verified in previews |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.94.1.apk`) |
+| Tests | **262 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --offline`) |
+| Phone | **0.94.1 R8 installed** on `app.baki.compose` (`versionCode=302`); logcat `BakiBloom: AGSL active`; all 3 distinct `uKind` AGSL ribbons (`Today`, `Spend`, `Shifts`) + restored `BakiSeal` visually verified on-device with zero rectangular artifact |
+| Desktop | **0.93.0 installed**; 0.94.1 desktop fixes, shortcuts, and `desk/audit.png` verified in dark/light previews |
+
+## Changed in 0.94.1
+
+- **Distinct AGSL ribbon geometries per tab (`uKind`).** Today (horizon pair), Spend (opposing outflow currents), and Shifts (diagonal road ribbon + slipstream) now render three distinct AGSL compositions on Android while keeping the fixed near-black grained face, thermal ramp, and center digit keepout; unused uniforms/helpers removed.
+- **Phone & Desktop review bugfix sweep.** Aligned Desktop Shifts & Compare headers, replaced coral/rust `FilledTonalButton`s with `primaryContainer` tonal colors, stacked `WeekCloseCard` at ≥1.3× XL type, centered wrapped `MonthBar` titles, fixed dark-mode heatmap legend (`brighter = higher`), added dark casing to bright route strokes on OSM tiles, unified Desktop Compare `RM/h` & `RM/km` to `operatingNet`, fixed Ledger negative `RUNNING` format & Title-Cased fallback categories, surfaced all used category filter chips, removed `RM 0.00` bar stubs on Desktop Year, fixed stale `NO BILLS` / Desktop Settings copy, bumped desktop `packageVersion` to `0.94.1`, and fixed `PhoneShot` to render `desk/audit.png`.
+- **Driver road QoL & Desktop shortcuts.** Tappable status-pill sync on phone & desktop, fuel/service odometer carry-forward with live `+Δ km` hint, mid-shift `+ Toll / + Fuel / + Food` quick-log bar inside `LiveCard`, Desktop `Ctrl+1..8` / `Ctrl+R` / `F5` / `Alt+←/→` shortcuts, Year → Overview month drill-down, and deterministic `BakiSeal` motion regression test in `MotionContractTest`.
+- **Pruned `dist/`.** Removed 90 experimental debug files while keeping all final release APKs intact.
 
 ## Changed in 0.94.0
 
