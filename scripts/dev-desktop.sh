@@ -23,7 +23,7 @@ for a in "$@"; do
 done
 mkdir -p "$LOG_DIR"
 if [ "$BUILD" = 1 ] || [ ! -x "$APP" ]; then
-  ( cd "$ROOT" && ./gradlew :composeApp:createDistributable --no-daemon -q )
+  ( cd "$ROOT" && ./scripts/gradle-capped.sh :composeApp:createDistributable --offline --no-daemon --max-workers=1 -q )
 fi
 pkill -9 -x Baki 2>/dev/null || true
 sleep 0.5

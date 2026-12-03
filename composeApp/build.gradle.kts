@@ -10,6 +10,9 @@ plugins {
 kotlin {
     androidTarget()
     jvm("desktop")
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
 
     sourceSets {
         val commonMain by getting {
@@ -83,11 +86,11 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 303
-        versionName = "0.95.0"
+        versionCode = providers.gradleProperty("baki.versionCode").get().toInt()
+        versionName = providers.gradleProperty("baki.version").get()
         // opt-in: build the same app under a separate package id purely to verify an
         // R8-minified build on a device without touching the real installation's data
-        if (project.findProperty("bakiVerify") == "true") applicationIdSuffix = ".verify"
+        if (providers.gradleProperty("bakiVerify").orNull == "true") applicationIdSuffix = ".verify"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -98,7 +101,7 @@ android {
             // R8: drop unused code and shrink resources. The app ships Compose + Ktor +
             // serialization, most of which the linker can prove is unreachable.
             // Local/low-memory builds can pass -PbakiMinify=false; production keeps R8.
-            val minify = (project.findProperty("bakiMinify") as String?)?.toBoolean() ?: true
+            val minify = providers.gradleProperty("bakiMinify").orNull?.toBoolean() ?: true
             isMinifyEnabled = minify
             isShrinkResources = minify
             proguardFiles(
@@ -140,7 +143,7 @@ compose.desktop {
             // JDBC/SQLCipher classes reference java.sql; jpackage otherwise strips it.
             modules("java.sql")
             packageName = "Baki"
-            packageVersion = "0.95.0"
+            packageVersion = providers.gradleProperty("baki.version").get()
             description = "What your shift really pays"
             vendor = "Baki"
             linux { iconFile.set(project.file("icons/baki.png")) }
@@ -150,16 +153,45 @@ compose.desktop {
 
 // Skiko caches into user.home; in this sandbox that path is read-only.
 tasks.withType<JavaExec>().configureEach {
-    systemProperty("user.home", System.getProperty("java.io.tmpdir"))
+    systemProperty("user.home", providers.systemProperty("java.io.tmpdir").get())
     systemProperty("skiko.renderApi", "SOFTWARE")
 }
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "3g"
-    systemProperty("user.home", System.getProperty("java.io.tmpdir"))
-    // pass the golden-update switch into the test JVM (Gradle -D does not do that automatically)
-    systemProperty("baki.golden.update", System.getProperty("baki.golden.update") ?: "false")
-    systemProperty("baki.androidDb", System.getProperty("baki.androidDb") ?: "")
+    systemProperty("user.home", providers.systemProperty("java.io.tmpdir").get())
+    // pass the golden-update and preview switches into the test JVM
+    systemProperty("baki.golden.update", providers.systemProperty("baki.golden.update").orElse("false").get())
+    systemProperty("baki.androidDb", providers.systemProperty("baki.androidDb").orElse("").get())
+    systemProperty("baki.preview.modes", providers.systemProperty("baki.preview.modes").orElse("").get())
+    systemProperty("baki.preview.screens", providers.systemProperty("baki.preview.screens").orElse("").get())
+    systemProperty("baki.preview.shells", providers.systemProperty("baki.preview.shells").orElse("").get())
+    systemProperty("baki.testFastKdf", providers.systemProperty("baki.testFastKdf").orElse("true").get())
     // benchmarks print their numbers; keep them visible
     testLogging { showStandardStreams = true }
+}
+
+// Keep assertion-free PNG generators out of the fast default regression gate unless opted in
+// via -PbakiPreviews=true or invoked directly with --tests app.baki.PhoneShot.
+val includePreviews = providers.gradleProperty("bakiPreviews").orNull == "true"
+val desktopTestTask = tasks.named<Test>("desktopTest") {
+    if (!includePreviews) {
+        filter {
+            isFailOnNoMatchingTests = false
+            excludeTestsMatching("app.baki.PhoneShot")
+            excludeTestsMatching("app.baki.PaperViewportTest")
+            excludeTestsMatching("app.baki.MapPreview")
+        }
+    }
+}
+
+tasks.register<Test>("renderPreviews") {
+    group = "verification"
+    description = "Renders PhoneShot dark/light phone & desktop previews into build/preview."
+    testClassesDirs = desktopTestTask.get().testClassesDirs
+    classpath = desktopTestTask.get().classpath
+    outputs.dir(layout.buildDirectory.dir("preview"))
+    filter {
+        includeTestsMatching("app.baki.PhoneShot")
+    }
 }

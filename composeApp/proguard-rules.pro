@@ -25,9 +25,3 @@
 -dontwarn org.bouncycastle.**
 -dontwarn javax.xml.bind.**
 -dontwarn sun.java2d.cmm.**
-
-# WorkManager opens its Room database reflectively; R8 must keep the generated implementation.
--keep class androidx.work.impl.WorkDatabase_Impl { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
--keepclassmembers class * extends androidx.room.RoomDatabase { <init>(); }
--dontwarn androidx.room.paging.**

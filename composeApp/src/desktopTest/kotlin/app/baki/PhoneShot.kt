@@ -51,55 +51,77 @@ class PhoneShot {
             ),
         )
 
+        val modeFilter = System.getProperty("baki.preview.modes").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val screenFilter = System.getProperty("baki.preview.screens").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val shellFilter = System.getProperty("baki.preview.shells").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val activeModes = if (modeFilter.isEmpty()) modes else modes.filter { it in modeFilter }
+        val activePhone = if (screenFilter.isEmpty()) phoneTabs else phoneTabs.filter { it.second in screenFilter }
+        val activeDesk = if (screenFilter.isEmpty()) desktopViews else desktopViews.filter { it in screenFilter }
+        val wantPhone = shellFilter.isEmpty() || "phone" in shellFilter
+        val wantPhoneXl = shellFilter.isEmpty() || "phone-xl" in shellFilter
+        val wantDesk = shellFilter.isEmpty() || "desk" in shellFilter
+
         val root = File("build/preview")
-        for (mode in modes) {
-            // a fixture server that refuses immediately: rendering must not depend on a network
+        for (mode in activeModes) {
+            // a fixture server that refuses immediately: rendering must not depend on a network.
+            // reducedMotion = true matches GoldenScreensTest so animations settle deterministically.
             val repo = BakiRepo(
-                ClientConfig(storageEngine = "json", 
+                ClientConfig(
+                    storageEngine = "json",
                     serverUrl = "http://127.0.0.1:1",
                     allowWrites = true,
                     themeMode = mode,
+                    reducedMotion = true,
                 ),
             )
             val phoneDir = File(root, "$mode/phone").apply { mkdirs() }
             val phoneXlDir = File(root, "$mode/phone-xl").apply { mkdirs() }
             val deskDir = File(root, "$mode/desk").apply { mkdirs() }
 
-            // phone: 390x844 dp at 2x = 780x1688 px
-            PhonePreview.active = true
-            for ((index, name) in phoneTabs) {
-                PhonePreview.initialTab = index
-                ActionFeedback.clear()
-                render(File(phoneDir, "$name.png"), 780, 1688, 2f) { App(repo) }
+            if (wantPhone) {
+                // phone: 390x844 dp at 2x = 780x1688 px
+                PhonePreview.active = true
+                for ((index, name) in activePhone) {
+                    PhonePreview.initialTab = index
+                    ActionFeedback.clear()
+                    render(File(phoneDir, "$name.png"), 780, 1688, 2f) { App(repo) }
+                }
+                if (screenFilter.isEmpty() || "menu" in screenFilter) {
+                    PhonePreview.menuOpen = true
+                    PhonePreview.initialTab = 0
+                    ActionFeedback.clear()
+                    render(File(phoneDir, "menu.png"), 780, 1688, 2f) { App(repo) }
+                    PhonePreview.menuOpen = false
+                }
+                if (screenFilter.isEmpty() || "narrow" in screenFilter) {
+                    PhonePreview.initialTab = 0
+                    ActionFeedback.clear()
+                    render(File(phoneDir, "narrow.png"), 720, 1560, 2f) { App(repo) }
+                }
             }
 
-            // XL type: 1.6× font scale is the point where the law says fixed layouts must reflow.
-            // Same viewport, so clipping and overlap are visible rather than theoretical.
-            for ((index, name) in phoneTabs) {
-                PhonePreview.initialTab = index
-                ActionFeedback.clear()
-                render(File(phoneXlDir, "$name.png"), 780, 1688, 2f, fontScale = 1.6f) { App(repo) }
+            if (wantPhoneXl) {
+                // XL type: 1.6× font scale is the point where the law says fixed layouts must reflow.
+                PhonePreview.active = true
+                for ((index, name) in activePhone) {
+                    PhonePreview.initialTab = index
+                    ActionFeedback.clear()
+                    render(File(phoneXlDir, "$name.png"), 780, 1688, 2f, fontScale = 1.6f) { App(repo) }
+                }
             }
 
-            // The quick-action menu, open, so its motion states are reviewable as stills.
-            PhonePreview.menuOpen = true
-            PhonePreview.initialTab = 0
-            ActionFeedback.clear()
-            render(File(phoneDir, "menu.png"), 780, 1688, 2f) { App(repo) }
-            PhonePreview.menuOpen = false
-
-            // Narrowest supported width: six dock slots must not ellipsize.
-            PhonePreview.initialTab = 0
-            ActionFeedback.clear()
-            render(File(phoneDir, "narrow.png"), 720, 1560, 2f) { App(repo) }
-
-            // desktop: 1440x900 at 1x, no wallpaper and no other windows in frame
-            PhonePreview.active = false
-            PhonePreview.initialTab = 0
-            for (view in desktopViews) {
-                PhonePreview.desktopView = view
-                ActionFeedback.clear()
-                render(File(deskDir, "$view.png"), 1440, 900, 1f) { App(repo) }
+            if (wantDesk) {
+                // desktop: 1440x900 at 1x, no wallpaper and no other windows in frame
+                PhonePreview.active = false
+                PhonePreview.initialTab = 0
+                for (view in activeDesk) {
+                    PhonePreview.desktopView = view
+                    ActionFeedback.clear()
+                    render(File(deskDir, "$view.png"), 1440, 900, 1f) { App(repo) }
+                }
             }
         }
 
@@ -124,9 +146,10 @@ class PhoneShot {
         try {
             scene.render()
             var image = scene.render()
-            // Let entry and money animations settle; a 224 ms capture caught EasedMoney mid-count.
-            repeat(100) { frame ->
-                image = scene.render((frame + 1) * 16_000_000L)
+            // With reducedMotion = true, animations snap immediately; 8 frames let LaunchedEffects
+            // (local RouteStore load, measured dock height, snackbar settle) complete cleanly.
+            repeat(8) { frame ->
+                image = scene.render((frame + 1) * 50_000_000L)
             }
             val data = image.encodeToData(EncodedImageFormat.PNG)
                 ?: error("could not encode ${out.name}")

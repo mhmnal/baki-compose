@@ -11,15 +11,19 @@ export PATH="$JAVA_HOME/bin:$PATH"
 export GRADLE_USER_HOME="$TOOLS/gradle"
 export ANDROID_HOME="$TOOLS/sdk"
 ADB="$TOOLS/sdk/platform-tools/adb"
-SERIAL="${BAKI_SERIAL:-192.168.1.15:42693}"
+SERIAL="${BAKI_SERIAL:-$( "$ADB" devices | awk 'NR>1 && $2=="device"{print $1; exit}' )}"
 LOG_DIR="$ROOT/build/logs"
 mkdir -p "$LOG_DIR"
+if [ -z "$SERIAL" ]; then
+  echo "No connected ADB device. Set BAKI_SERIAL=<ip:port> or connect USB." >&2
+  exit 1
+fi
 if ! "$ADB" devices | grep -q "^$SERIAL[[:space:]]"; then
   "$ADB" connect "$SERIAL" >/dev/null
 fi
 MODE="${1:-debug}"
 if [ "$MODE" = "debug" ]; then
-  ( cd "$ROOT" && ./gradlew :composeApp:assembleDebug -PbakiVerify=true --no-daemon -q )
+  ( cd "$ROOT" && ./scripts/gradle-capped.sh :composeApp:assembleDebug -PbakiVerify=true --offline --no-daemon --max-workers=1 -q )
   APK="$ROOT/composeApp/build/outputs/apk/debug/composeApp-debug.apk"
   PKG=app.baki.compose.verify
   "$ADB" -s "$SERIAL" install -r "$APK" >/dev/null

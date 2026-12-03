@@ -83,7 +83,10 @@ class NormalizedSqliteStorageTest {
             log.acknowledgeAll()
 
             Class.forName("org.sqlite.JDBC")
-            val props = org.sqlite.mc.SQLiteMCSqlCipherConfig.getV4Defaults().withKey(key).build().toProperties()
+            val cfg = org.sqlite.mc.SQLiteMCSqlCipherConfig.getV4Defaults().let {
+                if (System.getProperty("baki.testFastKdf") == "true") it.setKdfIter(1000) else it
+            }.withKey(key)
+            val props = cfg.build().toProperties()
             java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}", props).use { conn ->
                 fun count(table: String): Int = conn.createStatement().use { st ->
                     st.executeQuery("SELECT count(*) FROM $table").use { rs -> rs.next(); rs.getInt(1) }

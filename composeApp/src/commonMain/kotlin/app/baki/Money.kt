@@ -112,13 +112,18 @@ fun EasedMoney(
     modifier: Modifier = Modifier,
     prefix: String = "RM ",
 ) {
-    val shown = remember { Animatable(0f) }
+    val reducedMotion = LocalReducedMotion.current
+    val shown = remember { Animatable(if (reducedMotion) cents.toFloat() else 0f) }
     val motion = MaterialTheme.motionScheme
-    LaunchedEffect(cents) {
-        shown.animateTo(
-            targetValue = cents.toFloat(),
-            animationSpec = motion.defaultSpatialSpec(),
-        )
+    LaunchedEffect(cents, reducedMotion) {
+        if (reducedMotion) {
+            shown.snapTo(cents.toFloat())
+        } else {
+            shown.animateTo(
+                targetValue = cents.toFloat(),
+                animationSpec = motion.defaultSpatialSpec(),
+            )
+        }
     }
     Text(
         prefix + rm(shown.value.roundToLong()),

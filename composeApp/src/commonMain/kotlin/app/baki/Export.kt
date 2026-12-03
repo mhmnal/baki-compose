@@ -12,6 +12,8 @@ data class BakiBackupBundle(
     val routes: List<ShiftRoute> = emptyList(),
 )
 
+private val PrettyBackupJson = kotlinx.serialization.json.Json { prettyPrint = true; encodeDefaults = true }
+
 /** Portable backup: ledger, device settings, calibration and local routes. */
 suspend fun backupBundleJson(repo: BakiRepo): String {
     val bundle = BakiBackupBundle(
@@ -21,8 +23,7 @@ suspend fun backupBundleJson(repo: BakiRepo): String {
         calibration = Calibration.snapshot(),
         routes = RouteStore.allRoutes(),
     )
-    return kotlinx.serialization.json.Json { prettyPrint = true; encodeDefaults = true }
-        .encodeToString(BakiBackupBundle.serializer(), bundle)
+    return PrettyBackupJson.encodeToString(BakiBackupBundle.serializer(), bundle)
 }
 
 /** Entries and shifts as CSV, for spreadsheets. */

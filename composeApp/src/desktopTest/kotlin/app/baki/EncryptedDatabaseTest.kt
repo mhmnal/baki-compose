@@ -97,7 +97,10 @@ class EncryptedDatabaseTest {
         val passphrase = "scale-key"
         openEncryptedSpikeDb(passphrase).close()
         Class.forName("org.sqlite.JDBC")
-        val props = SQLiteMCSqlCipherConfig.getV4Defaults().withKey(passphrase).build().toProperties()
+        val cfg = SQLiteMCSqlCipherConfig.getV4Defaults().let {
+            if (System.getProperty("baki.testFastKdf") == "true") it.setKdfIter(1000) else it
+        }.withKey(passphrase)
+        val props = cfg.build().toProperties()
         val conn = java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}", props)
         conn.autoCommit = false
         conn.prepareStatement("INSERT INTO probe(id, value, updated) VALUES (?, ?, ?)").use { st ->
