@@ -703,13 +703,13 @@ private fun TodayCover(
 ) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
-        BakiCoverBoard(Modifier.fillMaxWidth()) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY) {
             HeroAmount(
                 cents = cents, reducedMotion = reducedMotion,
                 fontFamily = archivoVariableFontFamily(800, 75f),
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
-                background = board.face, ink = board.ink,
+                ink = board.ink,
                 decimalInk = board.ink.copy(alpha = 0.78f), largeText = largeText,
                 height = if (largeText) null else 180.dp,
                 description = description,
@@ -728,7 +728,6 @@ internal fun HeroAmount(
     fontFamily: FontFamily,
     currencyFontFamily: FontFamily = fontFamily,
     decimalFontFamily: FontFamily = fontFamily,
-    background: Color,
     ink: Color,
     decimalInk: Color,
     largeText: Boolean,
@@ -787,7 +786,6 @@ internal fun HeroAmount(
                 scaleY = appear.value
             }
             .clip(BakiHeroShape)
-            .drawBehind { drawRect(background) }
             .semantics { contentDescription = "$description, RM ${rm(cents)}" },
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -831,7 +829,7 @@ internal fun HeroAmount(
                 edge + ((signWidth - currency.size.width) / 2f).coerceAtLeast(0f)
             } else edge
             val decTop = dec?.let { intBaseline - it.getLineBaseline(0) - int.size.height * 0.08f } ?: 0f
-            drawText(currency, color = ink.copy(alpha = 0.58f), topLeft = androidx.compose.ui.geometry.Offset(currencyLeft, currencyTop))
+            drawText(currency, color = ink.copy(alpha = 0.82f), topLeft = androidx.compose.ui.geometry.Offset(currencyLeft, currencyTop))
             if (negative) {
                 drawRoundRect(
                     color = ink,

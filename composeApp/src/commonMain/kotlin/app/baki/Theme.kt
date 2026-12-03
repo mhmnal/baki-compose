@@ -97,8 +97,26 @@ enum class BakiEdition(val id: String, val label: String, val short: String) {
     }
 }
 
-data class BakiBoardColors(val face: androidx.compose.ui.graphics.Color, val ink: androidx.compose.ui.graphics.Color, val edge: androidx.compose.ui.graphics.Color)
-val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(androidx.compose.ui.graphics.Color(0xFF0B331E), BakiCoverInk, androidx.compose.ui.graphics.Color(0xFFDFF56A)) }
+data class BakiBloom(
+    val a: androidx.compose.ui.graphics.Color,
+    val b: androidx.compose.ui.graphics.Color,
+    val c: androidx.compose.ui.graphics.Color,
+    val core: androidx.compose.ui.graphics.Color,
+    val red: androidx.compose.ui.graphics.Color,
+    val cyan: androidx.compose.ui.graphics.Color,
+)
+
+private val OatBloom = BakiBloom(hex(0xFFDFF56A), hex(0xFF71F0C8), hex(0xFFFF6B4A), hex(0xFFF4FFD9), hex(0xFFFF3D2E), hex(0xFF37E6FF))
+private val BoneBloom = BakiBloom(hex(0xFFF2C66D), hex(0xFFA9E9F5), hex(0xFFFF6B5A), hex(0xFFFFF7E6), hex(0xFFFF4A3D), hex(0xFF67E8F9))
+private val ClayBloom = BakiBloom(hex(0xFFD7F26A), hex(0xFFF5B07A), hex(0xFFFF5F45), hex(0xFFFFF3D6), hex(0xFFFF4B36), hex(0xFF62E6D8))
+private val SlateBloom = BakiBloom(hex(0xFFCFF56A), hex(0xFF8FE9F2), hex(0xFFFF6B4A), hex(0xFFF4FFFF), hex(0xFFFF4A38), hex(0xFF3DDFFF))
+data class BakiBoardColors(
+    val face: androidx.compose.ui.graphics.Color,
+    val ink: androidx.compose.ui.graphics.Color,
+    val edge: androidx.compose.ui.graphics.Color,
+    val bloom: BakiBloom = OatBloom,
+)
+val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(hex(0xFF080808), BakiCoverInk, hex(0xFFDFF56A), OatBloom) }
 
 private data class EditionPalette(
     val page: androidx.compose.ui.graphics.Color,
@@ -135,10 +153,10 @@ private fun paletteFor(edition: BakiEdition, dark: Boolean): EditionPalette? = w
 }
 
 private fun boardFor(edition: BakiEdition, dark: Boolean): BakiBoardColors = when (edition) {
-    BakiEdition.OAT -> if (dark) BakiBoardColors(hex(0xFF123D26), BakiCoverInk, hex(0xFFDFF56A)) else BakiBoardColors(hex(0xFF0B331E), BakiCoverInk, hex(0xFFDFF56A))
-    BakiEdition.BONE -> BakiBoardColors(if (dark) hex(0xFF111110) else hex(0xFF1C1B18), hex(0xFFF7F1E4), hex(0xFFC9A45C))
-    BakiEdition.CLAY -> BakiBoardColors(if (dark) hex(0xFF354528) else hex(0xFF2C3A24), hex(0xFFF9F4E7), hex(0xFFE7DFC9))
-    BakiEdition.SLATE -> BakiBoardColors(if (dark) hex(0xFF24373F) else hex(0xFF1C2B31), hex(0xFFF2F5F2), hex(0xFFC9A45C))
+    BakiEdition.OAT -> if (dark) BakiBoardColors(hex(0xFF080808), BakiCoverInk, hex(0xFFDFF56A), OatBloom) else BakiBoardColors(hex(0xFF080808), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
+    BakiEdition.BONE -> BakiBoardColors(hex(0xFF080808), hex(0xFFF7F1E4), hex(0xFFC9A45C), BoneBloom)
+    BakiEdition.CLAY -> BakiBoardColors(hex(0xFF080808), hex(0xFFF9F4E7), hex(0xFFE7DFC9), ClayBloom)
+    BakiEdition.SLATE -> BakiBoardColors(hex(0xFF080808), hex(0xFFF2F5F2), hex(0xFFC9A45C), SlateBloom)
 }
 
 private fun themed(base: ColorScheme, p: EditionPalette): ColorScheme = base.copy(

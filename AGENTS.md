@@ -5,13 +5,13 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 2 December 2026
 
 ```text
-Version       0.93.0
-Code          300
-Tests         261, 0 failures (full suite)
-R8 APK        dist/baki-compose-0.93.0.apk (signed)
+Version       0.94.0
+Code          301
+Tests         261 green at 0.93; 0.94 shader untested
+R8 APK        no 0.94 APK; last release is 0.93.0
 Unminified    not built; R8 APK is the release
-Phone         0.93.0 installed (code 300), tinted moat
-Desktop       0.93.0 installed; tinted moat
+Phone         0.94.0 unminified AGSL test installed
+Desktop       0.93.0 installed; 0.94 unverified
 ```
 
 Standing decisions:
@@ -167,9 +167,8 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Remove the old desktop backups once 0.91.0 has run for a few days.
-2. Finish the full TalkBack and desktop keyboard/focus audit.
-3. Automatic portable backup (the missing-file state is reported honestly now, but nothing recreates it).
-4. Review the desktop type scale at 1080 and 1440.
-5. Keep R8 and desktop packaging inside capped systemd services.
-6. Stop using 6+ hour screen-off soak and Celcomdigi work; both are discarded.
+1. Restore the seal animation removed during shader debugging.
+2. Run the full suite and inspect Today, Spend and Shifts AGSL covers.
+3. Verify the rectangle does not return across animation phases.
+4. Build and sign 0.94 only after 1–3 pass.
+5. Keep R8 and packaging inside the capped services.

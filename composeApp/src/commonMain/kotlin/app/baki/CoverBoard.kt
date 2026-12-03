@@ -124,11 +124,7 @@ fun BakiSeal(
             stampAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
         }
     }
-    Box(modifier.size(28.dp).graphicsLayer {
-        scaleX = sealScale * breath.value * stampScale.value
-        scaleY = sealScale * breath.value * stampScale.value
-        alpha = sealAlpha * stampAlpha.value
-    }) {
+    Box(modifier.size(28.dp)) {
         Box(
             Modifier.matchParentSize().clip(MaterialShapes.SoftBurst.toShape())
                 .background(board.ink.copy(alpha = 0.30f)),
@@ -142,7 +138,7 @@ fun BakiSeal(
 
 /** Cut-corner pine board with one lime board edge showing at the right and bottom. */
 @Composable
-fun BakiCoverBoard(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun BakiCoverBoard(modifier: Modifier = Modifier, bloom: BloomKind = BloomKind.TODAY, content: @Composable BoxScope.() -> Unit) {
     val board = LocalBakiBoard.current
     val reduceMotion = LocalReducedMotion.current
     var edgeSettled by remember { mutableStateOf(reduceMotion) }
@@ -165,9 +161,9 @@ fun BakiCoverBoard(modifier: Modifier = Modifier, content: @Composable BoxScope.
             Modifier.matchParentSize().offset(edgeOffset.dp, edgeOffset.dp)
                 .clip(shape).background(board.edge),
         )
-        Box(
-            Modifier.fillMaxWidth().clip(shape).background(board.face),
-            content = content,
-        )
+        Box(Modifier.fillMaxWidth().clip(shape).background(board.face)) {
+            CoverBloom(bloom, Modifier.matchParentSize())
+            content()
+        }
     }
 }

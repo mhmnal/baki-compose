@@ -1,5 +1,39 @@
 # Baki — current status
 
+## In flight — 2026-12-03
+
+**Branch:** `master` · **Pre-handoff HEAD:** `0213529`
+**Version:** 0.94.0 / code 301, **not released**
+
+This is an uncommitted AGSL bloom experiment on the three hero covers.
+
+- `Bloom.kt` — Canvas fallback and bloom types
+- `BloomShader.android.kt` — active AGSL shader via hardware `ShaderBrush`
+- `BloomShader.desktop.kt` — desktop Canvas fallback
+- edits to `App.kt`, `Theme.kt`, `CoverBoard.kt`, `TodayScreen.kt`, `Version.kt`, `build.gradle.kts`
+- `design-drafts/bloom-review/` and the paper/quiet/soft drafts are untracked
+
+**Verified**
+
+- logcat: `BakiBloom: AGSL active`
+- one settled frame is free of the previous rectangular shader artifact
+- fixed near-black cover, readable number, AGSL renders on-device
+- detached capped build kept the harness alive; no R8 and no release build
+
+**Not verified**
+
+- full test suite after the shader work; last green suite was 0.93, **261 tests**
+- R8 APK, signing, install, or desktop build for 0.94
+- Spend/Shifts shader covers and the desktop fallback
+- motion performance, reduced-motion path, and the rectangle across all animation phases
+- **`BakiCoverBoard`'s seal `graphicsLayer` was removed during debugging**, so the seal no longer breathes/stamps; this is a regression, not a decision
+
+**Next step**
+
+Restore the seal animation without the removed `graphicsLayer`, then run the full suite and inspect all three covers.
+
+---
+
 **As of 2026-12-02.**
 
 ## Release

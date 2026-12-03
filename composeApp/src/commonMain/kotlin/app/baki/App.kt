@@ -1018,19 +1018,18 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecified, size: Int = 46) {
+private fun Hero(label: String, amountCents: Long, tint: Color = Color.Unspecified, size: Int = 46, bloom: BloomKind = BloomKind.TODAY) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
         Spacer(Modifier.height(Space.s))
-        BakiCoverBoard(Modifier.fillMaxWidth()) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom) {
             HeroAmount(
                 cents = amountCents,
                 reducedMotion = LocalReducedMotion.current,
                 fontFamily = archivoVariableFontFamily(800, 75f),
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
-                background = board.face,
                 ink = board.ink,
                 decimalInk = board.ink.copy(alpha = 0.78f),
                 largeText = false,
@@ -1499,7 +1498,7 @@ private fun SpendingScreen(
                 Spacer(Modifier.height(Space.m))
                 MonthHeader(month, onMonth)
                 Spacer(Modifier.height(Space.s))
-                Hero(shownLabel, shown, scheme.onSurface, 40)
+                Hero(shownLabel, shown, scheme.onSurface, 40, BloomKind.SPEND)
                 Text(
                     (if (filtering) {
                         "${entries.size} ${if (entries.size == 1) "purchase" else "purchases"}${catName?.let { " · $it" } ?: ""} of ${t.entryCount} this month"
@@ -1814,7 +1813,7 @@ private fun ShiftsScreen(
         item {
             Column {
                 Spacer(Modifier.height(Space.l))
-                Hero("ALL-TIME SHIFT NET", cents(net), scheme.onSurface, 40)
+                Hero("ALL-TIME SHIFT NET", cents(net), scheme.onSurface, 40, BloomKind.SHIFTS)
                 Text(
                     "all time · tap a shift to edit or add payout",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
