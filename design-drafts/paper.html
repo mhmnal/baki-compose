@@ -1,0 +1,238 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baki — Paper Ledger concept</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.stage{max-width:1380px;min-height:100vh;margin:0 auto;padding:38px 40px 42px;display:grid;grid-template-columns:430px minmax(0,1fr);gap:64px;align-items:center}
+.phone{width:390px;height:844px;border-radius:44px;background:var(--screen);border:1px solid var(--edge);box-shadow:0 30px 80px -30px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.03);position:relative;overflow:hidden}
+.statusbar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:10px;letter-spacing:.08em;color:var(--muted);font-variant-numeric:tabular-nums}
+.statusbar .sig{letter-spacing:.22em}
+.app{position:absolute;left:0;right:0;top:28px;bottom:0;padding:10px 19px 82px;display:flex;flex-direction:column;gap:11px}
+.apphead{display:flex;align-items:center;justify-content:space-between;min-height:46px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:16px;background:var(--mark-bg);color:var(--mark-ink)}
+.brand h1{font-size:18px;line-height:1.05;margin:0;letter-spacing:-.03em}
+.brand p{font-size:9px;line-height:1.25;margin:3px 0 0;color:var(--muted);letter-spacing:.02em}
+.sync{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:9px;color:var(--muted);white-space:nowrap}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px var(--good-soft)}
+.dayline{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:1px 1px 0}
+.dayline b{color:var(--ink);font-weight:600;letter-spacing:.04em;text-transform:none;font-size:11px}
+.hero{position:relative;padding:14px 0 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.eyebrow{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:7px}
+.eyebrow .mini{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.hero-num{font-family:var(--display);font-size:54px;line-height:1.02;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin:8px 0 4px;color:var(--ink);font-weight:var(--display-weight)}
+.hero-meta{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;gap:12px;flex-wrap:wrap}
+.target{margin-top:13px;height:3px;background:var(--line);border-radius:99px;overflow:hidden}
+.target > i{display:block;height:100%;width:92%;background:var(--accent);border-radius:99px}
+.target-caption{display:flex;justify-content:space-between;margin-top:5px;font-size:8px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.stat{padding:8px 9px;border:1px solid var(--line);border-radius:var(--stat-radius);background:var(--stat-bg)}
+.stat span{display:block;font-size:8px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.stat b{display:block;font-size:12px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.quick{display:flex;flex-direction:column;gap:7px}
+.section-label{display:flex;justify-content:space-between;align-items:center;font-size:8px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.section-label em{font-style:normal;letter-spacing:.01em;text-transform:none;color:var(--muted);font-size:9px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:var(--chip-radius);background:var(--chip-bg);padding:8px 10px;font-size:10px;color:var(--ink);white-space:nowrap}
+.chip b{font-weight:600;font-size:12px;line-height:1;color:var(--accent-ink)}
+.chip.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.chip.primary b{color:var(--accent-ink)}
+.shift{border:1px solid var(--line);border-radius:var(--card-radius);background:var(--card-bg);padding:10px 11px;margin-top:1px}
+.shift-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.shift-title{font-size:11px;font-weight:700;letter-spacing:-.01em}
+.shift-sub{font-size:8px;color:var(--muted);margin-top:3px;letter-spacing:.03em}
+.done{font-size:8px;color:var(--good);border:1px solid var(--line);border-radius:99px;padding:4px 7px;white-space:nowrap}
+.lines{display:flex;flex-direction:column;gap:5px;margin-top:9px}
+.line{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+.line b{color:var(--ink);font-weight:500}
+.line.total{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;color:var(--ink);font-weight:700}
+.line.total b{color:var(--good)}
+.week{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:5px}
+.week-head{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.week-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.week-total span{display:block;font-size:7px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.week-total b{display:block;font-size:17px;letter-spacing:-.03em;margin-top:2px;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:4px;height:27px;flex:0 0 auto}
+.bars i{display:block;width:8px;background:var(--accent);border-radius:2px;opacity:.45}
+.bars i.on{opacity:1}
+.spend{border-top:1px solid var(--line);padding-top:9px;display:flex;flex-direction:column;gap:6px}
+.spend-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.spend-title{font-size:10px;font-weight:600}
+.spend-sub{font-size:8px;color:var(--muted);margin-top:2px}
+.spend-amount{font-size:12px;font-variant-numeric:tabular-nums;font-weight:600}
+.foodbar{height:2px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:2px}
+.foodbar i{display:block;height:100%;width:47%;background:var(--warn);border-radius:9px}
+.bottom{position:absolute;left:12px;right:12px;bottom:10px;height:63px;border:1px solid var(--line);border-radius:var(--nav-radius);background:var(--nav-bg);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:0 6px;backdrop-filter:blur(14px)}
+.navitem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:8px;letter-spacing:.02em;color:var(--muted);height:100%;position:relative}
+.navitem svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.navitem.on{color:var(--ink)}
+.navitem.on:after{content:"";position:absolute;bottom:4px;width:14px;height:2px;border-radius:3px;background:var(--accent)}
+.notes{max-width:610px;padding:8px 0}
+.kicker{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.notes h2{font-family:var(--display);font-size:44px;line-height:1;letter-spacing:-.045em;margin:0 0 12px;font-weight:var(--display-weight)}
+.notes .lede{font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 26px;max-width:520px}
+.rule{height:1px;background:var(--line);margin:22px 0}
+.note-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px 32px}
+.note h3{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 9px;font-weight:600}
+.note p,.note li{font-size:12px;line-height:1.55;color:var(--ink);margin:0}
+.note ul{margin:0;padding:0;list-style:none}
+.note li{padding:0 0 6px 12px;position:relative;color:var(--muted)}
+.note li:before{content:"—";position:absolute;left:0;color:var(--accent)}
+.swatches{display:flex;gap:7px;flex-wrap:wrap}
+.sw{width:43px;height:43px;border-radius:10px;border:1px solid var(--line);position:relative}
+.sw span{position:absolute;left:0;right:0;bottom:-15px;font-size:8px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.swatch-wrap{padding-bottom:16px}
+.type-sample{font-family:var(--display);font-size:22px;letter-spacing:-.03em;margin:2px 0 5px;font-weight:var(--display-weight)}
+.type-sample small{font-family:var(--sans);font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;display:block;margin-top:5px;letter-spacing:.13em}
+.motion-strip{display:flex;gap:7px;margin-top:10px}
+.motion-step{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:58px;background:var(--stat-bg)}
+.motion-step b{font-size:9px;display:block;margin-bottom:4px}
+.motion-step span{font-size:8px;line-height:1.35;color:var(--muted);display:block}
+.note-note{font-size:10px;color:var(--muted);line-height:1.5;margin-top:18px}
+.pagefoot{margin-top:24px;display:flex;justify-content:space-between;gap:18px;color:var(--muted);font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+@media (max-width:1040px){.stage{grid-template-columns:1fr;justify-items:center;gap:38px;padding:28px 18px 50px}.notes{max-width:620px}.phone{transform:scale(.92);margin:-20px 0}.note-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.phone{transform:scale(.83);margin:-55px 0}.notes h2{font-size:34px}.note-grid{grid-template-columns:1fr}.stage{gap:20px}.note-grid{gap:20px}}
+@media print{body{background:#fff}.stage{display:block}.phone{margin:0 auto;box-shadow:none}.notes{max-width:none;margin-top:24px}.pagefoot{margin-top:12px}}
+
+.paper{--sans:"Avenir Next","Segoe UI",system-ui,sans-serif;--display:Georgia,"Iowan Old Style","Times New Roman",serif;--display-weight:400;--page:#d7cbb7;--screen:#f6efe0;--ink:#211e18;--muted:#7a715f;--line:#cfc2aa;--edge:#b8a98e;--accent:#3f5e49;--accent-ink:#f7f0df;--mark-bg:#211e18;--mark-ink:#f6efe0;--good:#3f5e49;--good-soft:#d9e1cf;--warn:#a34532;--card-bg:transparent;--stat-bg:transparent;--stat-radius:0;--chip-bg:transparent;--chip-radius:0;--card-radius:0;--nav-bg:rgba(246,239,224,.96);--nav-radius:0}
+.paper body{background-image:radial-gradient(#b7a88d 0.45px,transparent 0.45px);background-size:5px 5px}
+.paper .phone{border-radius:26px;border:6px solid #211e18;box-shadow:0 26px 70px -26px #4f4230,inset 0 0 0 1px #fff8e9}
+.paper .statusbar{color:#8b806d}
+.paper .brand h1{font-family:var(--display);font-size:23px;letter-spacing:-.04em}
+.paper .brand p{font-size:8px;letter-spacing:.04em}
+.paper .mark{border-radius:50%;background:#211e18;color:#f6efe0;font-family:var(--display)}
+.paper .sync{border-radius:0;border:0;border-top:1px solid #211e18;border-bottom:1px solid #211e18;padding:4px 0;color:#3f5e49;font-size:8px;letter-spacing:.08em;text-transform:uppercase}
+.paper .dayline{border-bottom:1px solid #211e18;padding-bottom:7px}
+.paper .hero{border-top:2px solid #211e18;border-bottom:3px double #211e18;padding:15px 0 14px}
+.paper .eyebrow{letter-spacing:.12em}
+.paper .hero-num{font-size:58px;letter-spacing:-.06em;font-weight:400}
+.paper .hero-meta{font-family:var(--sans);font-size:9px;letter-spacing:.01em}
+.paper .target{background:#ded3bf;height:2px}
+.paper .target>i{background:#3f5e49}
+.paper .stats{gap:0;border-bottom:1px solid #211e18}
+.paper .stat{border:0;border-right:1px solid #cfc2aa;border-radius:0;padding:8px 8px 9px 0;background:transparent}
+.paper .stat:last-child{border-right:0;padding-right:0}
+.paper .stat span{font-size:7px;letter-spacing:.12em}
+.paper .stat b{font-family:var(--display);font-size:14px;font-weight:400}
+.paper .chip{border:0;border-bottom:1px solid #211e18;border-radius:0;padding:5px 0;margin-right:12px;background:transparent;font-family:var(--display);font-size:13px}
+.paper .chip b{color:#3f5e49;font-family:var(--sans);font-size:12px}
+.paper .chip.primary{background:transparent;color:#211e18;border-bottom:2px solid #3f5e49;padding:5px 0}
+.paper .chip.primary b{color:#3f5e49}
+.paper .shift{border:0;border-top:1px solid #211e18;border-bottom:1px solid #211e18;border-radius:0;padding:11px 0}
+.paper .shift-title{font-family:var(--display);font-size:15px;font-weight:400;letter-spacing:-.02em}
+.paper .shift-sub{font-size:8px}
+.paper .done{border-radius:0;border:1px solid #3f5e49;color:#3f5e49;font-size:7px;letter-spacing:.08em;text-transform:uppercase;transform:rotate(-2deg)}
+.paper .line{font-family:var(--display);font-size:11px;padding:2px 0}
+.paper .line b{font-family:var(--sans);font-size:9px}
+.paper .line.total{border-top:1px dashed #8b806d;font-weight:400}
+.paper .line.total b{font-family:var(--display);font-size:13px;color:#3f5e49}
+.paper .spend{border-top:1px dashed #8b806d}
+.paper .week{border-top:1px dashed #8b806d}
+.paper .week-total b{font-family:var(--display);font-weight:400;font-size:19px}
+.paper .bars i{background:#3f5e49;border-radius:0;width:7px}
+.paper .spend-title{font-family:var(--display);font-size:14px;font-weight:400}
+.paper .spend-amount{font-family:var(--display);font-weight:400;font-size:15px}
+.paper .bottom{border-radius:0;border:0;border-top:1px solid #211e18;background:rgba(246,239,224,.97);padding:0 2px}
+.paper .navitem{font-size:7px;letter-spacing:.09em;text-transform:uppercase}
+.paper .navitem.on:after{bottom:3px;height:2px;background:#a34532;width:18px}
+.paper .notes h2{font-size:50px}
+.paper .notes .lede{font-family:var(--sans);font-size:12px}
+.paper .note li:before{content:"·";color:#a34532;font-weight:700}
+.paper .sw{border-radius:0}
+.paper .motion-step{border-radius:0;border-color:#cfc2aa}
+</style></head><body>
+<div class="stage paper">
+  <section class="phone" aria-label="Baki phone concept">
+    <div class="statusbar"><span>07:42</span><span class="sig">▮▮▮ 5G ▰</span></div>
+    <div class="app">
+      <header class="apphead">
+        <div class="brand"><div class="mark">✓</div><div><h1>Baki</h1><p>what your shift really pays</p></div></div>
+        <div class="sync"><span class="dot"></span>Saved locally</div>
+      </header>
+      <div class="dayline"><span>Fri, 13 Nov 2026</span><b>Today</b></div>
+      <section class="hero">
+        <div class="eyebrow"><span class="mini"></span>Net today</div>
+        <div class="hero-num">RM 97.01</div>
+        <div class="hero-meta"><span>RM 16.59 / h net</span><span>RM 0.83 / km net</span></div>
+        <div class="target"><i></i></div>
+        <div class="target-caption"><span>RM 18 / h target</span><span>92%</span></div>
+      </section>
+      <div class="stats">
+        <div class="stat"><span>Worked</span><b>5h 51m</b></div>
+        <div class="stat"><span>Distance</span><b>117.3 km</b></div>
+        <div class="stat"><span>Gross</span><b>RM 136.30</b></div>
+      </div>
+      <section class="quick">
+        <div class="section-label"><span>Quick add</span><em>one tap</em></div>
+        <div class="chips">
+          <div class="chip"><b>+</b>Petrol</div>
+          <div class="chip"><b>+</b>Food</div>
+          <div class="chip"><b>+</b>Toll</div>
+          <div class="chip primary"><b>+</b>Entry</div>
+        </div>
+      </section>
+      <section class="shift">
+        <div class="shift-head">
+          <div><div class="shift-title">16:00 — 21:51</div><div class="shift-sub">Shah Alam → Kelana Jaya · 5h 51m</div></div>
+          <div class="done">Finished</div>
+        </div>
+        <div class="lines">
+          <div class="line"><span>Gross payouts</span><b>RM 136.30</b></div>
+          <div class="line"><span>Fuel · wear · cover</span><b>− RM 39.29</b></div>
+          <div class="line total"><span>Take-home</span><b>RM 97.01</b></div>
+        </div>
+      </section>
+      <section class="spend">
+        <div class="spend-row"><div><div class="spend-title">Spent today</div><div class="spend-sub">Food RM 11.80 of RM 25 cap</div></div><div class="spend-amount">RM 76.93</div></div>
+        <div class="foodbar"><i></i></div>
+      </section>
+      <section class="week">
+        <div class="week-head"><span>This week</span><span>Mon — Sun</span></div>
+        <div class="week-row">
+          <div class="week-total"><span>Net so far</span><b>RM 327.41</b></div>
+          <div class="bars"><i style="height:35%"></i><i style="height:56%"></i><i class="on" style="height:88%"></i><i style="height:48%"></i><i style="height:72%"></i><i style="height:62%"></i><i style="height:18%"></i></div>
+        </div>
+      </section>
+      <nav class="bottom" aria-label="Main navigation">
+        <div class="navitem on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Today</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Spending</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><path d="M5 16l1-5 2-1h8l2 1 1 5"/><path d="M4 16h16v4H4z"/><circle cx="7" cy="18" r="1"/><circle cx="17" cy="18" r="1"/></svg><span>Shifts</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20V7"/></svg><span>Summary</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></div>
+      </nav>
+    </div>
+  </section>
+
+  <aside class="notes">
+    <p class="kicker">Concept 02 · Light / editorial</p>
+    <h2>Paper<br>Ledger</h2>
+    <p class="lede">A receipt you can read at a glance. Warm paper, ink and a stamp of truth. The ledger becomes the interface: double rules, dotted totals, serif amounts, no card chrome.</p>
+    <div class="note-grid">
+      <div class="note">
+        <h3>Palette</h3>
+        <div class="swatches swatch-wrap"><div class="sw" style="background:#F6EFE0"><span>#F6EFE0</span></div><div class="sw" style="background:#211E18"><span>#211E18</span></div><div class="sw" style="background:#3F5E49"><span>#3F5E49</span></div><div class="sw" style="background:#A34532"><span>#A34532</span></div><div class="sw" style="background:#CFC2AA"><span>#CFC2AA</span></div></div>
+      </div>
+      <div class="note">
+        <h3>Type &amp; shape</h3>
+        <div class="type-sample">RM 97.01<small>Iowan / Georgia · 58 / 13 / 9</small><small>Serif display · Avenir body</small></div>
+        <p>Almost no rounding. The phone is the page; rows are receipt lines, not cards. Red is reserved for loss/stamps, green for settled money.</p>
+      </div>
+      <div class="note">
+        <h3>Motion</h3>
+        <ul><li>Press: 90 ms, ink underline.</li><li>Save: 220 ms page slide.</li><li>Sync stamp: 240 ms settle.</li><li>Tab: 200 ms page turn, no bounce.</li></ul>
+        <div class="motion-strip">
+          <div class="motion-step"><b>Press</b><span>90 ms<br>scale .98</span></div>
+          <div class="motion-step"><b>Save</b><span>160 ms<br>row rises</span></div>
+          <div class="motion-step"><b>Sync</b><span>240 ms<br>dot settles</span></div>
+        </div>
+      </div>
+      <div class="note">
+        <h3>What changes</h3>
+        <ul><li>Cards become ruled rows.</li><li>Serif amounts, sans labels.</li><li>Sync becomes a stamp.</li><li>Quick add becomes text actions.</li><li>Light-first identity.</li></ul>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <p class="note-note">This is the most distinctive direction, but it asks for a full typography and spacing sweep. It should still use Material 3 semantics and touch targets.</p>
+    <div class="pagefoot"><span>Baki · material 3 concept</span><span>02 / 03</span></div>
+  </aside>
+</div>
+</body></html>

@@ -1,0 +1,218 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baki — Soft Machine concept</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.stage{max-width:1380px;min-height:100vh;margin:0 auto;padding:38px 40px 42px;display:grid;grid-template-columns:430px minmax(0,1fr);gap:64px;align-items:center}
+.phone{width:390px;height:844px;border-radius:44px;background:var(--screen);border:1px solid var(--edge);box-shadow:0 30px 80px -30px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.03);position:relative;overflow:hidden}
+.statusbar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:10px;letter-spacing:.08em;color:var(--muted);font-variant-numeric:tabular-nums}
+.statusbar .sig{letter-spacing:.22em}
+.app{position:absolute;left:0;right:0;top:28px;bottom:0;padding:10px 19px 82px;display:flex;flex-direction:column;gap:11px}
+.apphead{display:flex;align-items:center;justify-content:space-between;min-height:46px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:16px;background:var(--mark-bg);color:var(--mark-ink)}
+.brand h1{font-size:18px;line-height:1.05;margin:0;letter-spacing:-.03em}
+.brand p{font-size:9px;line-height:1.25;margin:3px 0 0;color:var(--muted);letter-spacing:.02em}
+.sync{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:9px;color:var(--muted);white-space:nowrap}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px var(--good-soft)}
+.dayline{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:1px 1px 0}
+.dayline b{color:var(--ink);font-weight:600;letter-spacing:.04em;text-transform:none;font-size:11px}
+.hero{position:relative;padding:14px 0 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.eyebrow{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:7px}
+.eyebrow .mini{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.hero-num{font-family:var(--display);font-size:54px;line-height:1.02;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin:8px 0 4px;color:var(--ink);font-weight:var(--display-weight)}
+.hero-meta{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;gap:12px;flex-wrap:wrap}
+.target{margin-top:13px;height:3px;background:var(--line);border-radius:99px;overflow:hidden}
+.target > i{display:block;height:100%;width:92%;background:var(--accent);border-radius:99px}
+.target-caption{display:flex;justify-content:space-between;margin-top:5px;font-size:8px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.stat{padding:8px 9px;border:1px solid var(--line);border-radius:var(--stat-radius);background:var(--stat-bg)}
+.stat span{display:block;font-size:8px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.stat b{display:block;font-size:12px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.quick{display:flex;flex-direction:column;gap:7px}
+.section-label{display:flex;justify-content:space-between;align-items:center;font-size:8px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.section-label em{font-style:normal;letter-spacing:.01em;text-transform:none;color:var(--muted);font-size:9px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:var(--chip-radius);background:var(--chip-bg);padding:8px 10px;font-size:10px;color:var(--ink);white-space:nowrap}
+.chip b{font-weight:600;font-size:12px;line-height:1;color:var(--accent-ink)}
+.chip.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.chip.primary b{color:var(--accent-ink)}
+.shift{border:1px solid var(--line);border-radius:var(--card-radius);background:var(--card-bg);padding:10px 11px;margin-top:1px}
+.shift-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.shift-title{font-size:11px;font-weight:700;letter-spacing:-.01em}
+.shift-sub{font-size:8px;color:var(--muted);margin-top:3px;letter-spacing:.03em}
+.done{font-size:8px;color:var(--good);border:1px solid var(--line);border-radius:99px;padding:4px 7px;white-space:nowrap}
+.lines{display:flex;flex-direction:column;gap:5px;margin-top:9px}
+.line{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+.line b{color:var(--ink);font-weight:500}
+.line.total{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;color:var(--ink);font-weight:700}
+.line.total b{color:var(--good)}
+.week{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:5px}
+.week-head{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.week-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.week-total span{display:block;font-size:7px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.week-total b{display:block;font-size:17px;letter-spacing:-.03em;margin-top:2px;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:4px;height:27px;flex:0 0 auto}
+.bars i{display:block;width:8px;background:var(--accent);border-radius:2px;opacity:.45}
+.bars i.on{opacity:1}
+.spend{border-top:1px solid var(--line);padding-top:9px;display:flex;flex-direction:column;gap:6px}
+.spend-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.spend-title{font-size:10px;font-weight:600}
+.spend-sub{font-size:8px;color:var(--muted);margin-top:2px}
+.spend-amount{font-size:12px;font-variant-numeric:tabular-nums;font-weight:600}
+.foodbar{height:2px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:2px}
+.foodbar i{display:block;height:100%;width:47%;background:var(--warn);border-radius:9px}
+.bottom{position:absolute;left:12px;right:12px;bottom:10px;height:63px;border:1px solid var(--line);border-radius:var(--nav-radius);background:var(--nav-bg);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:0 6px;backdrop-filter:blur(14px)}
+.navitem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:8px;letter-spacing:.02em;color:var(--muted);height:100%;position:relative}
+.navitem svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.navitem.on{color:var(--ink)}
+.navitem.on:after{content:"";position:absolute;bottom:4px;width:14px;height:2px;border-radius:3px;background:var(--accent)}
+.notes{max-width:610px;padding:8px 0}
+.kicker{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.notes h2{font-family:var(--display);font-size:44px;line-height:1;letter-spacing:-.045em;margin:0 0 12px;font-weight:var(--display-weight)}
+.notes .lede{font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 26px;max-width:520px}
+.rule{height:1px;background:var(--line);margin:22px 0}
+.note-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px 32px}
+.note h3{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 9px;font-weight:600}
+.note p,.note li{font-size:12px;line-height:1.55;color:var(--ink);margin:0}
+.note ul{margin:0;padding:0;list-style:none}
+.note li{padding:0 0 6px 12px;position:relative;color:var(--muted)}
+.note li:before{content:"—";position:absolute;left:0;color:var(--accent)}
+.swatches{display:flex;gap:7px;flex-wrap:wrap}
+.sw{width:43px;height:43px;border-radius:10px;border:1px solid var(--line);position:relative}
+.sw span{position:absolute;left:0;right:0;bottom:-15px;font-size:8px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.swatch-wrap{padding-bottom:16px}
+.type-sample{font-family:var(--display);font-size:22px;letter-spacing:-.03em;margin:2px 0 5px;font-weight:var(--display-weight)}
+.type-sample small{font-family:var(--sans);font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;display:block;margin-top:5px;letter-spacing:.13em}
+.motion-strip{display:flex;gap:7px;margin-top:10px}
+.motion-step{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:58px;background:var(--stat-bg)}
+.motion-step b{font-size:9px;display:block;margin-bottom:4px}
+.motion-step span{font-size:8px;line-height:1.35;color:var(--muted);display:block}
+.note-note{font-size:10px;color:var(--muted);line-height:1.5;margin-top:18px}
+.pagefoot{margin-top:24px;display:flex;justify-content:space-between;gap:18px;color:var(--muted);font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+@media (max-width:1040px){.stage{grid-template-columns:1fr;justify-items:center;gap:38px;padding:28px 18px 50px}.notes{max-width:620px}.phone{transform:scale(.92);margin:-20px 0}.note-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.phone{transform:scale(.83);margin:-55px 0}.notes h2{font-size:34px}.note-grid{grid-template-columns:1fr}.stage{gap:20px}.note-grid{gap:20px}}
+@media print{body{background:#fff}.stage{display:block}.phone{margin:0 auto;box-shadow:none}.notes{max-width:none;margin-top:24px}.pagefoot{margin-top:12px}}
+
+.soft{--sans:"Avenir Next","Nunito","Segoe UI",system-ui,sans-serif;--display:"Avenir Next","Nunito","Segoe UI",system-ui,sans-serif;--display-weight:700;--page:#dce3d2;--screen:#f5f3e9;--ink:#2b3529;--muted:#7d8878;--line:#d5dccd;--edge:#bac6b1;--accent:#9cc47a;--accent-ink:#223018;--mark-bg:#2f3c2b;--mark-ink:#d9ecc8;--good:#608a56;--good-soft:#ddebd5;--warn:#d4974e;--card-bg:#fbfaf3;--stat-bg:#ecefe2;--stat-radius:16px;--chip-bg:#fbfaf3;--chip-radius:999px;--card-radius:22px;--nav-bg:rgba(251,250,243,.82);--nav-radius:27px}
+.soft .phone{background:linear-gradient(180deg,#f8f6ed 0%,#f2f1e4 100%);border:1px solid #d7ddcb;box-shadow:0 34px 80px -34px #56654d,inset 0 1px 0 #fff}
+.soft .phone:before{content:"";position:absolute;width:230px;height:230px;border-radius:50%;background:#dce9cd;filter:blur(2px);top:-100px;right:-80px;opacity:.6;pointer-events:none}
+.soft .app{position:absolute;z-index:1}
+.soft .mark{border-radius:12px;box-shadow:0 8px 18px -10px #24301f}
+.soft .brand h1{font-weight:750}
+.soft .sync{background:rgba(255,255,255,.55);border-color:#e0e5d6;box-shadow:0 6px 15px -8px #7f9274}
+.soft .hero{background:linear-gradient(135deg,#eef3e2,#faf8ee);border:1px solid #e1e6d8;border-radius:26px;padding:16px 15px 14px;box-shadow:0 14px 30px -22px #708267}
+.soft .hero-num{font-weight:750;font-size:53px}
+.soft .target{background:#dfe5d5;height:4px}
+.soft .stat{border:0;box-shadow:0 8px 20px -16px #6e8064;background:rgba(255,255,255,.62)}
+.soft .chip{border:1px solid #e5e9dc;box-shadow:0 6px 14px -10px #6d7d64;padding:9px 11px}
+.soft .chip.primary{background:#2f3c2b;color:#e6f2d7;box-shadow:0 9px 20px -10px #4c6044}
+.soft .chip.primary b{color:#d9ecc8}
+.soft .shift{background:rgba(255,255,255,.62);border-color:#e4e8da;box-shadow:0 12px 28px -24px #728269}
+.soft .done{color:#608a56;background:#eef5e7;border-color:#dde8d4}
+.soft .week{background:rgba(255,255,255,.55);border:1px solid #e3e8d9;border-radius:18px;padding:9px 11px;box-shadow:0 9px 20px -18px #71816a}
+.soft .week-total b{font-weight:750}
+.soft .bars i{background:#7fa35f;border-radius:99px}
+.soft .bottom{background:rgba(251,250,243,.8);border-color:#e2e7d8;box-shadow:0 18px 34px -18px #71816a;backdrop-filter:blur(18px)}
+.soft .navitem.on:after{background:#2f3c2b;height:3px;width:16px}
+.soft .notes h2{font-weight:800}
+.soft .notes .lede{font-size:13px}
+.soft .sw{border-radius:50%}
+.soft .motion-step{border-radius:14px;background:#f7f5ea;border-color:#e2e7d8;box-shadow:0 8px 16px -14px #71816a}
+.soft .note li:before{content:"✦";color:#7a9a5d;font-size:9px}
+</style></head><body>
+<div class="stage soft">
+  <section class="phone" aria-label="Baki phone concept">
+    <div class="statusbar"><span>07:42</span><span class="sig">▮▮▮ 5G ▰</span></div>
+    <div class="app">
+      <header class="apphead">
+        <div class="brand"><div class="mark">✓</div><div><h1>Baki</h1><p>what your shift really pays</p></div></div>
+        <div class="sync"><span class="dot"></span>Saved locally</div>
+      </header>
+      <div class="dayline"><span>Fri, 13 Nov 2026</span><b>Today</b></div>
+      <section class="hero">
+        <div class="eyebrow"><span class="mini"></span>Net today</div>
+        <div class="hero-num">RM 97.01</div>
+        <div class="hero-meta"><span>RM 16.59 / h net</span><span>RM 0.83 / km net</span></div>
+        <div class="target"><i></i></div>
+        <div class="target-caption"><span>RM 18 / h target</span><span>92%</span></div>
+      </section>
+      <div class="stats">
+        <div class="stat"><span>Worked</span><b>5h 51m</b></div>
+        <div class="stat"><span>Distance</span><b>117.3 km</b></div>
+        <div class="stat"><span>Gross</span><b>RM 136.30</b></div>
+      </div>
+      <section class="quick">
+        <div class="section-label"><span>Quick add</span><em>one tap</em></div>
+        <div class="chips">
+          <div class="chip"><b>+</b>Petrol</div>
+          <div class="chip"><b>+</b>Food</div>
+          <div class="chip"><b>+</b>Toll</div>
+          <div class="chip primary"><b>+</b>Entry</div>
+        </div>
+      </section>
+      <section class="shift">
+        <div class="shift-head">
+          <div><div class="shift-title">16:00 — 21:51</div><div class="shift-sub">Shah Alam → Kelana Jaya · 5h 51m</div></div>
+          <div class="done">Finished</div>
+        </div>
+        <div class="lines">
+          <div class="line"><span>Gross payouts</span><b>RM 136.30</b></div>
+          <div class="line"><span>Fuel · wear · cover</span><b>− RM 39.29</b></div>
+          <div class="line total"><span>Take-home</span><b>RM 97.01</b></div>
+        </div>
+      </section>
+      <section class="spend">
+        <div class="spend-row"><div><div class="spend-title">Spent today</div><div class="spend-sub">Food RM 11.80 of RM 25 cap</div></div><div class="spend-amount">RM 76.93</div></div>
+        <div class="foodbar"><i></i></div>
+      </section>
+      <section class="week">
+        <div class="week-head"><span>This week</span><span>Mon — Sun</span></div>
+        <div class="week-row">
+          <div class="week-total"><span>Net so far</span><b>RM 327.41</b></div>
+          <div class="bars"><i style="height:35%"></i><i style="height:56%"></i><i class="on" style="height:88%"></i><i style="height:48%"></i><i style="height:72%"></i><i style="height:62%"></i><i style="height:18%"></i></div>
+        </div>
+      </section>
+      <nav class="bottom" aria-label="Main navigation">
+        <div class="navitem on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Today</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Spending</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><path d="M5 16l1-5 2-1h8l2 1 1 5"/><path d="M4 16h16v4H4z"/><circle cx="7" cy="18" r="1"/><circle cx="17" cy="18" r="1"/></svg><span>Shifts</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20V7"/></svg><span>Summary</span></div>
+        <div class="navitem"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></div>
+      </nav>
+    </div>
+  </section>
+
+  <aside class="notes">
+    <p class="kicker">Concept 03 · Light / tactile</p>
+    <h2>Soft<br>Machine</h2>
+    <p class="lede">The friendly evolution: cream, olive and springy pills. Tactile surfaces that visibly respond to touch, but with stricter hierarchy than the current app so it does not become decoration.</p>
+    <div class="note-grid">
+      <div class="note">
+        <h3>Palette</h3>
+        <div class="swatches swatch-wrap"><div class="sw" style="background:#F5F3E9"><span>#F5F3E9</span></div><div class="sw" style="background:#2B3529"><span>#2B3529</span></div><div class="sw" style="background:#9CC47A"><span>#9CC47A</span></div><div class="sw" style="background:#D4974E"><span>#D4974E</span></div><div class="sw" style="background:#DCE3D2"><span>#DCE3D2</span></div></div>
+      </div>
+      <div class="note">
+        <h3>Type &amp; shape</h3>
+        <div class="type-sample">RM 97.01<small>Avenir / Nunito · 53 / 22 / 12</small><small>Rounded sans · 700</small></div>
+        <p>16–28dp radii, soft shadows, floating nav. Cards are still allowed, but each has a clear job; the hero is the only elevated card.</p>
+      </div>
+      <div class="note">
+        <h3>Motion</h3>
+        <ul><li>Press: 90 ms, scale .96 + haptic.</li><li>Save: 180 ms spring row.</li><li>Sync: 240 ms dot + check.</li><li>Sheet: 320 ms spring.</li></ul>
+        <div class="motion-strip">
+          <div class="motion-step"><b>Press</b><span>90 ms<br>scale .98</span></div>
+          <div class="motion-step"><b>Save</b><span>160 ms<br>row rises</span></div>
+          <div class="motion-step"><b>Sync</b><span>240 ms<br>dot settles</span></div>
+        </div>
+      </div>
+      <div class="note">
+        <h3>What changes</h3>
+        <ul><li>Keep tactile, remove clutter.</li><li>Hero card, flat readouts.</li><li>Pill chips keep press feedback.</li><li>Floating nav becomes quieter.</li><li>Closest to current shell.</li></ul>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <p class="note-note">This is the lowest-risk reskin if you want to keep the current friendly feel, but it needs discipline: one hero, fewer borders, better type contrast.</p>
+    <div class="pagefoot"><span>Baki · material 3 concept</span><span>03 / 03</span></div>
+  </aside>
+</div>
+</body></html>
