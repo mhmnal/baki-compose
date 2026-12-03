@@ -1149,6 +1149,7 @@ class BakiRepo(
             lastBackupAt = nowMillis(),
             lastBackupEntries = store.entries.size,
             lastBackupShifts = store.shifts.size,
+            lastBackupStatements = store.statements.size,
             lastBackupBytes = json.encodeToByteArray().size.toLong(),
         )
         saveConfig(config)

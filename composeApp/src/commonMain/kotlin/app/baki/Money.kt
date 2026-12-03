@@ -33,7 +33,7 @@ fun costRates(cfg: Profit, shiftKmPerLitre: Double? = null): CostRates {
 /** Odometer wins, then the entered km, then an estimate from hours at average speed. */
 fun shiftKm(sh: Shift, cfg: Profit = Profit()): Double {
     val a = sh.odoStart; val b = sh.odoEnd
-    if (a != null && b != null && b >= a) return maxOf(0.0, b - a)
+    if (a != null && b != null && b > a) return b - a
     if (sh.km > 0) return sh.km
     return sh.hours * cfg.avgSpeed
 }
@@ -45,6 +45,7 @@ data class ShiftMetrics(
 ) {
     /** Gross per km is a yield check that does not pretend to be net profit. */
     val grossPerKm: Double? get() = if (km > 0.01) gross / km else null
+    /** Descriptive yield bands; deliberately independent of the configurable floor. */
     val band: String get() = when {
         netHr == null -> "none"
         netHr < 12 -> "quiet"
@@ -75,6 +76,10 @@ fun overheadPerHour(store: Store, month: String): Double {
 /** Gross needed for this shift shape to clear [target] per hour, all else unchanged. */
 fun grossToClearTarget(m: ShiftMetrics, target: Double): Double? =
     if (m.hrs <= 0.01) null else m.gross + (target * m.hrs - m.net)
+
+/** The one display/export definition: net after running cost, cover and fixed-cost apportionment. */
+fun operatingMetrics(store: Store, sh: Shift): ShiftMetrics =
+    shiftMetrics(sh, store.settings.profit, overheadPerHour(store, sh.date.take(7)))
 
 fun shiftMetrics(sh: Shift, cfg: Profit = Profit(), overheadPerHour: Double = 0.0): ShiftMetrics {
     val c = costRates(cfg, sh.kmPerLitre)

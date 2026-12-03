@@ -292,6 +292,18 @@ Bills and Weekly Statement empty states are open ruled blanks, not cards:
 - Close week drops to the existing quick-close sheet
 - desktop has a dedicated read-only Audit spread: week record paper left, audit instruments right
 
+## Money scopes
+
+Four labels, four jobs:
+
+- **Recorded / cash net** — ledger entries plus shift gross, minus recorded spending; no accrual.
+- **Operating net** — shift gross minus running cost, cover and monthly fixed-cost apportionment.
+- **Settlement** — received cash vs statement weekly or recorded gross.
+- **Payout** — recorded gross vs payouts received.
+
+Today's target progress uses **operating net**. Desktop, exports, week close and Weekly Audit use
+the same `operatingMetrics` definition. Do not reintroduce a no-overhead display path.
+
 ## Editions
 
 Four fixed editions, each with light and dark:

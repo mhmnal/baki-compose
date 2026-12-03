@@ -29,9 +29,7 @@ fun weekCloseView(store: Store, weekStart: String): WeekCloseView {
     val shifts = store.shifts.filter { it.date >= weekStart && it.date < end }
     val statement = store.statements[weekStart]
     val close = store.weekCloses[weekStart]
-    val prof = store.settings.profit
-    val overhead = overheadPerHour(store, weekStart.take(7))
-    val net = shifts.sumOf { shiftMetrics(it, prof, overhead).net * 100 }.roundToLong()
+    val net = shifts.sumOf { operatingMetrics(store, it).net * 100 }.roundToLong()
     val gross = shifts.sumOf { it.gross + it.incentive }
     val payouts = shifts.sumOf { sh -> sh.payouts.sumOf { it.c } }
     val received = close?.receivedCents ?: payouts

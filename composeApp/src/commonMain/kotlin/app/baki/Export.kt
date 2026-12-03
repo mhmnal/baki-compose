@@ -34,10 +34,11 @@ fun exportCsv(store: Store): String {
         sb.appendLine(listOf("entry", e.date, "", e.cat, e.note.csv(), "$sign${e.amount / 100.0}", "", "", "", "", "").joinToString(","))
     }
     for (s in store.shifts.sortedBy { it.date }) {
-        val m = shiftMetrics(s, store.settings.profit)
+        val m = operatingMetrics(store, s)
         sb.appendLine(
             listOf(
-                "shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0, s.gross / 100.0,
+                "shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0,
+                s.payouts.sumOf { it.c } / 100.0,
                 s.hours, "%.1f".format(m.km), m.band, "%.2f".format(m.net),
             ).joinToString(",")
         )
@@ -81,10 +82,10 @@ fun statementHtml(store: Store, month: String): String {
                 "<td class=n>${if (e.type == "income") "+" else "−"}RM ${rmRaw(e.amount)}</td></tr>"
         }
     val shiftRows = shifts.joinToString("") { s ->
-        val m = shiftMetrics(s, store.settings.profit)
+        val m = operatingMetrics(store, s)
         "<tr><td>${s.date} ${s.start}</td><td class=n>${"%.1f".format(s.hours)}</td>" +
-            "<td class=n>${"%.1f".format(s.km)}</td><td class=n>RM ${rmRaw(s.gross)}</td>" +
-            "<td class=n>RM ${rmRaw((m.net * 100).toLong())}</td></tr>"
+            "<td class=n>${"%.1f".format(m.km)}</td><td class=n>RM ${rmRaw(s.gross)}</td>" +
+            "<td class=n>RM ${rmRaw(cents(m.net))}</td></tr>"
     }
     return """<!doctype html><meta charset=utf-8><title>Baki · ${month}</title>
 <style>
@@ -175,7 +176,7 @@ fun annualCsv(store: Store, year: Int): String {
         sb.appendLine(listOf("entry", e.date, "", e.cat, e.note.csv(), "$sign${e.amount / 100.0}", "", "", "").joinToString(","))
     }
     for (s in store.shifts.filter { it.date.startsWith(y) }.sortedBy { it.date }) {
-        val m = shiftMetrics(s, store.settings.profit)
+        val m = operatingMetrics(store, s)
         sb.appendLine(
             listOf("shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0, s.hours, "%.1f".format(m.km), "%.2f".format(m.net)).joinToString(","),
         )

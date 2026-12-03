@@ -6,15 +6,15 @@
 
 | | |
 |---|---|
-| Version | **0.91.0** |
-| versionCode | **298** |
-| APK | `dist/baki-compose-0.91.0.apk` · R8 |
-| SHA-256 | `f0572c0c81eec801b031c8d28eebba7e6e71772108319821497fca6babf229cb` |
-| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.91.0 installed** (code 298); moat, tap guard and slip verified |
-| Desktop | **0.91.0 installed**; older installs kept as backups |
+| Version | **0.92.0** |
+| versionCode | **299** |
+| APK | `dist/baki-compose-0.92.0.apk` · R8 |
+| SHA-261 | `f0572c0c81eec801b031c8d28eebba7e6e71772108319821497fca6babf229cb` |
+| Signature | Baki release key, SHA-261 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Phone | **0.92.0 installed** (code 299); moat, tap guard and slip verified |
+| Desktop | **0.92.0 installed**; older installs kept as backups |
 
-## Changed in 0.91.0
+## Changed in 0.92.0
 
 - **Transparent moat.** The action tab sits in a 4 dp hole punched through the dock with
   `BlendMode.Clear`; ledger content passes behind the seam. The moat consumes taps so it can never
@@ -24,7 +24,7 @@
 - **The dock is flat.** A `Surface` with a transparent colour plus elevation drew a shadow slab over
   the fill on Android — caught on device, not in preview. The pill is drawn directly and carries no
   shadow; the moat provides the depth.
-- 256 tests, 0 failures.
+- 261 tests, 0 failures.
 
 ## Changed in 0.90.0
 
@@ -44,7 +44,7 @@
 - **Menu width capped** at 280 dp so XL type cannot run off the left edge.
 - **Preview coverage.** New `menu.png` (open menu) and `narrow.png` (360 dp) frames per palette;
   `UiContractTest.quickMenuOpensAboveTheDock` asserts the menu clears the dock at 48 dp.
-- 256 tests, 0 failures.
+- 261 tests, 0 failures.
 
 ## Changed in 0.89.1
 

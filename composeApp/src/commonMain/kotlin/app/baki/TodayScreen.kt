@@ -209,17 +209,18 @@ fun TodayScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                val targetCents = ((shift?.hours ?: 0.0) * cfg.targetRate * 100).roundToLong()
+                val targetHours = shifts.sumOf { it.hours }
+                val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
                 if (targetCents > 0) {
                     Spacer(Modifier.height(Space.s))
-                    val progress = (t.net.toDouble() / targetCents).coerceIn(0.0, 1.0)
+                    val progress = (operating.net.toDouble() / targetCents).coerceIn(0.0, 1.0)
                     if (largeText) {
                         Text(
                             "Target RM ${rm(targetCents)} · ${(progress * 100).toInt()}%",
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         )
-                        Text("${"%.1f".format(shift?.hours ?: 0.0)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text("${"%.1f".format(targetHours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -228,7 +229,7 @@ fun TodayScreen(
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             )
                             Spacer(Modifier.weight(1f))
-                            Text("${"%.1f".format(shift?.hours ?: 0.0)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            Text("${"%.1f".format(targetHours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     Spacer(Modifier.height(Space.xs))

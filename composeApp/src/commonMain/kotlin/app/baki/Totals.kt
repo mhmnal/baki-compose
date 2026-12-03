@@ -571,10 +571,9 @@ fun weeklyReview(store: Store, weekStart: String): WeeklyReview? {
     val shifts = store.shifts.filter { it.date >= weekStart && it.date < end }
     if (shifts.isEmpty()) return null
     val cfg = store.settings.profit
-    val month = weekStart.substring(0, 7)
-    val overhead = overheadPerHour(store, month)
     val hours = shifts.sumOf { it.hours }
-    val net = shifts.sumOf { shiftMetrics(it, cfg, overhead).net }
+    val metrics = shifts.associateWith { operatingMetrics(store, it) }
+    val net = metrics.values.sumOf { it.net }
     val perHour = if (hours > 0.01) net / hours else 0.0
     val fuel = store.entries
         .filter { it.date >= weekStart && it.date < end && it.type != "income" && isFuelCat(it.cat) }
@@ -582,7 +581,7 @@ fun weeklyReview(store: Store, weekStart: String): WeeklyReview? {
     val km = shifts.sumOf { shiftKm(it, store.settings.profit) }
     val fuelPerKm = if (km > 0.5) fuel / 100.0 / km else 0.0
     val byDay = shifts.groupBy { it.date }
-        .mapValues { (_, rows) -> rows.sumOf { shiftMetrics(it, cfg, overhead).net } }
+        .mapValues { (_, rows) -> rows.sumOf { operatingMetrics(store, it).net } }
     val best = byDay.maxByOrNull { it.value }
     return WeeklyReview(
         days = byDay.size,

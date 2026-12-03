@@ -662,7 +662,7 @@ internal fun DeskShifts(repo: BakiRepo, month: String) {
                         DeskTableHead("DATE" to 1.1f, "START" to 0.8f, "HOURS" to 0.7f, "KM" to 0.7f, "NET" to 1f)
                     }
                     items(weekShifts, key = { it.id }) { sh ->
-                        val metrics = shiftMetrics(sh, store.settings.profit)
+                        val metrics = operatingMetrics(store, sh)
                         DeskTableRow(
                             listOf(
                                 shortDate(sh.date) to 1.1f,
@@ -691,7 +691,7 @@ internal fun DeskShifts(repo: BakiRepo, month: String) {
 private fun DeskShiftDetail(repo: BakiRepo, shift: Shift, modifier: Modifier) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
-    val metrics = remember(store, shift) { shiftMetrics(shift, store.settings.profit) }
+    val metrics = remember(store, shift) { operatingMetrics(store, shift) }
     var route by remember(shift.id) { mutableStateOf<ShiftRoute?>(null) }
     LaunchedEffect(shift.id) { route = runCatching { RouteStore.route(shift.id) }.getOrNull() }
 
@@ -847,7 +847,7 @@ internal fun DeskRoutes(repo: BakiRepo, month: String) {
                     )
                     Spacer(Modifier.height(Space.s))
                     Text(
-                        "Read-only route from the phone · RM ${rm(shiftMetrics(selectedShift, store.settings.profit).let { m -> if (m.km > 0.01) m.net / m.km else 0.0 })}/km · pull again if a drive is missing.",
+                        "Read-only route from the phone · RM ${rm(operatingMetrics(store, selectedShift).let { m -> if (m.km > 0.01) m.net / m.km else 0.0 })}/km · pull again if a drive is missing.",
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -918,8 +918,7 @@ internal fun DeskAudit(repo: BakiRepo) {
         store.shifts.filter { it.date >= week && it.date < end }.sortedBy { it.date + it.start }
     }
     val rows = remember(store, week) {
-        val overhead = overheadPerHour(store, week.take(7))
-        shifts.map { it to shiftMetrics(it, cfg, overhead) }
+        shifts.map { it to operatingMetrics(store, it) }
     }
     val hours = rows.sumOf { it.second.hrs }
     val km = rows.sumOf { it.second.km }
@@ -966,7 +965,7 @@ internal fun DeskAudit(repo: BakiRepo) {
                         Spacer(Modifier.height(Space.m))
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
                             DeskMetric("RECEIVED", "RM ${rm(view.received)}")
-                            DeskMetric("VARIANCE", if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedNet))
+                            DeskMetric("GROSS VAR", if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross))
                             DeskMetric("NET/HR", "RM ${"%.2f".format(netHr)}")
                         }
                         Spacer(Modifier.height(Space.m))
@@ -1208,7 +1207,7 @@ internal fun DeskStatementPaper(
                 Spacer(Modifier.height(Space.xs))
                 DeskTableHead("DATE" to 1f, "START" to 0.8f, "HOURS" to 0.7f, "KM" to 0.7f, "GROSS" to 1f, "NET" to 1f)
                 shifts.forEach { sh ->
-                    val m = shiftMetrics(sh, store.settings.profit)
+                    val m = operatingMetrics(store, sh)
                     DeskTableRow(
                         listOf(sh.date to 1f, sh.start to 0.8f, "%.1f".format(sh.hours) to 0.7f, "%.0f".format(sh.km) to 0.7f, "RM ${rm(sh.gross)}" to 1f, "RM ${rm(m.net)}" to 1f),
                     )

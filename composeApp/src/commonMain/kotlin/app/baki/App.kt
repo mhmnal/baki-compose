@@ -2358,8 +2358,15 @@ private fun MoreScreen(
 
         if (moreTab == MoreTab.MONEY) {
         val portableBackup = remember(repo.config.lastBackupAt) { PlatformEffects.portableBackupExists() }
-        val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, portableBackup) {
-            dataHealth(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, portableBackupExists = portableBackup)
+        val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, repo.config.lastBackupShifts, repo.config.lastBackupStatements, portableBackup) {
+            dataHealth(
+                repo.store,
+                repo.config.lastBackupAt,
+                repo.config.lastBackupEntries,
+                lastBackupShifts = repo.config.lastBackupShifts,
+                lastBackupStatements = repo.config.lastBackupStatements,
+                portableBackupExists = portableBackup,
+            )
         }
         DataHealthCard(healthReport, onOpen = { dataHealthOpen = true })
         if (healthReport.hasIssues) Spacer(Modifier.height(Space.l))

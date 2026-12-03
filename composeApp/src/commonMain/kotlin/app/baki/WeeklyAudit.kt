@@ -52,8 +52,7 @@ fun WeeklyAuditPage(
             .sortedBy { it.date + it.start }
     }
     val rows = remember(store, weekStart) {
-        val overhead = overheadPerHour(store, weekStart.take(7))
-        shifts.map { it to shiftMetrics(it, cfg, overhead) }
+        shifts.map { it to operatingMetrics(store, it) }
     }
     val hours = rows.sumOf { it.second.hrs }
     val km = rows.sumOf { it.second.km }
@@ -108,8 +107,8 @@ fun WeeklyAuditPage(
                             AuditMetric("Recorded net", "RM ${rm(view.recordedNet)}", Modifier.weight(1.2f), emphasis = true)
                             AuditMetric("Received", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}", Modifier.weight(1f))
                             AuditMetric(
-                                "Variance",
-                                if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedNet),
+                                "Gross variance",
+                                if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross),
                                 Modifier.weight(0.9f),
                             )
                         }

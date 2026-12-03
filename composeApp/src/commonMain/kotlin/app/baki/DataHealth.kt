@@ -58,6 +58,8 @@ fun dataHealth(
     store: Store,
     lastBackupAt: Long?,
     lastBackupEntries: Int,
+    lastBackupShifts: Int = store.shifts.size,
+    lastBackupStatements: Int = store.statements.size,
     now: Long = nowMillis(),
     today: String = todayIso(),
     portableBackupExists: Boolean = true,
@@ -88,7 +90,11 @@ fun dataHealth(
 
     val backupFileMissing = lastBackupAt != null && !portableBackupExists
     val backupAge = lastBackupAt?.takeIf { portableBackupExists }?.let { ((now - it) / 86_400_000).coerceAtLeast(0) }
-    val backupBehind = lastBackupAt != null && lastBackupEntries < store.entries.size
+    val backupBehind = lastBackupAt != null && (
+        lastBackupEntries < store.entries.size ||
+            lastBackupShifts < store.shifts.size ||
+            lastBackupStatements < store.statements.size
+        )
 
     val currentWeek = weekStartOf(today)
     val open = weekOptions(store, today).firstOrNull { it.weekStart == currentWeek && !it.isClosed && it.shiftCount > 0 }
@@ -252,7 +258,7 @@ fun DataHealthSheet(
                 "Portable backup",
                 when {
                     report.backupFileMissing -> "The last export is no longer on this device"
-                    report.backupBehindEntries -> "Newer entries are not in the last backup"
+                    report.backupBehindEntries -> "Newer ledger records are not in the last backup"
                     else -> "Create a fresh encrypted copy"
                 },
                 "Backup now",
