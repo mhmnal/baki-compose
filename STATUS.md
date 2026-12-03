@@ -1,5 +1,29 @@
 # Baki — current status
 
+## Release — 0.96.0 (2026-12-04)
+
+| | |
+|---|---|
+| Version | **0.96.0** |
+| versionCode | **304** |
+| APK | `dist/baki-compose-0.96.0.apk` · R8 · 16.92 MB (`17,737,453` bytes) |
+| SHA-256 | `f8160118cf0fa4cedfef9c8e7299ac0f607531b5e17e77859db11cb2ffbfab83` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.96.0.apk`) |
+| Tests | **272 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --rerun-tasks --offline`) |
+| Phone | **0.96.0 R8 installed** on `app.baki.compose` (code 304); logcat `BakiBloom: AGSL active`; Today and Spend checked |
+| Desktop | **0.96.0 installed** at `~/.local/opt/baki` |
+
+### Known issue
+
+- **Shifts all-time hero overlaps at five digits.** With `RM 2,047.52`, the `RM` label is crowded under the leading `2`, and the grey decimal `.52` loses contrast on the lime field. Not fixed in 0.96.0.
+
+## Changed in 0.96.0
+
+- Reliability/accounting wave across `Repo`, sync/merge, live shifts, widgets, GPS and SQLite paths.
+- Faster test/preview loop and capped safe scripts; central version in `gradle.properties`.
+- AGSL Botanical Prism cover verified active after R8.
+
 ## Release — 0.95.0 (2026-12-03)
 
 | | |

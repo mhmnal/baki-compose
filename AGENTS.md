@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 3 December 2026
 
 ```text
-Version       0.95.0
-Code          303
-Tests         262 green (0 failures)
-R8 APK        dist/baki-compose-0.95.0.apk (16.92 MB, signed, published on /dl)
-Phone         0.95.0 R8 installed on app.baki.compose (code 303); Botanical Prism AGSL + dock + gauges verified on-device
-Desktop       0.93.0 installed; 0.95.0 design system verified across all dark/light previews
+Version       0.96.0
+Code          304
+Tests         272 green (0 failures)
+R8 APK        dist/baki-compose-0.96.0.apk (17,737,453 bytes, signed, published on /dl)
+Phone         0.96.0 R8 installed (code 304); AGSL active; Shifts five-digit hero overlap known
+Desktop       0.96.0 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -166,6 +166,6 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Merge `handoff/0.94-seal` into `master` when ready.
-2. Package/update the desktop installation to 0.95.0 when ready.
-3. Keep R8 and packaging inside the capped services.
+1. Fix the Shifts five-digit all-time hero overlap and decimal contrast.
+2. Re-run the full suite and Shifts previews once the fix lands.
+3. Merge `handoff/0.94-seal` into `master` when ready.
