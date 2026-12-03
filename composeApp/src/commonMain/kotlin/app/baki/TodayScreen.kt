@@ -709,7 +709,7 @@ private fun TodayCover(
 ) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY, live = live, stampKey = stampKey) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY) {
             HeroAmount(
                 cents = cents, reducedMotion = reducedMotion,
                 fontFamily = archivoVariableFontFamily(800, 75f),

@@ -16,8 +16,6 @@ private const val AGSL = """
 uniform float2 uRes;
 uniform float uTime;
 uniform float uKind;
-uniform float uLive;
-uniform float uPulse;
 
 float hash(float2 p) {
     p = fract(p * float2(0.1031, 0.1030));
@@ -111,10 +109,10 @@ half4 main(float2 fc) {
 
     float streak = mix(rb.y, ra.y, fa / (fa + fb + 0.001));
     float t = f + 0.35 * sin(4.5 * streak + 3.0 * w.x + phase) * f * (1.0 - f);
-    t = clamp(t * (1.0 + 0.10 * uLive) + 0.14 * uPulse * f, 0.0, 0.94);
+    t = clamp(t, 0.0, 0.93);
 
-    float2 numCentre = float2(0.06 * asp, 0.02);
-    float r = length((uv - numCentre) / float2(0.48 * asp, 0.32));
+    float2 numCentre = float2(0.0, 0.02);
+    float r = length((uv - numCentre) / float2(0.44 * asp, 0.32));
     float keep = smoothstep(0.56, 1.12, r);
     t = t * mix(0.20, 1.0, keep);
 
@@ -135,17 +133,10 @@ half4 main(float2 fc) {
 """
 
 @Composable
-actual fun PlatformBloom(
-    kind: BloomKind,
-    phase: () -> Float,
-    liveBoost: () -> Float,
-    pulse: () -> Float,
-    board: BakiBoardColors,
-    modifier: Modifier,
-) {
+actual fun PlatformBloom(kind: BloomKind, phase: Float, board: BakiBoardColors, modifier: Modifier) {
     if (Build.VERSION.SDK_INT < 33) {
         Log.e("BakiBloom", "AGSL fallback: SDK ${Build.VERSION.SDK_INT}")
-        CanvasBloom(kind, phase, liveBoost, pulse, board, modifier)
+        CanvasBloom(kind, phase, board, modifier)
         return
     }
     val shader = remember(kind) {
@@ -153,27 +144,25 @@ actual fun PlatformBloom(
     }
     if (shader == null) {
         Log.e("BakiBloom", "AGSL fallback: rejected")
-        CanvasBloom(kind, phase, liveBoost, pulse, board, modifier)
+        CanvasBloom(kind, phase, board, modifier)
         return
     }
     remember(kind) { Log.i("BakiBloom", "AGSL active"); true }
     val brush = remember(kind) { runCatching { ShaderBrush(shader) }.onFailure { Log.e("BakiBloom", "ShaderBrush failed", it) }.getOrNull() }
     if (brush == null) {
-        CanvasBloom(kind, phase, liveBoost, pulse, board, modifier)
+        CanvasBloom(kind, phase, board, modifier)
         return
     }
     var failed by remember(kind) { mutableStateOf(false) }
     if (failed) {
-        CanvasBloom(kind, phase, liveBoost, pulse, board, modifier)
+        CanvasBloom(kind, phase, board, modifier)
         return
     }
     Canvas(modifier) {
         runCatching {
             shader.setFloatUniform("uRes", size.width, size.height)
-            shader.setFloatUniform("uTime", phase() * 20f)
+            shader.setFloatUniform("uTime", phase * 20f)
             shader.setFloatUniform("uKind", kind.ordinal.toFloat())
-            shader.setFloatUniform("uLive", liveBoost().coerceIn(0f, 1f))
-            shader.setFloatUniform("uPulse", pulse().coerceIn(0f, 1f))
             drawRect(brush = brush)
         }.onFailure {
             Log.e("BakiBloom", "AGSL draw failed", it)

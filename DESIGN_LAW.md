@@ -335,7 +335,7 @@ Dynamic/wallpaper colour and alternate editions (`Bone & Ink`, `Clay & Olive`, `
 - **Reduced motion (`LocalReducedMotion`):** honours both user preference and Android `ANIMATOR_DURATION_SCALE == 0f`. Disables tab slides/fades, press squish, gauge sweeps, snackbar entrance, and shader idle drift.
 - **Calm sheet fills:** amount `CentsField`s inside `BakiSheet` use `primaryContainer` when focused and `surfaceContainerHigh` when unfocused.
 - **Hairline borders over drop shadows:** floating rails, menus, and tooltips prefer `1.dp` `outlineVariant` borders over heavy drop shadows.
-- **AGSL cover bloom:** keeps a wide `numCentre` quiet pocket for 5-digit `RM` amounts, runs ~30 fps draw-phase uniforms (`uPhase`, `uLive`, `uPulse`), and never wraps inner composables in `.graphicsLayer`.
+- **AGSL cover bloom:** uses the 0.96.0 Botanical Prism shader (`numCentre = (0.0, 0.02)`, `0.44 * asp` keepout) and never wraps inner composables in `.graphicsLayer`.
 - **Desktop Ledger:** interleaves shifts (at operating net) and entries chronologically with `All / Entries / Shifts` filter so `RUNNING` reflects true net cash flow.
 
 ## Decision test
