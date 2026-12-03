@@ -9,7 +9,7 @@ Version       0.95.0
 Code          303
 Tests         262 green (0 failures)
 R8 APK        dist/baki-compose-0.95.0.apk (16.92 MB, signed, published on /dl)
-Phone         0.95.0 R8 signed & published on /dl (awaiting ADB port or /dl install)
+Phone         0.95.0 R8 installed on app.baki.compose (code 303); Botanical Prism AGSL + dock + gauges verified on-device
 Desktop       0.93.0 installed; 0.95.0 design system verified across all dark/light previews
 ```
 

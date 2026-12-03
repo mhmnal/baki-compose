@@ -11,7 +11,7 @@
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
 | Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.95.0.apk`) |
 | Tests | **262 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --offline`) |
-| Phone | **0.95.0 R8 ready on `/dl`** (awaiting wireless ADB port or direct `/dl` install; 0.94.1 currently installed) |
+| Phone | **0.95.0 R8 installed** on `app.baki.compose` (`versionCode=303`, `A059`); logcat `BakiBloom: AGSL active`; live Botanical Prism AGSL ribbon, `BakiSeal`, solid recessed dock, flat gauges, and `COVER` shield verified on-device |
 | Desktop | **0.93.0 installed**; 0.95.0 design system verified across all dark/light previews |
 
 ## Changed in 0.95.0
