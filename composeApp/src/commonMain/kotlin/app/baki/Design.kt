@@ -108,6 +108,9 @@ val InstrumentShape = RoundedCornerShape(16.dp)
 /** Docked action tab: resting squircle radius, and the tighter press/open radius. */
 val ActionTabRadius = 16.dp
 val ActionTabPressedRadius = 22.dp
+/** Recessed window around the action tab; content stays visible through the tint. */
+val ActionMoat = 8.dp
+const val ActionMoatTint = 0.18f
 
 /** Square icon stamp for instruments and navigation, never for actions. */
 val InstrumentStampShape = RoundedCornerShape(4.dp)

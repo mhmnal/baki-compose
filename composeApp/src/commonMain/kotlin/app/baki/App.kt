@@ -991,7 +991,6 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
             .size(48.dp)
             .testTag("quick-actions")
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .shadow(2.dp, shape, clip = false)
             .clip(shape)
             .background(MaterialTheme.colorScheme.primary)
             .clickable(

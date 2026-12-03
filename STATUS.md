@@ -6,15 +6,15 @@
 
 | | |
 |---|---|
-| Version | **0.92.0** |
-| versionCode | **299** |
-| APK | `dist/baki-compose-0.92.0.apk` · R8 |
+| Version | **0.93.0** |
+| versionCode | **300** |
+| APK | `dist/baki-compose-0.93.0.apk` · R8 |
 | SHA-261 | `f0572c0c81eec801b031c8d28eebba7e6e71772108319821497fca6babf229cb` |
 | Signature | Baki release key, SHA-261 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
-| Phone | **0.92.0 installed** (code 299); moat, tap guard and slip verified |
-| Desktop | **0.92.0 installed**; older installs kept as backups |
+| Phone | **0.93.0 installed** (code 300); moat, tap guard and slip verified |
+| Desktop | **0.93.0 installed**; older installs kept as backups |
 
-## Changed in 0.92.0
+## Changed in 0.93.0
 
 - **Transparent moat.** The action tab sits in a 4 dp hole punched through the dock with
   `BlendMode.Clear`; ledger content passes behind the seam. The moat consumes taps so it can never

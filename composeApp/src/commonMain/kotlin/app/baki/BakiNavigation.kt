@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -98,19 +99,43 @@ fun BakiBottomNavigation(
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                     )
                     if (hasAction) {
-                        val gap = 4.dp.toPx()
+                        val gap = ActionMoat.toPx()
                         val tab = 48.dp.toPx()
                         val inset = 14.dp.toPx()
                         val moat = tab + gap * 2f
+                        val topLeft = Offset(
+                            x = size.width - inset - tab - gap,
+                            y = (size.height - moat) / 2f,
+                        )
+                        val radius = CornerRadius(ActionTabRadius.toPx() + gap, ActionTabRadius.toPx() + gap)
+                        // Clear the dock, then tint the window so content keeps moving behind it.
                         drawRoundRect(
                             color = Color.Transparent,
-                            topLeft = Offset(
-                                x = size.width - inset - tab - gap,
-                                y = (size.height - moat) / 2f,
-                            ),
+                            topLeft = topLeft,
                             size = Size(moat, moat),
-                            cornerRadius = CornerRadius(16.dp.toPx() + gap, 16.dp.toPx() + gap),
+                            cornerRadius = radius,
                             blendMode = BlendMode.Clear,
+                        )
+                        drawRoundRect(
+                            color = scheme.scrim.copy(alpha = ActionMoatTint),
+                            topLeft = topLeft,
+                            size = Size(moat, moat),
+                            cornerRadius = radius,
+                        )
+                        // Recessed rim: a light top edge and a darker inner edge.
+                        drawRoundRect(
+                            color = scheme.onSurface.copy(alpha = 0.22f),
+                            topLeft = topLeft,
+                            size = Size(moat, moat),
+                            cornerRadius = radius,
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            color = scheme.scrim.copy(alpha = 0.24f),
+                            topLeft = Offset(topLeft.x + 1.dp.toPx(), topLeft.y + 1.dp.toPx()),
+                            size = Size(moat - 2.dp.toPx(), moat - 2.dp.toPx()),
+                            cornerRadius = CornerRadius(radius.x - 1.dp.toPx(), radius.y - 1.dp.toPx()),
+                            style = Stroke(width = 1.dp.toPx()),
                         )
                     }
                 }

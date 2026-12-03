@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.88.0 · **Updated:** 2026-12-02
+**Canon version:** 0.93.0 · **Updated:** 2026-12-02
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -213,7 +213,9 @@ All Summary information sections use one plate:
 - 48 dp action tab, 16 dp rounded, filled primary
 - pine in light, mint in dark; cream/on-colour plus
 - the sixth slot of the bottom dock on phones; never floats over a record
-- seated in a 4 dp transparent moat punched through the dock, so content passes behind the seam
+- seated in an 8 dp translucent moat (scrim at 18%), so content moves behind it
+- the moat carries a 1 px rim and inner shadow; no blur or refraction
+- the action tab has no drop shadow; the moat and rim carry the depth
 - the dock is flat: no elevation shadow; the moat is the depth cue
 - the moat is chrome and swallows taps; it never falls through to the ledger
 - shown on every tab; absent in read-only mode, during a live shift, or while a sheet is open
