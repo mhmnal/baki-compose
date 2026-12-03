@@ -4,8 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -15,7 +15,6 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -31,12 +30,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,12 +89,12 @@ fun BakiSeal(
             pressed = true
         }
     }
-    val sealScale by animateFloatAsState(
+    val sealScale = animateFloatAsState(
         targetValue = if (pressed) 1f else 0.78f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
         label = "coverSealScale",
     )
-    val sealAlpha by animateFloatAsState(
+    val sealAlpha = animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "coverSealAlpha",
@@ -124,16 +128,29 @@ fun BakiSeal(
             stampAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
         }
     }
-    Box(modifier.size(28.dp)) {
-        Box(
-            Modifier.matchParentSize().clip(MaterialShapes.SoftBurst.toShape())
-                .background(board.ink.copy(alpha = 0.30f)),
-        )
-        Box(
-            Modifier.matchParentSize().padding(3.dp).clip(MaterialShapes.SoftBurst.toShape())
-                .background(board.ink.copy(alpha = 0.90f)),
-        )
-    }
+    val burstShape = MaterialShapes.SoftBurst.toShape()
+    Spacer(
+        modifier.size(28.dp).drawWithCache {
+            val inset = 3.dp.toPx()
+            val outerOutline = burstShape.createOutline(size, layoutDirection, this)
+            val innerSize = Size(
+                (size.width - inset * 2f).coerceAtLeast(0f),
+                (size.height - inset * 2f).coerceAtLeast(0f),
+            )
+            val innerOutline = burstShape.createOutline(innerSize, layoutDirection, this)
+            onDrawBehind {
+                val s = sealScale.value * breath.value * stampScale.value
+                val a = (sealAlpha.value * stampAlpha.value).coerceIn(0f, 1f)
+                if (a <= 0f || s <= 0f) return@onDrawBehind
+                scale(scaleX = s, scaleY = s, pivot = center) {
+                    drawOutline(outerOutline, color = board.ink.copy(alpha = 0.30f * a))
+                    translate(left = inset, top = inset) {
+                        drawOutline(innerOutline, color = board.ink.copy(alpha = 0.90f * a))
+                    }
+                }
+            }
+        },
+    )
 }
 
 /** Cut-corner pine board with one lime board edge showing at the right and bottom. */
