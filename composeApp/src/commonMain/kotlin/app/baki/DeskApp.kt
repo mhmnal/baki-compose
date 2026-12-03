@@ -29,12 +29,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -75,12 +84,32 @@ fun DeskApp(repo: BakiRepo) {
     }
     var month by remember { mutableStateOf(todayIso().take(7)) }
     val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val monthScoped = screen == DeskScreen.OVERVIEW || screen == DeskScreen.LEDGER || screen == DeskScreen.SHIFTS || screen == DeskScreen.ROUTES
 
     DeskTypography {
-    Row(Modifier.fillMaxSize().background(scheme.background)) {
+    Row(
+        Modifier.fillMaxSize().background(scheme.background).onPreviewKeyEvent { ev ->
+            if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when {
+                ev.isCtrlPressed && ev.key == Key.One -> { screen = DeskScreen.OVERVIEW; true }
+                ev.isCtrlPressed && ev.key == Key.Two -> { screen = DeskScreen.LEDGER; true }
+                ev.isCtrlPressed && ev.key == Key.Three -> { screen = DeskScreen.SHIFTS; true }
+                ev.isCtrlPressed && ev.key == Key.Four -> { screen = DeskScreen.ROUTES; true }
+                ev.isCtrlPressed && ev.key == Key.Five -> { screen = DeskScreen.COMPARE; true }
+                ev.isCtrlPressed && ev.key == Key.Six -> { screen = DeskScreen.YEAR; true }
+                ev.isCtrlPressed && ev.key == Key.Seven -> { screen = DeskScreen.AUDIT; true }
+                ev.isCtrlPressed && ev.key == Key.Eight -> { screen = DeskScreen.SETTINGS; true }
+                (ev.isCtrlPressed && ev.key == Key.R) || ev.key == Key.F5 -> { scope.launch { runCatching { repo.sync() } }; true }
+                monthScoped && ev.isAltPressed && ev.key == Key.DirectionLeft -> { month = addDays("$month-01", -1).take(7); true }
+                monthScoped && ev.isAltPressed && ev.key == Key.DirectionRight -> { month = addDays("$month-01", 32).take(7); true }
+                else -> false
+            }
+        },
+    ) {
         DeskRail(selected = screen, onSelect = { screen = it })
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            DeskHeader(repo = repo, screen = screen, month = month, onMonth = { month = it })
+            DeskHeader(repo = repo, screen = screen, month = month, onMonth = { month = it }, onSync = { scope.launch { runCatching { repo.sync() } } })
             AnimatedContent(
                 targetState = screen,
                 transitionSpec = { fadeIn().togetherWith(fadeOut()) },
@@ -93,7 +122,7 @@ fun DeskApp(repo: BakiRepo) {
                     DeskScreen.SHIFTS -> DeskShifts(repo, month)
                     DeskScreen.ROUTES -> DeskRoutes(repo, month)
                     DeskScreen.COMPARE -> DeskCompare(repo, month)
-                    DeskScreen.YEAR -> DeskYear(repo, month)
+                    DeskScreen.YEAR -> DeskYear(repo, month, onOpenMonth = { month = it; screen = DeskScreen.OVERVIEW })
                     DeskScreen.AUDIT -> DeskAudit(repo)
                     DeskScreen.SETTINGS -> DeskSettings(repo)
                 }
@@ -164,7 +193,7 @@ private fun DeskRailItem(item: DeskScreen, active: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun DeskHeader(repo: BakiRepo, screen: DeskScreen, month: String, onMonth: (String) -> Unit) {
+private fun DeskHeader(repo: BakiRepo, screen: DeskScreen, month: String, onMonth: (String) -> Unit, onSync: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().height(96.dp).padding(start = Space.l, end = Space.l),
@@ -179,7 +208,17 @@ private fun DeskHeader(repo: BakiRepo, screen: DeskScreen, month: String, onMont
             DeskMonthStepper(month, onMonth, compact = true)
             Spacer(Modifier.width(Space.m))
         }
-        Surface(shape = CircleShape, color = scheme.surfaceContainerHigh) {
+        Surface(
+            shape = CircleShape,
+            color = scheme.surfaceContainerHigh,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onSync)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Sync now, currently ${repo.status}"
+                },
+        ) {
             Row(Modifier.padding(horizontal = Space.m, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (repo.status == "offline") scheme.error else scheme.tertiary))
                 Text("desk · read-only · ${repo.status}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)

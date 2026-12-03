@@ -16,11 +16,11 @@ data class PeriodStats(
     val entries: Int,
     val shifts: Int,
 ) {
-    /** Ringgit per hour actually worked; 0 when there were no shifts. */
-    val perHour: Double get() = if (hours > 0.01) net / 100.0 / hours else 0.0
+    /** Operating ringgit per hour actually worked; 0 when there were no shifts. */
+    val perHour: Double get() = if (hours > 0.01) operatingNet / 100.0 / hours else 0.0
 
-    /** Ringgit earned per kilometre driven. */
-    val perKm: Double get() = if (km > 0.01) net / 100.0 / km else 0.0
+    /** Operating ringgit earned per kilometre driven. */
+    val perKm: Double get() = if (km > 0.01) operatingNet / 100.0 / km else 0.0
 }
 
 /** Totals for one month, from the same primitives the rest of the app uses. */

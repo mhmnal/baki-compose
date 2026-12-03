@@ -79,6 +79,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -173,7 +174,7 @@ fun SummaryScreen(
             }
         }
         item {
-            InstrumentPlate("Net by hour", "darker = higher") {
+            InstrumentPlate("Net by hour", if (scheme.surface.luminance() < 0.5f) "brighter = higher" else "darker = higher") {
                 HoursHeatmap(store)
             }
         }
@@ -225,21 +226,42 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                 )
             }
             Spacer(Modifier.height(Space.s))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+            val stackClose = LocalDensity.current.fontScale >= 1.3f
+            if (stackClose) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Column {
+                        Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+                    }
+                    Column {
+                        Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (!view.isClosed && view.received == 0L) "Not entered" else "RM ${rm(view.received)}",
+                            color = if (!view.isClosed && view.received == 0L) scheme.onSurfaceVariant else scheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = if (!view.isClosed && view.received == 0L) FontWeight.Normal else FontWeight.Bold,
+                            ),
+                        )
+                    }
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        if (!view.isClosed && view.received == 0L) "Not entered" else "RM ${rm(view.received)}",
-                        color = if (!view.isClosed && view.received == 0L) scheme.onSurfaceVariant else scheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = if (!view.isClosed && view.received == 0L) FontWeight.Normal else FontWeight.Bold,
-                        ),
-                    )
+            } else {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (!view.isClosed && view.received == 0L) "Not entered" else "RM ${rm(view.received)}",
+                            color = if (!view.isClosed && view.received == 0L) scheme.onSurfaceVariant else scheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = if (!view.isClosed && view.received == 0L) FontWeight.Normal else FontWeight.Bold,
+                            ),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(Space.xs))

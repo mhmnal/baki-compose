@@ -93,7 +93,7 @@ fun categoryLabel(store: Store, id: String): String =
         ?: when (id) {
             "grabfee" -> "Grab fee"
             "cover" -> "Insurance"
-            else -> id
+            else -> id.replaceFirstChar { it.uppercase() }
         }
 
 /** RM formatting without locale surprises; masked when discreet mode is on. */

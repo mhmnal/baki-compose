@@ -136,6 +136,7 @@ internal fun DeskEmpty(title: String, body: String) {
 @Composable
 private fun DeskTableHead(vararg cells: Pair<String, Float>) {
     val scheme = MaterialTheme.colorScheme
+    val rightAligned = setOf("AMOUNT", "RUNNING", "HOURS", "KM", "GROSS", "NET", "CHANGE")
     Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
         cells.forEach { (label, weight) ->
             Text(
@@ -143,7 +144,7 @@ private fun DeskTableHead(vararg cells: Pair<String, Float>) {
                 color = scheme.onSurfaceVariant,
                 letterSpacing = 0.9.sp,
                 fontFamily = LocalBakiMono.current,
-                textAlign = if (label == "AMOUNT" || label == "RUNNING") TextAlign.End else TextAlign.Start,
+                textAlign = if (label in rightAligned) TextAlign.End else TextAlign.Start,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(weight),
             )
@@ -270,8 +271,6 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (repo.status == "offline") scheme.error else scheme.tertiary))
-                        Spacer(Modifier.width(Space.s))
                         Text(
                             "/ ANALYSIS",
                             color = scheme.primary,
@@ -279,12 +278,10 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
                             letterSpacing = 1.4.sp,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
-                        Spacer(Modifier.weight(1f))
-                        Text(repo.status, color = scheme.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     }
                     Spacer(Modifier.height(Space.xs))
                     Text(
-                        "read-only desk · phone remains the writer · last sync ${repo.lastSyncAt?.let { clockOf(it) } ?: "not yet"}",
+                        "last sync ${repo.lastSyncAt?.let { clockOf(it) } ?: "not yet"}",
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(Space.m))
@@ -545,8 +542,14 @@ internal fun DeskLedger(repo: BakiRepo, month: String) {
         Spacer(Modifier.height(Space.s))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             DeskFilter("All", cat == "all") { cat = "all" }
-            cats.filter { c -> monthEntries.any { it.cat == c.id } }.forEach { c ->
-                DeskFilter(c.name, cat == c.id) { cat = c.id }
+            val presentIds = remember(monthEntries) { monthEntries.map { it.cat }.distinct() }
+            val chipCats = remember(cats, presentIds) {
+                val known = cats.filter { it.id in presentIds }.map { it.id to it.name }
+                val extra = presentIds.filter { id -> known.none { it.first == id } }.map { id -> id to categoryLabel(store, id) }
+                known + extra
+            }
+            chipCats.forEach { (id, label) ->
+                DeskFilter(label, cat == id) { cat = id }
             }
         }
         Spacer(Modifier.height(Space.xs))
@@ -567,13 +570,15 @@ internal fun DeskLedger(repo: BakiRepo, month: String) {
                     Text("No entries match this view.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Space.l))
                 }
                 items(rows, key = { it.id }) { e ->
+                    val run = chronological[e.id] ?: 0L
+                    val runText = (if (run < 0L) "−" else "") + "RM " + rm(kotlin.math.abs(run))
                     DeskTableRow(
                         listOf(
                             shortDate(e.date) to 0.85f,
                             categoryLabel(store, e.cat) to 1.1f,
                             e.note.ifBlank { "—" } to 2.4f,
                             (if (e.type == "income") "+" else "−") + "RM " + rm(e.amount) to 1f,
-                            "RM " + rm(chronological[e.id] ?: 0L) to 1.2f,
+                            runText to 1.2f,
                         ),
                         colors = listOf(
                             scheme.onSurfaceVariant, scheme.onSurface, scheme.onSurface,
@@ -836,7 +841,7 @@ internal fun DeskRoutes(repo: BakiRepo, month: String) {
                             )
                         }
                         Spacer(Modifier.width(Space.m))
-                        DeskMetric("DISTANCE", "%.1f km".format(routeMetres(selectedRoute.points) / 1000.0))
+                        DeskMetric("GPS TRACE", "%.1f km".format(routeMetres(selectedRoute.points) / 1000.0))
                         Spacer(Modifier.width(Space.l))
                         DeskMetric("TIME", "%.1f h".format(selectedShift.hours))
                     }
@@ -900,6 +905,7 @@ internal fun DeskCompare(repo: BakiRepo, month: String) {
                         scheme.onSurface, scheme.onSurface, scheme.onSurface,
                         when (row.good) { true -> scheme.tertiary; false -> scheme.error; null -> scheme.onSurfaceVariant },
                     ),
+                    alignments = listOf(TextAlign.Start, TextAlign.Start, TextAlign.Start, TextAlign.End),
                 )
             }
         }
@@ -1049,7 +1055,7 @@ private fun DeskAuditLine(label: String, value: String) {
 }
 
 @Composable
-internal fun DeskYear(repo: BakiRepo, month: String) {
+internal fun DeskYear(repo: BakiRepo, month: String, onOpenMonth: (String) -> Unit = {}) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
     val year = month.take(4).toIntOrNull() ?: todayIso().take(4).toIntOrNull() ?: 2026
@@ -1086,7 +1092,7 @@ internal fun DeskYear(repo: BakiRepo, month: String) {
                 DeskLabel("THE YEAR IN MOTION")
                 Spacer(Modifier.height(Space.m))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    DeskMetric("HOURS", "%.0f".format(yearShifts.sumOf { it.hours }))
+                    DeskMetric("HOURS", "%.1f".format(yearShifts.sumOf { it.hours }))
                     DeskMetric("KM", "%.0f".format(yearShifts.sumOf { shiftKm(it, store.settings.profit) }))
                     DeskMetric("SHIFTS", yearShifts.size.toString())
                 }
@@ -1096,7 +1102,14 @@ internal fun DeskYear(repo: BakiRepo, month: String) {
                 Spacer(Modifier.height(Space.xs))
                 Text(monthLabel(month), color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 Spacer(Modifier.height(Space.s))
-                FilledTonalButton(onClick = { statementOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = { statementOpen = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.primaryContainer,
+                        contentColor = scheme.onPrimaryContainer,
+                    ),
+                ) {
                     Text("Preview", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -1121,11 +1134,18 @@ internal fun DeskYear(repo: BakiRepo, month: String) {
         Spacer(Modifier.height(Space.xs))
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(months) { (label, t) ->
-                val fraction = (kotlin.math.abs(t.net).toFloat() / peak).coerceIn(0.03f, 1f)
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val fraction = if (t.net == 0L) 0f else (kotlin.math.abs(t.net).toFloat() / peak).coerceIn(0.03f, 1f)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable { onOpenMonth(label) }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(monthLabel(label).substringBefore(' '), color = if (label == month) scheme.primary else scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (label == month) FontWeight.Bold else FontWeight.Medium), modifier = Modifier.width(120.dp))
                     Box(Modifier.weight(1f).height(10.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)) {
-                        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(if (t.net < 0) scheme.secondary else scheme.primary))
+                        if (fraction > 0f) {
+                            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(if (t.net < 0) scheme.secondary else scheme.primary))
+                        }
                     }
                     Text("RM ${rm(t.net)}", color = if (t.net < 0) scheme.secondary else scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), modifier = Modifier.width(150.dp).padding(start = Space.m), maxLines = 1)
                 }
@@ -1146,7 +1166,13 @@ private fun DeskStatementPreview(store: Store, month: String, onDismiss: () -> U
             verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onClick = { PlatformEffects.printStatement(statementHtml(store, month)) }) { Text("Print / PDF") }
+                FilledTonalButton(
+                    onClick = { PlatformEffects.printStatement(statementHtml(store, month)) },
+                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) { Text("Print / PDF") }
                 Spacer(Modifier.width(Space.s))
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
@@ -1321,7 +1347,7 @@ internal fun DeskSettings(repo: BakiRepo) {
                 )
             }
             Text(
-                "Pull runs before push. Newest edit per record wins; deletions stay deleted.",
+                "Read-only pull from server. Newest edit per record wins; deletions stay deleted.",
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -1334,14 +1360,15 @@ internal fun DeskSettings(repo: BakiRepo) {
                 selected = when (repo.config.themeMode) { "light" -> "Light"; "dark" -> "Dark"; else -> "Auto" },
                 onSelect = { repo.setThemeMode(it.lowercase()) },
             )
-            Spacer(Modifier.height(Space.s))
+            Spacer(Modifier.height(Space.m))
             ConnectedChoiceGroup(
                 options = BakiEdition.entries.map { it.short },
                 selected = BakiEdition.from(repo.config.edition).short,
                 onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
             )
+            Spacer(Modifier.height(Space.xs))
             Text(BakiEdition.from(repo.config.edition).label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(Space.s))
+            Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("High contrast", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
@@ -1377,8 +1404,12 @@ internal fun DeskSettings(repo: BakiRepo) {
         DeskCard(Modifier.fillMaxWidth()) {
             DeskLabel("EXPORT")
             Spacer(Modifier.height(Space.s))
+            val tonalColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                containerColor = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onClick = { PlatformEffects.exportFile("baki-${todayStamp()}.csv", "text/csv", exportCsv(repo.store)) }) { Text("CSV") }
+                FilledTonalButton(onClick = { PlatformEffects.exportFile("baki-${todayStamp()}.csv", "text/csv", exportCsv(repo.store)) }, colors = tonalColors) { Text("CSV") }
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val json = runCatching { backupBundleJson(repo) }.getOrNull()
@@ -1393,25 +1424,19 @@ internal fun DeskSettings(repo: BakiRepo) {
                             },
                         )
                     }
-                }, colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                    containerColor = scheme.primaryContainer,
-                    contentColor = scheme.onPrimaryContainer,
-                )) { Text("Backup JSON") }
+                }, colors = tonalColors) { Text("Backup JSON") }
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val routes = runCatching { RouteStore.routesSince(addDays(todayIso(), -30)) }.getOrDefault(emptyList())
                         PlatformEffects.exportFile("baki-${todayStamp()}-routes.gpx", "application/gpx+xml", exportGpx(todayIso(), routes))
                         note("Exported ${routes.size} routes")
                     }
-                }) { Text("Routes GPX") }
+                }, colors = tonalColors) { Text("Routes GPX") }
                 FilledTonalButton(
                     onClick = { pickRestore() },
-                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                        containerColor = scheme.primaryContainer,
-                        contentColor = scheme.onPrimaryContainer,
-                    ),
+                    colors = tonalColors,
                 ) { Text("Restore backup") }
-                FilledTonalButton(onClick = { backupPassMode = "create" }) { Text("Encrypted") }
+                FilledTonalButton(onClick = { backupPassMode = "create" }, colors = tonalColors) { Text("Encrypted") }
                 Spacer(Modifier.weight(1f))
                 saved?.let { Text(it, color = scheme.tertiary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
             }
@@ -1442,10 +1467,16 @@ internal fun DeskSettings(repo: BakiRepo) {
                 color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(Space.s))
-            FilledTonalButton(onClick = {
-                PlatformEffects.openPhonePreview()
-                note("Opening Phone Preview")
-            }) { Text("Open Phone Preview", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
+            FilledTonalButton(
+                onClick = {
+                    PlatformEffects.openPhonePreview()
+                    note("Opening Phone Preview")
+                },
+                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                ),
+            ) { Text("Open Phone Preview", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
         }
         DeskCard(Modifier.fillMaxWidth()) {
             DeskLabel("READ-ONLY DESK")

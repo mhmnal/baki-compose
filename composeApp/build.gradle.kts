@@ -140,7 +140,7 @@ compose.desktop {
             // JDBC/SQLCipher classes reference java.sql; jpackage otherwise strips it.
             modules("java.sql")
             packageName = "Baki"
-            packageVersion = "0.86.0"
+            packageVersion = "0.94.0"
             description = "What your shift really pays"
             vendor = "Baki"
             linux { iconFile.set(project.file("icons/baki.png")) }

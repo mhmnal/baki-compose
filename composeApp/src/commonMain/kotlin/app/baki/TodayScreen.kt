@@ -264,7 +264,7 @@ fun TodayScreen(
                         scaleIn(initialScale = 0.97f, animationSpec = motion.defaultSpatialSpec<Float>()) +
                         slideInVertically(motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()) { it / 12 },
                 ) {
-                    LiveCard(repo, live, onPayout, onPayouts)
+                    LiveCard(repo, live, onPayout, onPayouts, onQuickLog = onPreset)
                 }
             }
         }

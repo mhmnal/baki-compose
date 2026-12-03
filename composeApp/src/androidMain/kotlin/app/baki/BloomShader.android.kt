@@ -16,13 +16,6 @@ private const val AGSL = """
 uniform float2 uRes;
 uniform float uTime;
 uniform float uKind;
-uniform float3 uBase;
-uniform float3 uA;
-uniform float3 uB;
-uniform float3 uC;
-uniform float3 uCore;
-uniform float3 uRed;
-uniform float3 uCyan;
 
 float hash(float2 p) {
     p = fract(p * float2(0.1031, 0.1030));
@@ -35,16 +28,6 @@ float noise(float2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x),
                mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(float2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-        v += a * noise(p);
-        p = p * 2.03 + float2(13.7, 7.1);
-        a *= 0.5;
-    }
-    return v;
 }
 float fbm2(float2 p) {
     return (noise(p) + 0.5 * noise(p * 2.03 + float2(7.1, 3.7))) / 1.5;
@@ -74,12 +57,6 @@ float3 ramp(float t) {
     c = mix(c, ice * ice, smoothstep(0.72, 0.95, t));
     return sqrt(c);
 }
-float capAt(float t, float2 c, float2 halfSize, float2 uv, float soft, float cap) {
-    float2 q = abs(uv - c) - halfSize;
-    float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-    float k = smoothstep(0.0, soft, sd);
-    return t * mix(cap, 1.0, k);
-}
 half4 main(float2 fc) {
     float2 uv = (fc - 0.5 * uRes) / uRes.y;
     float asp = uRes.x / uRes.y;
@@ -90,14 +67,43 @@ half4 main(float2 fc) {
     float2 w = float2(fbm2(q + 0.10 * float2(c, s)), fbm2(q + float2(5.2, 1.3) + 0.10 * float2(-s, c)));
     float2 p = uv + 0.40 * (w - 0.5);
 
-    float2 a0 = float2((0.30 - 0.5) * asp, 0.62 - 0.5);
-    float2 a1 = float2((1.15 - 0.5) * asp, 0.20 - 0.5);
-    float2 b0 = float2((-0.12 - 0.5) * asp, 1.18 - 0.5);
-    float2 b1 = float2((0.72 - 0.5) * asp, 1.02 - 0.5);
-    float3 ra = ribbon(p, a0, a1, 0.12, 0.26);
-    float3 rb = ribbon(p, b0, b1, 0.22, 0.16);
+    float2 a0;
+    float2 a1;
+    float2 b0;
+    float2 b1;
+    float wa0;
+    float wa1;
+    float wb0;
+    float wb1;
+    float weightB;
+
+    if (uKind < 0.5) {
+        // TODAY: top-right bloom + bottom-left horizon sweep
+        a0 = float2((0.30 - 0.5) * asp, 0.62 - 0.5);
+        a1 = float2((1.15 - 0.5) * asp, 0.20 - 0.5);
+        b0 = float2((-0.12 - 0.5) * asp, 1.18 - 0.5);
+        b1 = float2((0.72 - 0.5) * asp, 1.02 - 0.5);
+        wa0 = 0.12; wa1 = 0.26; wb0 = 0.22; wb1 = 0.16; weightB = 0.85;
+    } else if (uKind < 1.5) {
+        // SPEND: opposing top-left & bottom-right outflow currents
+        a0 = float2((-0.14 - 0.5) * asp, 0.06 - 0.5);
+        a1 = float2((0.84 - 0.5) * asp, 0.16 - 0.5);
+        b0 = float2((0.22 - 0.5) * asp, 0.94 - 0.5);
+        b1 = float2((1.18 - 0.5) * asp, 0.84 - 0.5);
+        wa0 = 0.24; wa1 = 0.13; wb0 = 0.14; wb1 = 0.25; weightB = 0.92;
+    } else {
+        // SHIFTS: sweeping diagonal road ribbon + lower-right slipstream
+        a0 = float2((-0.14 - 0.5) * asp, 0.98 - 0.5);
+        a1 = float2((1.14 - 0.5) * asp, 0.06 - 0.5);
+        b0 = float2((0.50 - 0.5) * asp, 1.14 - 0.5);
+        b1 = float2((1.16 - 0.5) * asp, 0.66 - 0.5);
+        wa0 = 0.18; wa1 = 0.24; wb0 = 0.13; wb1 = 0.20; weightB = 0.78;
+    }
+
+    float3 ra = ribbon(p, a0, a1, wa0, wa1);
+    float3 rb = ribbon(p, b0, b1, wb0, wb1);
     float fa = clamp(prof(ra.x) * (0.72 + 0.38 * sin(3.14159 * ra.z)), 0.0, 1.0);
-    float fb = clamp(0.85 * prof(rb.x) * (0.80 + 0.20 * sin(3.14159 * rb.z)), 0.0, 1.0);
+    float fb = clamp(weightB * prof(rb.x) * (0.80 + 0.20 * sin(3.14159 * rb.z)), 0.0, 1.0);
     float f = 1.0 - (1.0 - fa) * (1.0 - fb);
 
     float streak = mix(rb.y, ra.y, fa / (fa + fb + 0.001));
@@ -151,14 +157,6 @@ actual fun PlatformBloom(kind: BloomKind, phase: Float, board: BakiBoardColors, 
             shader.setFloatUniform("uRes", size.width, size.height)
             shader.setFloatUniform("uTime", phase * 20f)
             shader.setFloatUniform("uKind", kind.ordinal.toFloat())
-            shader.setFloatUniform("uBase", board.face.red, board.face.green, board.face.blue)
-            // Cover-bloom spectrum only: violet -> acid green -> cyan -> white core.
-            shader.setFloatUniform("uA", 0.72f, 0.96f, 0.24f)
-            shader.setFloatUniform("uB", 0.18f, 0.88f, 1.00f)
-            shader.setFloatUniform("uC", 0.56f, 0.30f, 0.96f)
-            shader.setFloatUniform("uCore", 0.94f, 1.00f, 1.00f)
-            shader.setFloatUniform("uRed", 1.00f, 0.24f, 0.12f)
-            shader.setFloatUniform("uCyan", 0.28f, 1.00f, 0.94f)
             drawRect(brush = brush)
         }.onFailure {
             Log.e("BakiBloom", "AGSL draw failed", it)

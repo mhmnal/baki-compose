@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -126,7 +127,7 @@ fun RouteMap(
             // a faint veil keeps the paths readable over busy streets
             drawRect(scheme.surface.copy(alpha = 0.18f))
 
-            // routes: white casing then the colour, so lines read on any basemap
+            // routes: dark casing for bright strokes on light OSM tiles, white casing for dark strokes
             routes.forEach { mapRoute ->
                 val points = mapRoute.route.points
                 if (points.size < 2) return@forEach
@@ -137,9 +138,14 @@ fun RouteMap(
                     val q = proj.project(points[i])
                     path.lineTo(q.x, q.y)
                 }
+                val casing = if (mapRoute.color.luminance() > 0.45f) {
+                    Color(0xD9121614)
+                } else {
+                    Color.White.copy(alpha = 0.72f)
+                }
                 drawPath(
-                    path, Color.White.copy(alpha = 0.65f),
-                    style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    path, casing,
+                    style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
                 drawPath(
                     path, mapRoute.color,

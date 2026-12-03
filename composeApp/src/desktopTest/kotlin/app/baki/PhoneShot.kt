@@ -30,7 +30,7 @@ class PhoneShot {
 
     private val desktopViews = listOf(
         "overview", "entries", "shifts", "routes",
-        "compare", "year", "statement", "settings",
+        "compare", "year", "audit", "settings",
     )
 
     private val modes = listOf("dark", "light")

@@ -670,6 +670,13 @@ private fun AppContent(repo: BakiRepo) {
             initialNote = presetNote,
             settings = repo.store.settings,
             day = day,
+            lastOdometerKm = remember(repo.store) {
+                listOfNotNull(
+                    repo.store.entries.mapNotNull { it.odo?.takeIf { o -> o > 0 } }.maxOrNull(),
+                    repo.store.odometerReadings.map { it.km }.filter { it > 0 }.maxOrNull(),
+                    repo.store.shifts.mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }.maxOrNull(),
+                ).maxOrNull()
+            },
             onDismiss = { adding = 0; editingEntry = null; presetCat = null; presetAmount = null; presetNote = null },
             onSave = { type, cents, cat, note, date, odoAtFill ->
                 presetCat = null
@@ -786,7 +793,13 @@ private fun FirstRunCard(onOpenMore: () -> Unit) {
             hint = "Baki is empty and offline. Point it at the server in More → App, then enable writes.",
         )
         Spacer(Modifier.height(Space.s))
-        FilledTonalButton(onClick = onOpenMore) {
+        FilledTonalButton(
+            onClick = onOpenMore,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+        ) {
             Text("Open setup", style = MaterialTheme.typography.labelLargeEmphasized)
         }
     }
@@ -796,6 +809,7 @@ private fun FirstRunCard(onOpenMore: () -> Unit) {
 @Composable
 fun Header(repo: BakiRepo) {
     val status = repo.status
+    val scope = rememberCoroutineScope()
     val ink = when (status) {
         "synced" -> MaterialTheme.colorScheme.tertiary
         "offline" -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -824,6 +838,16 @@ fun Header(repo: BakiRepo) {
             shape = CircleShape,
             color = ink.copy(alpha = 0.13f),
             contentColor = ink,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(enabled = status != "syncing") {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    scope.launch { runCatching { repo.sync() } }
+                }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Sync now, currently $status"
+                },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1226,7 +1250,13 @@ private fun bakiFieldColors(): TextFieldColors {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LiveCard(repo: BakiRepo, live: LiveShift, onPayout: () -> Unit, onPayouts: () -> Unit = {}) {
+fun LiveCard(
+    repo: BakiRepo,
+    live: LiveShift,
+    onPayout: () -> Unit,
+    onPayouts: () -> Unit = {},
+    onQuickLog: (String) -> Unit = {},
+) {
     val scheme = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(nowMillis()) }
     var ending by remember { mutableStateOf(false) }
@@ -1340,9 +1370,13 @@ fun LiveCard(repo: BakiRepo, live: LiveShift, onPayout: () -> Unit, onPayouts: (
         }
     }
     Spacer(Modifier.height(Space.s))
+    val payoutButtonColors = ButtonDefaults.filledTonalButtonColors(
+        containerColor = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+    )
     if (largeText) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            FilledTonalButton(onClick = onPayout, modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = onPayout, modifier = Modifier.fillMaxWidth(), colors = payoutButtonColors) {
                 Text("Payout", style = MaterialTheme.typography.labelLargeEmphasized)
             }
             Button(
@@ -1363,7 +1397,7 @@ fun LiveCard(repo: BakiRepo, live: LiveShift, onPayout: () -> Unit, onPayouts: (
         }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            FilledTonalButton(onClick = onPayout, modifier = Modifier.weight(1f)) {
+            FilledTonalButton(onClick = onPayout, modifier = Modifier.weight(1f), colors = payoutButtonColors) {
                 Text("Payout", style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1, softWrap = false)
             }
             Button(
@@ -1381,6 +1415,38 @@ fun LiveCard(repo: BakiRepo, live: LiveShift, onPayout: () -> Unit, onPayouts: (
                 modifier = Modifier.weight(0.82f),
                 colors = ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.onErrorContainer),
             ) { Text(if (ending) "Ending…" else "End", style = MaterialTheme.typography.labelLargeEmphasized) }
+        }
+    }
+    if (!repo.readOnly) {
+        Spacer(Modifier.height(Space.s))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food").forEach { (catId, label) ->
+                Surface(
+                    shape = CircleShape,
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = Control.primary)
+                        .clip(CircleShape)
+                        .clickable {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            onQuickLog(catId)
+                        }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Quick log $catId"
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.s)) {
+                        Text(
+                            label,
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        )
+                    }
+                }
+            }
         }
     }
     }
@@ -1418,6 +1484,7 @@ internal fun MonthHeader(month: String, onChange: (String) -> Unit, subtitle: St
             Text(
                 monthLabel(month),
                 color = scheme.onSurface,
+                textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
             Text(subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
@@ -1527,9 +1594,10 @@ private fun SpendingScreen(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
-                    val usedCats = all.map { it.cat }.toSet()
-                    val chips = listOf("all" to "All") +
-                        cats.filter { it.id in usedCats || it.id == catFilter }.map { it.id to it.name }
+                    val usedCats = all.map { it.cat }.distinct()
+                    val knownChips = cats.filter { it.id in usedCats || it.id == catFilter }.map { it.id to it.name }
+                    val extraChips = usedCats.filter { id -> knownChips.none { it.first == id } }.map { id -> id to categoryLabel(repo.store, id) }
+                    val chips = listOf("all" to "All") + knownChips + extraChips
                     chips.forEach { (id, label) ->
                         val chipShape = morphChipShape(catFilter == id)
                         FilterChip(
@@ -2218,7 +2286,13 @@ private fun MoreScreen(
                     onClick = { repo.setServer(url, token) },
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                 ) { Text("Save & sync") }
-                FilledTonalButton(onClick = { scope.launch { repo.sync() } }) { Text("Sync now") }
+                FilledTonalButton(
+                    onClick = { scope.launch { repo.sync() } },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.primaryContainer,
+                        contentColor = scheme.onPrimaryContainer,
+                    ),
+                ) { Text("Sync now") }
             }
             TextButton(
                 onClick = {
@@ -2390,7 +2464,7 @@ private fun MoreScreen(
                 BlankLedger(
                     stamp = "NO BILLS",
                     title = "No bills loaded yet",
-                    hint = "Bills sync from the server. Tap Sync above if they stay empty.",
+                    hint = "Bills sync from the server. Tap the status pill above to sync.",
                 )
             } else {
                 val committedTotal = Bills.committed(repo.store, current)
@@ -2513,6 +2587,10 @@ private fun MoreScreen(
                             }
                         },
                         enabled = !repo.readOnly && net >= bill.amount,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = scheme.primaryContainer,
+                            contentColor = scheme.onPrimaryContainer,
+                        ),
                     ) { Text("Pay ${bill.name} · RM ${rm(bill.amount / 100.0)}") }
                 }
             }
@@ -3370,6 +3448,7 @@ private fun EntryDialog(
     initialCat: String? = null,
     initialAmount: String? = null,
     initialNote: String? = null,
+    lastOdometerKm: Int? = null,
     autoFocusAmount: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (String, Long, String, String, String, Int?) -> Unit,
@@ -3537,20 +3616,27 @@ private fun EntryDialog(
                 // fuel needs it for km/L; maintenance needs it to tie the service to the car
                 if (cat == "fuel" || cat == "maintenance" || odo.isNotEmpty()) {
                     val service = cat == "maintenance"
+                    val enteredOdo = odo.toIntOrNull()
                     OutlinedTextField(
                         value = odo,
                         onValueChange = { odo = it.filter { c -> c.isDigit() } },
                         label = {
                             Text(if (service) "Odometer at service (optional)" else "Odometer at fill-up (unlocks km/L)")
-                        }, singleLine = true,
+                        },
+                        placeholder = lastOdometerKm?.let { last -> { Text("last: $last km") } },
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(), colors = bakiFieldColors(),
                         supportingText = {
-                            Text(
-                                if (service) "Keeps the service tied to the car's mileage"
-                                else "Two fill-up readings unlock measured km/L",
-                                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                            )
+                            val hint = when {
+                                enteredOdo != null && lastOdometerKm != null && enteredOdo > lastOdometerKm ->
+                                    "+${enteredOdo - lastOdometerKm} km since last reading ($lastOdometerKm km)"
+                                lastOdometerKm != null ->
+                                    "Last recorded: $lastOdometerKm km · " + if (service) "ties service to mileage" else "two fill-ups unlock km/L"
+                                service -> "Keeps the service tied to the car's mileage"
+                                else -> "Two fill-up readings unlock measured km/L"
+                            }
+                            Text(hint, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         },
                     )
                 }
