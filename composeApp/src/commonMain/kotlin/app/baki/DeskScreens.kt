@@ -45,6 +45,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -262,7 +266,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
                     Spacer(Modifier.height(Space.s))
                     Text(
                         if (shifts.isEmpty()) "No shifts recorded this month."
-                        else "${days.size} active ${if (days.size == 1) "day" else "days"} recorded · read-only desk",
+                        else "${days.size} active ${if (days.size == 1) "day" else "days"} recorded",
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -379,8 +383,6 @@ private fun DeskLatestEntries(store: Store, entries: List<Entry>) {
                 letterSpacing = 1.4.sp,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )
-            Spacer(Modifier.weight(1f))
-            Text("read-only", color = scheme.tertiary, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
         }
         Spacer(Modifier.height(Space.s))
         Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
@@ -412,13 +414,21 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
     val points = remember(store, month, allTime) {
         if (allTime) allTimeRunningPoints(store) else monthRunningPoints(store, month)
     }
+    var hoveredIdx by remember(month, allTime) { mutableStateOf<Int?>(null) }
     val total = points.lastOrNull()?.total ?: 0L
+    val hoveredPoint = hoveredIdx?.let { points.getOrNull(it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         DeskLabel(if (allTime) "ALL-TIME RECORDED NET" else "RUNNING NET · ${monthLabel(month).uppercase()}")
         Spacer(Modifier.weight(1f))
         Text(
-            if (allTime) "${points.size} months" else "${points.size} days",
-            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+            hoveredPoint?.let { p ->
+                val lbl = if (allTime) monthLabel(p.label) else p.label.takeLast(5)
+                val sign = if (p.total < 0L) "−" else ""
+                "$lbl · ${sign}RM ${rm(kotlin.math.abs(p.total))}"
+            } ?: if (allTime) "${points.size} months" else "${points.size} days",
+            color = if (hoveredPoint != null) scheme.onSurface else scheme.onSurfaceVariant,
+            fontFamily = LocalBakiMono.current,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (hoveredPoint != null) FontWeight.SemiBold else FontWeight.Normal),
         )
     }
     Spacer(Modifier.height(Space.xs))
@@ -441,31 +451,95 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
         Text("No activity yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         return
     }
+    val minRm = minOf(0.0, points.minOf { it.total / 100.0 })
+    val maxRm = maxOf(0.0, points.maxOf { it.total / 100.0 })
+    val spanRm = maxOf(1.0, (maxRm - minRm) * 1.12)
     val chartDescription = "Running net chart, ${points.size} " +
         (if (allTime) "months" else "days") +
         ", from ${points.first().label} RM ${rm(points.first().total)} to ${points.last().label} RM ${rm(points.last().total)}"
-    Canvas(
-        Modifier.fillMaxWidth().height(150.dp).instrumentGrid(scheme.outlineVariant).semantics { contentDescription = chartDescription },
-    ) {
-        val topPad = 8.dp.toPx()
-        val zeroY = size.height * 0.78f
-        val usable = zeroY - topPad
-        val maxAbs = maxOf(1.0, points.maxOfOrNull { kotlin.math.abs(it.total) / 100.0 } ?: 1.0) * 1.06
-        val step = size.width / points.size.coerceAtLeast(1)
-        fun yFor(cents: Long): Float =
-            (zeroY - (cents / 100.0 / maxAbs * usable).toFloat()).coerceIn(topPad, zeroY)
-        val offsets = points.mapIndexed { i, p -> Offset((i + 0.5f) * step, yFor(p.total)) }
-        drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
-        val path = Path().apply {
-            moveTo(0f, zeroY)
-            offsets.forEach { lineTo(it.x, it.y) }
+    Box(Modifier.fillMaxWidth().height(150.dp)) {
+        Canvas(
+            Modifier.fillMaxSize().instrumentGrid(scheme.outlineVariant)
+                .pointerInput(points) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Move, PointerEventType.Press -> {
+                                    val x = event.changes.firstOrNull()?.position?.x ?: continue
+                                    val idx = (x / (size.width.toFloat() / points.size.coerceAtLeast(1)))
+                                        .toInt().coerceIn(0, points.lastIndex)
+                                    hoveredIdx = idx
+                                }
+                                PointerEventType.Exit -> hoveredIdx = null
+                            }
+                        }
+                    }
+                }
+                .semantics { contentDescription = chartDescription },
+        ) {
+            val topPad = 10.dp.toPx()
+            val bottomPad = 10.dp.toPx()
+            val plotH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+            val topVal = maxRm + (spanRm - (maxRm - minRm)) * 0.5
+            fun yFor(rmVal: Double): Float =
+                (topPad + ((topVal - rmVal) / spanRm * plotH).toFloat()).coerceIn(topPad, size.height - bottomPad)
+            val zeroY = yFor(0.0)
+            val step = size.width / points.size.coerceAtLeast(1)
+            val offsets = points.mapIndexed { i, p -> Offset((i + 0.5f) * step, yFor(p.total / 100.0)) }
+            drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
+            val area = Path().apply {
+                moveTo(0f, zeroY)
+                offsets.forEach { lineTo(it.x, it.y) }
+                lineTo(offsets.last().x, zeroY)
+                close()
+            }
+            drawPath(
+                area,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        (if (total < 0) scheme.error else scheme.primary).copy(alpha = 0.16f),
+                        Color.Transparent,
+                    ),
+                    startY = topPad,
+                    endY = size.height - bottomPad,
+                ),
+            )
+            val path = Path().apply {
+                moveTo(0f, zeroY)
+                offsets.forEach { lineTo(it.x, it.y) }
+            }
+            drawPath(path, if (total < 0) scheme.error else scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            hoveredIdx?.takeIf { it in offsets.indices }?.let { hi ->
+                val hp = offsets[hi]
+                drawLine(scheme.outline.copy(alpha = 0.55f), Offset(hp.x, topPad), Offset(hp.x, size.height - bottomPad), 1.dp.toPx())
+                drawCircle(scheme.primary, radius = 5.dp.toPx(), center = hp)
+                drawCircle(scheme.surface, radius = 2.dp.toPx(), center = hp)
+            }
+            val end = offsets.last()
+            val endColor = if (total < 0) scheme.error else scheme.primary
+            drawCircle(endColor, radius = 6.dp.toPx(), center = end)
+            drawCircle(scheme.surface, radius = 2.dp.toPx(), center = end)
+            drawCircle(endColor, radius = 8.dp.toPx(), center = end, style = Stroke(width = 1.dp.toPx()))
         }
-        drawPath(path, scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val end = offsets.last()
-        drawCircle(scheme.primary, radius = 6.dp.toPx(), center = end)
-        drawCircle(scheme.surface, radius = 2.dp.toPx(), center = end)
-        // Highlight the current total as the one meaningful point on the line.
-        drawCircle(if (total < 0) scheme.error else scheme.primary, radius = 8.dp.toPx(), center = end, style = Stroke(width = 1.dp.toPx()))
+        Column(
+            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                if (maxRm > 0.01) "+RM ${"%.0f".format(maxRm)}" else "0",
+                color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
+                fontFamily = LocalBakiMono.current,
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text(
+                if (minRm < -0.01) "−RM ${"%.0f".format(-minRm)}" else "0",
+                color = scheme.onSurfaceVariant.copy(alpha = 0.55f),
+                fontFamily = LocalBakiMono.current,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
     }
     Spacer(Modifier.height(Space.xs))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -530,12 +604,19 @@ internal fun DeskLedger(repo: BakiRepo, month: String) {
         }
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            OutlinedTextField(
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Filter notes or categories") },
+                leadingIcon = { Text("⌕", style = MaterialTheme.typography.titleMedium) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = scheme.surfaceContainerHigh,
+                    unfocusedContainerColor = scheme.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
                 modifier = Modifier.widthIn(max = 360.dp),
             )
         }
@@ -1360,14 +1441,8 @@ internal fun DeskSettings(repo: BakiRepo) {
                 selected = when (repo.config.themeMode) { "light" -> "Light"; "dark" -> "Dark"; else -> "Auto" },
                 onSelect = { repo.setThemeMode(it.lowercase()) },
             )
-            Spacer(Modifier.height(Space.m))
-            ConnectedChoiceGroup(
-                options = BakiEdition.entries.map { it.short },
-                selected = BakiEdition.from(repo.config.edition).short,
-                onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
-            )
             Spacer(Modifier.height(Space.xs))
-            Text(BakiEdition.from(repo.config.edition).label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text("Oat & Pine · fixed light and dark palettes.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
@@ -88,12 +87,24 @@ fun HoursHeatmap(store: Store) {
             }
         }
         Spacer(Modifier.height(Space.s))
-        val legend = if (scheme.surface.luminance() < 0.5f) {
-            "brighter = higher net · empty = not driven"
-        } else {
-            "darker = higher net · empty = not driven"
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
+            Text("Low", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            listOf(0f, 0.28f, 0.52f, 0.76f, 1f).forEach { step ->
+                Box(
+                    Modifier
+                        .size(width = 14.dp, height = 10.dp)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(
+                            if (step == 0f) scheme.surfaceContainerHigh
+                            else scheme.primary.copy(alpha = 0.15f + step * 0.85f),
+                        ),
+                )
+            }
+            Text("High · empty = off", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
-        Text(legend, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

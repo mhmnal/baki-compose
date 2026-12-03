@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
@@ -115,6 +117,23 @@ fun RouteMap(
             tileVersion // read so a tile arriving triggers a redraw
 
             // basemap
+            val darkBasemap = scheme.surface.luminance() < 0.5f
+            // Desaturated luminance inversion maps OSM tiles into calm roast-charcoal cartography
+            // without turning green parks into neon magenta.
+            val darkFilter = if (darkBasemap) {
+                ColorFilter.colorMatrix(
+                    ColorMatrix(
+                        floatArrayOf(
+                            -0.254f, -0.499f, -0.097f, 0f, 226f,
+                            -0.254f, -0.499f, -0.097f, 0f, 232f,
+                            -0.254f, -0.499f, -0.097f, 0f, 224f,
+                            0f, 0f, 0f, 1f, 0f,
+                        ),
+                    ),
+                )
+            } else {
+                null
+            }
             for ((z, x, y) in proj.visibleTiles()) {
                 val bitmap = TileCache.peek(z, x, y) ?: continue
                 val topLeft = proj.tileTopLeft(x, y)
@@ -122,10 +141,11 @@ fun RouteMap(
                     image = bitmap,
                     dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
                     dstSize = IntSize(257, 257), // 1 px overlap hides sub-pixel seams between tiles
+                    colorFilter = darkFilter,
                 )
             }
             // a faint veil keeps the paths readable over busy streets
-            drawRect(scheme.surface.copy(alpha = 0.18f))
+            drawRect(scheme.surface.copy(alpha = if (darkBasemap) 0.10f else 0.18f))
 
             // routes: dark casing for bright strokes on light OSM tiles, white casing for dark strokes
             routes.forEach { mapRoute ->

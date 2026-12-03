@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.93.0 · **Updated:** 2026-12-02
+**Canon version:** 0.95.0 · **Updated:** 2026-12-03
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
@@ -15,10 +15,12 @@ Every visible surface is one of these, or plain page.
 
 One per top-level money screen: Today, Spend, Shifts.
 
-- deep pine face `#0B331E`, warm paper ink `#F6F0E4`
+- Botanical Prism obsidian-pine face `#07110B`, warm paper ink `#F6F0E4`
+- Android API 33+: live AGSL prism ribbon (`TODAY`, `SPEND`, `SHIFTS` distinct geometries) ramping obsidian pine → deep forest → emerald → Baki lime `#DFF56A` → warm cream core `#FFF6DC`, with a calm legibility pocket behind the numeral and a subtle pocket behind the top-right seal
+- Desktop / fallback: soft multi-stop radial glow matching the same three `BloomKind` placements and palette
 - one 26 dp cut at the bottom-right
 - 6 dp lime `#DFF56A` board edge visible at the right and bottom
-- one debossed cream starburst seal, top-right
+- one debossed cream starburst seal (`SoftBurst`), top-right
 - no border, no blur, no shadow, no discs
 - only the primary number and the seal inside
 - no date, caption or secondary metric inside
@@ -33,7 +35,7 @@ Day ledger, Spend history, Shifts history, monthly statement, Week Close.
 
 - `surface` fill, bordered by a 1 px rule at 55%
 - 2–4 dp corners with shallow side notches
-- 5 dp offset pine shadow at 18%
+- 5 dp offset shadow: pine at 18% in light mode, true black at 52% in dark mode
 - dashed 1 px rules between entries
 - Plex Mono metadata and `/` receipt headers
 - at most one lime stamp per receipt
@@ -49,11 +51,12 @@ Charts, heatmaps, food fund, shift pay, route, data health, envelopes.
 - 16 dp radius
 - flat tinted surface: `surfaceContainerLow` / `surfaceContainerHigh`
 - no border, no shadow, no receipt lines
+- flat 6 dp accounting `LinearProgressIndicator` bars (never wavy)
 - readouts only
 - top-level `/` label uses Plex Mono; secondary labels are sentence-case sans
 - may contain an inline text trigger, never a primary button or form
 
-Ruled instrument: only the phone Month in Ink and desktop Running Net use the ledger grid.
+Ruled instrument: only active Month in Ink (phone) and Running Net (desktop) use the ledger grid; both carry right-aligned Y-axis RM ticks and translucent area fills, and sparse `CHART PENDING` omits the grid. HoursHeatmap uses a visual 5-swatch scale bar. RouteMap dark-tints OSM tiles in dark mode.
 
 ### Action — capture and control
 
@@ -73,20 +76,20 @@ Input should feel easy. Records should feel exact.
 
 ## Navigation
 
-- Phone: five-destination floating dock.
-- Desktop/tablet: plain rail; no numbering.
+- Phone: five-destination floating dock; active tab uses a calm rounded pill indicator (`CircleShape`, `primaryContainer`). `SoftBurst` is reserved strictly for the Brand Mark (Desktop rail / wide rail) and Cover Board seal.
+- Desktop/tablet: plain rail with `SoftBurst` brand mark and subtle keyboard shortcut footer (`Ctrl+1–8 · Ctrl+R sync`); no numbering.
 - Section labels use `PhoneSectionLabel` / `DeskLabel`: Plex Mono, uppercase, `/`, one line.
 - Day/month headers are open rows, not cards.
-- More navigation is an open row with a 4 dp square stamp.
+- More navigation uses the `Money | Work | App` tabs directly above content (no decorative hero banner).
 
 ## Type
 
-- Display: Archivo variable, tabular figures.
+- Display: Archivo variable, tight negative tracking and tabular figures (`tnum`) baked into `bakiTypography()`.
 - Body and UI: Archivo variable.
-- Labels and metadata: IBM Plex Mono, uppercase, tracked.
+- Labels and metadata: IBM Plex Mono (Regular, Medium, SemiBold mapped to Bold), uppercase, tracked.
 - No platform `Monospace`, no Roboto or system sans in the visual system.
 - Hero numerals remain the current Archivo width/weight composition.
-- Archivo Expanded is reserved for future display experiments; not body.
+- `archivo_expanded_800.ttf` removed (unused).
 
 Receipt grammar: `/ SECTION`, `01`, `■`, `RM … OUT`, `RM … NET`.
 
@@ -213,11 +216,9 @@ All Summary information sections use one plate:
 - 48 dp action tab, 16 dp rounded, filled primary
 - pine in light, mint in dark; cream/on-colour plus
 - the sixth slot of the bottom dock on phones; never floats over a record
-- seated in an 8 dp translucent moat (scrim at 18%), so content moves behind it
-- the moat carries a 1 px rim and inner shadow; no blur or refraction
-- the action tab has no drop shadow; the moat and rim carry the depth
-- the dock is flat: no elevation shadow; the moat is the depth cue
-- the moat is chrome and swallows taps; it never falls through to the ledger
+- seated in a solid 6 dp machined recessed socket (`surfaceContainerHighest` light / `surfaceContainerLowest` dark) with a 1 px rim — never transparent `BlendMode.Clear` cutting through scrolling text
+- the action tab has no drop shadow; the recessed socket and rim carry the depth
+- the dock carries a crisp 1 px hairline border (`outlineVariant` at 45%) and no drop shadow
 - shown on every tab; absent in read-only mode, during a live shift, or while a sheet is open
 - opens the action slip above the dock
 - no 96 dp expressive FAB
@@ -306,17 +307,13 @@ Four labels, four jobs:
 Today's target progress uses **operating net**. Desktop, exports, week close and Weekly Audit use
 the same `operatingMetrics` definition. Do not reintroduce a no-overhead display path.
 
-## Editions
+## Signature palette
 
-Four fixed editions, each with light and dark:
+One fixed signature identity with light, dark, and high-contrast variants:
 
-- **Oat & Pine** — lime edge, default
-- **Bone & Ink** — brass edge, oxblood attention
-- **Clay & Olive** — chalk edge, terracotta attention
-- **Slate & Brass** — brass edge, rust attention
+- **Oat & Pine** (light) / **Roast & Pine** (dark) — `#DFF56A` lime board edge, Botanical Prism obsidian-pine cover (`#07110B`).
 
-The board uses the edition face, ink and edge. Error/destructive remains a shared red family.
-Dynamic/wallpaper colour is fully removed; editions are fixed.
+Dynamic/wallpaper colour and alternate editions (`Bone & Ink`, `Clay & Olive`, `Slate & Brass`) are removed so every surface, shader ramp, and receipt is tuned to one cohesive identity. Error/destructive remains a shared red family.
 
 ## Desktop type
 

@@ -885,10 +885,11 @@ fun Header(repo: BakiRepo) {
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (repo.config.discreet) "◉" else "◎",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    if (repo.config.discreet) BakiIcons.VisibilityOff else BakiIcons.Visibility,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(IconSize.row),
                 )
             }
         }
@@ -2052,45 +2053,6 @@ private fun MoreTabs(selected: MoreTab, onSelect: (MoreTab) -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     )
 }
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun MoreHero(tab: MoreTab) {
-    val scheme = MaterialTheme.colorScheme
-    val (label, title, sub, icon) = when (tab) {
-        MoreTab.MONEY -> Quad("MONEY DESK", "Bills, statement, car", "The desk side of the ledger.", BakiIcons.Wallet)
-        MoreTab.SHIFT -> Quad("WORK KIT", "Payment QR & service", "Keep the car on the road.", BakiIcons.Car)
-        MoreTab.APP -> Quad("BAKI SETUP", "Sync & appearance", "Make Baki feel like yours.", BakiIcons.Phone)
-    }
-    val largeType = LocalDensity.current.fontScale >= 1.3f
-    if (largeType) {
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(44.dp).clip(InstrumentStampShape).background(scheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(IconSize.row)) }
-                Spacer(Modifier.width(Space.m))
-                PhoneSectionLabel(label, color = scheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(Space.xs))
-            Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    } else Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(44.dp).clip(InstrumentStampShape).background(scheme.primary),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(IconSize.row)) }
-        Spacer(Modifier.width(Space.m))
-        Column(Modifier.weight(1f)) {
-            PhoneSectionLabel(label, color = scheme.onSurfaceVariant)
-            Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -2200,9 +2162,7 @@ private fun MoreScreen(
     ) {
         // The More header and its tabs stay put; only the settings body scrolls.
         MoreTabs(moreTab, onSelect = { moreTab = it })
-        Spacer(Modifier.height(Space.s))
-        MoreHero(moreTab)
-        Spacer(Modifier.height(Space.s))
+        Spacer(Modifier.height(Space.m))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(moreScroll)) {
         if (moreTab == MoreTab.SHIFT) {
         SectionTitle("PAYMENT QR")
@@ -2225,6 +2185,45 @@ private fun MoreScreen(
         SectionTitle("VEHICLE WEAR")
         Spacer(Modifier.height(Space.s))
         VehicleWearCard(repo.store, onAddReading = { manualOdometerOpen = true })
+        Spacer(Modifier.height(Space.l))
+        SectionTitle("VEHICLE & TARGET")
+        Spacer(Modifier.height(Space.s))
+        val p = repo.store.settings.profit
+        Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
+            Text("RM ${rm(p.fuelPrice)}/L · ${"%.1f".format(p.kmPerLitre)} km/L · wear RM ${rm(p.wearPerKm)}/km",
+                color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
+            Text("target RM ${rm(p.targetRate)}/hr · avg ${"%.0f".format(p.avgSpeed)} km/h · cover RM ${rm(p.grabInsurance)}",
+                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
+            if (repo.store.settings.gpsCorrection != 1.0) {
+                Text("GPS correction ×${"%.2f".format(repo.store.settings.gpsCorrection)} (from your odometer)",
+                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
+            }
+            // real economy, measured from fill-ups that carry an odometer reading
+            measuredEconomy(repo.store)?.let { m ->
+                Spacer(Modifier.height(Space.s))
+                Text(
+                    "measured ${"%.1f".format(m.kml)} km/L over ${"%.0f".format(m.km)} km · ${m.fills} fills " +
+                        "(${m.from} → ${m.to}) · budget uses ${"%.2f".format(p.kmPerLitre)}",
+                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
+                if (kotlin.math.abs(m.kml - p.kmPerLitre) > 0.3) {
+                    TextButton(
+                        onClick = { scope.launch { repo.updateProfit(p.copy(kmPerLitre = m.kml)) } },
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            "Use ${"%.1f".format(m.kml)} km/L instead of ${"%.1f".format(p.kmPerLitre)}",
+                            color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
+                    }
+                }
+            }
+            Spacer(Modifier.height(Space.m))
+            Button(
+                onClick = { editingProfit = true },
+                enabled = !repo.readOnly,
+                colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
+                shape = CircleShape,
+            ) { Text("Edit costs") }
+        }
         if (manualOdometerOpen) {
             ManualOdometerDialog(
                 onSave = { date, km ->
@@ -2874,20 +2873,9 @@ private fun MoreScreen(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(Space.s))
-        Text(
-            "Edition",
-            color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        )
         Spacer(Modifier.height(Space.xs))
-        ConnectedChoiceGroup(
-            options = BakiEdition.entries.map { it.short },
-            selected = BakiEdition.from(repo.config.edition).short,
-            onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
-            modifier = Modifier.fillMaxWidth(),
-        )
         Text(
-            BakiEdition.from(repo.config.edition).label + " · fixed light and dark palettes.",
+            "Oat & Pine · fixed light and dark palettes.",
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(Space.s))
@@ -2913,44 +2901,6 @@ private fun MoreScreen(
         }
 
         if (moreTab == MoreTab.MONEY) {
-        SectionTitle("VEHICLE & TARGET")
-        Spacer(Modifier.height(Space.s))
-        val p = repo.store.settings.profit
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
-            Text("RM ${rm(p.fuelPrice)}/L · ${"%.1f".format(p.kmPerLitre)} km/L · wear RM ${rm(p.wearPerKm)}/km",
-                color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
-            Text("target RM ${rm(p.targetRate)}/hr · avg ${"%.0f".format(p.avgSpeed)} km/h · cover RM ${rm(p.grabInsurance)}",
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-            if (repo.store.settings.gpsCorrection != 1.0) {
-                Text("GPS correction ×${"%.2f".format(repo.store.settings.gpsCorrection)} (from your odometer)",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-            }
-            // real economy, measured from fill-ups that carry an odometer reading
-            measuredEconomy(repo.store)?.let { m ->
-                Spacer(Modifier.height(Space.s))
-                Text(
-                    "measured ${"%.1f".format(m.kml)} km/L over ${"%.0f".format(m.km)} km · ${m.fills} fills " +
-                        "(${m.from} → ${m.to}) · budget uses ${"%.2f".format(p.kmPerLitre)}",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-                if (kotlin.math.abs(m.kml - p.kmPerLitre) > 0.3) {
-                    TextButton(
-                        onClick = { scope.launch { repo.updateProfit(p.copy(kmPerLitre = m.kml)) } },
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Text(
-                            "Use ${"%.1f".format(m.kml)} km/L instead of ${"%.1f".format(p.kmPerLitre)}",
-                            color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
-                    }
-                }
-            }
-            Spacer(Modifier.height(Space.m))
-            Button(
-                onClick = { editingProfit = true },
-                enabled = !repo.readOnly,
-                colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
-                shape = CircleShape,
-            ) { Text("Edit costs") }
-        }
         SectionTitle("CATEGORIES")
         Spacer(Modifier.height(Space.s))
         CategoriesCard(repo, editable = !repo.readOnly)
@@ -2975,112 +2925,7 @@ private fun MoreScreen(
         }
 
         if (moreTab == MoreTab.APP) {
-        SectionTitle("ABOUT & DEVELOPER")
-        Spacer(Modifier.height(Space.s))
-        Text("Baki $APP_VERSION · the ledger stays yours.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        val healthWear = remember(repo.store) { odometerWear(repo.store) }
-        Text(
-            "Odometer coverage: ${healthWear.anchors} anchors / ${healthWear.intervals} intervals · last backup ${repo.config.lastBackupAt?.let { ago(nowMillis(), it) } ?: "never"} · last sync ${repo.lastSyncAt?.let { ago(nowMillis(), it) } ?: "never"}",
-            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-        )
-        TextButton(onClick = { diagnosticsOpen = !diagnosticsOpen }, contentPadding = PaddingValues(0.dp)) {
-            Text(if (diagnosticsOpen) "Hide diagnostics" else "Diagnostics & support", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-        }
-        if (diagnosticsOpen) {
-        Spacer(Modifier.height(Space.s))
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
-            val h = healthOf(repo)
-            val reliability = remember(diagnosticsOpen) { PlatformEffects.reliabilityStatus() }
-            var routeStats by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-            LaunchedEffect(h.entries, h.shifts) {
-                routeStats = runCatching { RouteStore.stats() }.getOrNull()
-            }
-            val now = nowMillis()
-            val rows = buildList {
-                add("Sync" to when {
-                    h.status == "syncing" -> "syncing…"
-                    h.lastSyncAt == null -> "${h.status} · never"
-                    else -> "${h.status} · ${ago(now, h.lastSyncAt)}"
-                })
-                add("Upload" to when {
-                    h.readOnly -> "read-only"
-                    h.pendingPush -> "pending — retries on next sync"
-                    h.lastPushAt == null -> "never"
-                    else -> "ok · ${ago(now, h.lastPushAt)}"
-                })
-                StoreHealth.loadError?.let { add("Local store" to it) }
-                StoreHealth.saveError?.let { add("Local save" to it) }
-                add("Outbox" to "${repo.outboxDepth()} entry operation(s)")
-                add("Notifications" to when {
-                    !reliability.notificationsAllowed -> "blocked — enable Baki notifications"
-                    reliability.notificationActive -> "allowed · live notification active"
-                    else -> "allowed · no live notification"
-                })
-                add("Battery" to if (reliability.batteryUnrestricted) "unrestricted"
-                    else "restricted — long shifts may be killed")
-                add("GPS" to when {
-                    h.tracker.provider.contains("desktop") -> "unavailable on desktop"
-                    h.tracker.provider == "—" || h.tracker.fixes == 0 ->
-                        "idle — tracking starts with a live shift"
-                    else -> "${h.tracker.provider} · ${h.tracker.fixes} fixes · " +
-                        "${h.tracker.rejected} rejected · ${ago(now, h.tracker.lastFixAt)}"
-                })
-                if (h.live != null) {
-                    val paused = isPaused(h.live)
-                    add("Live" to (if (paused) "paused" else "running") + " · ${"%.1f".format(h.live.km)} km · ${ago(now, h.live.start)}")
-                }
-                if (h.gpsCorrection != 1.0) add("Correction" to "×${"%.2f".format(h.gpsCorrection)}")
-                routeStats?.let { stats ->
-                    add(
-                        "Routes" to if (stats.first == 0) "none recorded"
-                        else "${stats.first} path(s) · ${stats.second} points",
-                    )
-                }
-            }
-            rows.forEachIndexed { index, (k, v) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = Space.s), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(k, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                    Text(v, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).padding(start = Space.m), textAlign = TextAlign.End)
-                }
-            }
-            if (!reliability.batteryUnrestricted) {
-                TextButton(onClick = { PlatformEffects.openBatterySettings() }, contentPadding = PaddingValues(0.dp)) {
-                    Text("Open battery settings", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                }
-            }
-            h.lastError?.let { err ->
-                Spacer(Modifier.height(Space.s))
-                Text("last error: $err", color = scheme.error, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
-            }
-            Spacer(Modifier.height(Space.m))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                val clipboard = LocalClipboardManager.current
-                TextButton(
-                    onClick = {
-                        val report = buildString {
-                            appendLine("Baki $APP_VERSION diagnostics")
-                            appendLine("status: ${h.status}")
-                            appendLine("sync: ${ago(now, h.lastSyncAt)}  upload: ${ago(now, h.lastPushAt)} pending=${h.pendingPush}")
-                            appendLine("notifications: allowed=${reliability.notificationsAllowed} active=${reliability.notificationActive}")
-                            appendLine("battery unrestricted=${reliability.batteryUnrestricted}")
-                            appendLine("gps: ${h.tracker.provider} fixes=${h.tracker.fixes} rejected=${h.tracker.rejected}")
-                            appendLine("live: ${if (h.live != null) "yes" else "no"}  correction=${h.gpsCorrection}")
-                            appendLine("records: ${h.entries} entries, ${h.shifts} shifts, readOnly=${h.readOnly}")
-                            appendLine("error: ${h.lastError ?: "none"}")
-                        }
-                        clipboard.setText(AnnotatedString(report))
-                    },
-                    contentPadding = PaddingValues(0.dp),
-                ) { Text("Copy report", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
-                TextButton(onClick = { scope.launch { repo.sync() } }, contentPadding = PaddingValues(0.dp)) {
-                    Text("Sync now", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                }
-            }
-        }
-        }
-        }
-
-        if (moreTab == MoreTab.APP) {
+        Spacer(Modifier.height(Space.l))
         SectionTitle("BACKUP")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
@@ -3213,6 +3058,110 @@ private fun MoreScreen(
         RowCard("Records", "${repo.store.entries.size} entries · ${repo.store.shifts.size} shifts", "", scheme.onSurfaceVariant)
         Spacer(Modifier.height(Space.s))
         RowCard("Status", repo.status, "", scheme.onSurfaceVariant)
+        Spacer(Modifier.height(Space.l))
+        SectionTitle("ABOUT & DEVELOPER")
+        Spacer(Modifier.height(Space.s))
+        Text("Baki $APP_VERSION · the ledger stays yours.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        val healthWear = remember(repo.store) { odometerWear(repo.store) }
+        Text(
+            "Odometer coverage: ${healthWear.anchors} anchors / ${healthWear.intervals} intervals · last backup ${repo.config.lastBackupAt?.let { ago(nowMillis(), it) } ?: "never"} · last sync ${repo.lastSyncAt?.let { ago(nowMillis(), it) } ?: "never"}",
+            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton(onClick = { diagnosticsOpen = !diagnosticsOpen }, contentPadding = PaddingValues(0.dp)) {
+            Text(if (diagnosticsOpen) "Hide diagnostics" else "Diagnostics & support", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+        }
+        if (diagnosticsOpen) {
+        Spacer(Modifier.height(Space.s))
+        Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
+            val h = healthOf(repo)
+            val reliability = remember(diagnosticsOpen) { PlatformEffects.reliabilityStatus() }
+            var routeStats by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+            LaunchedEffect(h.entries, h.shifts) {
+                routeStats = runCatching { RouteStore.stats() }.getOrNull()
+            }
+            val now = nowMillis()
+            val rows = buildList {
+                add("Sync" to when {
+                    h.status == "syncing" -> "syncing…"
+                    h.lastSyncAt == null -> "${h.status} · never"
+                    else -> "${h.status} · ${ago(now, h.lastSyncAt)}"
+                })
+                add("Upload" to when {
+                    h.readOnly -> "read-only"
+                    h.pendingPush -> "pending — retries on next sync"
+                    h.lastPushAt == null -> "never"
+                    else -> "ok · ${ago(now, h.lastPushAt)}"
+                })
+                StoreHealth.loadError?.let { add("Local store" to it) }
+                StoreHealth.saveError?.let { add("Local save" to it) }
+                add("Outbox" to "${repo.outboxDepth()} entry operation(s)")
+                add("Notifications" to when {
+                    !reliability.notificationsAllowed -> "blocked — enable Baki notifications"
+                    reliability.notificationActive -> "allowed · live notification active"
+                    else -> "allowed · no live notification"
+                })
+                add("Battery" to if (reliability.batteryUnrestricted) "unrestricted"
+                    else "restricted — long shifts may be killed")
+                add("GPS" to when {
+                    h.tracker.provider.contains("desktop") -> "unavailable on desktop"
+                    h.tracker.provider == "—" || h.tracker.fixes == 0 ->
+                        "idle — tracking starts with a live shift"
+                    else -> "${h.tracker.provider} · ${h.tracker.fixes} fixes · " +
+                        "${h.tracker.rejected} rejected · ${ago(now, h.tracker.lastFixAt)}"
+                })
+                if (h.live != null) {
+                    val paused = isPaused(h.live)
+                    add("Live" to (if (paused) "paused" else "running") + " · ${"%.1f".format(h.live.km)} km · ${ago(now, h.live.start)}")
+                }
+                if (h.gpsCorrection != 1.0) add("Correction" to "×${"%.2f".format(h.gpsCorrection)}")
+                routeStats?.let { stats ->
+                    add(
+                        "Routes" to if (stats.first == 0) "none recorded"
+                        else "${stats.first} path(s) · ${stats.second} points",
+                    )
+                }
+            }
+            rows.forEachIndexed { index, (k, v) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = Space.s), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(k, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Text(v, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).padding(start = Space.m), textAlign = TextAlign.End)
+                }
+            }
+            if (!reliability.batteryUnrestricted) {
+                TextButton(onClick = { PlatformEffects.openBatterySettings() }, contentPadding = PaddingValues(0.dp)) {
+                    Text("Open battery settings", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                }
+            }
+            h.lastError?.let { err ->
+                Spacer(Modifier.height(Space.s))
+                Text("last error: $err", color = scheme.error, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+            }
+            Spacer(Modifier.height(Space.m))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                val clipboard = LocalClipboardManager.current
+                TextButton(
+                    onClick = {
+                        val report = buildString {
+                            appendLine("Baki $APP_VERSION diagnostics")
+                            appendLine("status: ${h.status}")
+                            appendLine("sync: ${ago(now, h.lastSyncAt)}  upload: ${ago(now, h.lastPushAt)} pending=${h.pendingPush}")
+                            appendLine("notifications: allowed=${reliability.notificationsAllowed} active=${reliability.notificationActive}")
+                            appendLine("battery unrestricted=${reliability.batteryUnrestricted}")
+                            appendLine("gps: ${h.tracker.provider} fixes=${h.tracker.fixes} rejected=${h.tracker.rejected}")
+                            appendLine("live: ${if (h.live != null) "yes" else "no"}  correction=${h.gpsCorrection}")
+                            appendLine("records: ${h.entries} entries, ${h.shifts} shifts, readOnly=${h.readOnly}")
+                            appendLine("error: ${h.lastError ?: "none"}")
+                        }
+                        clipboard.setText(AnnotatedString(report))
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text("Copy report", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
+                TextButton(onClick = { scope.launch { repo.sync() } }, contentPadding = PaddingValues(0.dp)) {
+                    Text("Sync now", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                }
+            }
+        }
+        }
         }
         // keep the last card of every tab clear of the bottom bar / overlay
         Spacer(Modifier.height(188.dp))

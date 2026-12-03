@@ -49,15 +49,20 @@ fun BakiStamp(
         StampTone.Outline -> scheme.onSurfaceVariant
         StampTone.Pine -> scheme.onPrimary
     }
+    val reduceMotion = LocalReducedMotion.current
     var lastText by remember { mutableStateOf(text) }
     var lastTone by remember { mutableStateOf(tone) }
     val press = remember { Animatable(1f) }
-    LaunchedEffect(text, tone) {
+    LaunchedEffect(text, tone, reduceMotion) {
         if (text != lastText || tone != lastTone) {
             lastText = text
             lastTone = tone
-            press.snapTo(0.84f)
-            press.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 620f))
+            if (reduceMotion) {
+                press.snapTo(1f)
+            } else {
+                press.snapTo(0.84f)
+                press.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 620f))
+            }
         }
     }
     Surface(

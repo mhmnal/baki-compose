@@ -36,21 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Density
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -82,64 +73,48 @@ fun BakiBottomNavigation(
 ) {
     val scheme = MaterialTheme.colorScheme
     val hasAction = action != null
+    val isDark = scheme.surface.luminance() < 0.5f
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)) {
-        // The pill is drawn here so the action tab can sit in a genuinely transparent moat.
+        // Solid dock pill with a machined recessed socket around the docked action tab.
         Box(
             Modifier.matchParentSize()
-                .then(
-                    if (hasAction) {
-                        Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    } else {
-                        Modifier
-                    },
-                )
                 .drawBehind {
                     drawRoundRect(
                         color = scheme.surfaceContainerHigh,
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                     )
+                    drawRoundRect(
+                        color = scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f),
+                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
                     if (hasAction) {
                         val gap = ActionMoat.toPx()
                         val tab = 48.dp.toPx()
                         val inset = 14.dp.toPx()
-                        val moat = tab + gap * 2f
+                        val socket = tab + gap * 2f
                         val topLeft = Offset(
                             x = size.width - inset - tab - gap,
-                            y = (size.height - moat) / 2f,
+                            y = (size.height - socket) / 2f,
                         )
                         val radius = CornerRadius(ActionTabRadius.toPx() + gap, ActionTabRadius.toPx() + gap)
-                        // Clear the dock, then tint the window so content keeps moving behind it.
+                        val socketFill = if (isDark) scheme.surfaceContainerLowest else scheme.surfaceContainerHighest
                         drawRoundRect(
-                            color = Color.Transparent,
+                            color = socketFill,
                             topLeft = topLeft,
-                            size = Size(moat, moat),
-                            cornerRadius = radius,
-                            blendMode = BlendMode.Clear,
-                        )
-                        drawRoundRect(
-                            color = scheme.scrim.copy(alpha = ActionMoatTint),
-                            topLeft = topLeft,
-                            size = Size(moat, moat),
+                            size = Size(socket, socket),
                             cornerRadius = radius,
                         )
-                        // Recessed rim: a light top edge and a darker inner edge.
                         drawRoundRect(
-                            color = scheme.onSurface.copy(alpha = 0.22f),
+                            color = scheme.outline.copy(alpha = if (isDark) 0.28f else 0.22f),
                             topLeft = topLeft,
-                            size = Size(moat, moat),
+                            size = Size(socket, socket),
                             cornerRadius = radius,
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            color = scheme.scrim.copy(alpha = 0.24f),
-                            topLeft = Offset(topLeft.x + 1.dp.toPx(), topLeft.y + 1.dp.toPx()),
-                            size = Size(moat - 2.dp.toPx(), moat - 2.dp.toPx()),
-                            cornerRadius = CornerRadius(radius.x - 1.dp.toPx(), radius.y - 1.dp.toPx()),
                             style = Stroke(width = 1.dp.toPx()),
                         )
                     }
                 }
-                // The moat is chrome: a tap there must not reach the ledger behind it.
+                // The socket is chrome: a tap there must not reach the ledger behind it.
                 .pointerInput(hasAction) {
                     if (hasAction) detectTapGestures { }
                 },
@@ -201,16 +176,17 @@ private fun BottomItem(
     ) {
         Box(
             Modifier
-                .size(34.dp)
+                .width(46.dp)
+                .height(30.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(if (selected) MaterialShapes.SoftBurst.toShape() else CircleShape)
-                .background(if (selected) scheme.primary else ColorTransparent),
+                .clip(CircleShape)
+                .background(if (selected) scheme.primaryContainer else ColorTransparent),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                 modifier = Modifier.size(21.dp),
             )
         }
@@ -285,14 +261,20 @@ fun BakiWideNavigation(
             }
             if (showAdd) {
                 Spacer(Modifier.height(Space.s))
+                val addColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                )
                 if (expanded) {
                     FilledTonalButton(
                         onClick = onAdd,
+                        colors = addColors,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("+ Add spending", maxLines = 1, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
                 } else {
                     FilledTonalButton(
                         onClick = onAdd,
+                        colors = addColors,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     ) { Text("+", style = MaterialTheme.typography.titleLarge) }
@@ -342,14 +324,14 @@ private fun RailItem(
         Box(
             Modifier
                 .size(36.dp)
-                .clip(if (selected) MaterialShapes.SoftBurst.toShape() else CircleShape)
-                .background(if (selected) scheme.primary else ColorTransparent),
+                .clip(CircleShape)
+                .background(if (selected) scheme.primaryContainer else ColorTransparent),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )
         }

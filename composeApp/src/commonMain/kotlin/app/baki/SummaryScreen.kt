@@ -26,7 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -174,7 +174,7 @@ fun SummaryScreen(
             }
         }
         item {
-            InstrumentPlate("Net by hour", if (scheme.surface.luminance() < 0.5f) "brighter = higher" else "darker = higher") {
+            InstrumentPlate("Net by hour", "4h blocks") {
                 HoursHeatmap(store)
             }
         }
@@ -755,7 +755,7 @@ private fun StatementCover(
             style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
         )
         Spacer(Modifier.height(Space.xs))
-        EasedMoney(t.net, scheme.onSurface, MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
+        EasedMoney(t.net, scheme.onSurface, MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"))
         Surface(
             color = if (delta >= 0) Color(0xFFDFF56A) else scheme.errorContainer,
             contentColor = if (delta >= 0) Color(0xFF0B331E) else scheme.onErrorContainer,
@@ -829,7 +829,7 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
     val sparse = range == 7 && shown.count { it.active } <= 1
     if (sparse) {
         val activeDay = shown.firstOrNull { it.active }
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.xs).instrumentGrid(scheme.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
             if (LocalDensity.current.fontScale >= 1.3f) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     BakiStamp("CHART PENDING", tone = StampTone.Outline)
@@ -969,6 +969,20 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                     Offset((i + 0.5f) * step, (zeroY - (total / 100.0 / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad))
                 }
                 if (points.isNotEmpty()) {
+                    val fillPath = Path().apply {
+                        moveTo(0f, zeroY)
+                        points.forEach { lineTo(it.x, it.y) }
+                        lineTo(points.last().x, zeroY)
+                        close()
+                    }
+                    drawPath(
+                        fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(scheme.primary.copy(alpha = 0.16f), Color.Transparent),
+                            startY = topPad,
+                            endY = zeroY,
+                        ),
+                    )
                     val path = Path().apply {
                         moveTo(0f, zeroY)
                         points.forEach { lineTo(it.x, it.y) }
@@ -983,6 +997,31 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                         color = scheme.surface, radius = 2.dp.toPx(), center = end,
                     )
                 }
+            }
+        }
+        val axisMax = if (range == 7) {
+            if (targetPerDay > 0.01) maxOf(1.0, targetPerDay * 2.0) else maxOf(1.0, maxAbs)
+        } else {
+            maxOf(1.0, (runningPoints.maxOfOrNull { abs(it) / 100.0 } ?: 1.0) * 1.06)
+        }
+        if (anyActive) {
+            Column(
+                Modifier.align(Alignment.TopEnd).height(142.dp).padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    "+RM ${"%.0f".format(axisMax)}",
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Text(
+                    "0",
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
         if (!anyActive) {
@@ -1049,11 +1088,13 @@ private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Stor
                 Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.width(34.dp), textAlign = TextAlign.End)
             }
             Spacer(Modifier.height(Space.xs))
-            LinearWavyProgressIndicator(
+            LinearProgressIndicator(
                 progress = { share.toFloat().coerceIn(0.01f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 color = scheme.primary,
                 trackColor = scheme.surfaceContainerHigh,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
             )
             if (index != cats.lastIndex) {
                 Spacer(Modifier.height(Space.s))
@@ -1098,11 +1139,13 @@ private fun FundRow(
             }
         }
         Spacer(Modifier.height(Space.xs))
-        LinearWavyProgressIndicator(
+        LinearProgressIndicator(
             progress = { progress.toFloat() },
-            modifier = Modifier.fillMaxWidth().height(8.dp),
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
             color = if (fund.balance >= 0) scheme.onSurface else scheme.error,
             trackColor = scheme.surfaceContainerHigh,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
         )
         Spacer(Modifier.height(Space.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {

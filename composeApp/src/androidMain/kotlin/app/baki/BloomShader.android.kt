@@ -45,16 +45,17 @@ float prof(float x) {
     return k * sqrt(k);
 }
 float3 ramp(float t) {
-    float3 bg = float3(0.055, 0.059, 0.055);
-    float3 green = float3(0.169, 0.416, 0.118);
-    float3 coral = float3(0.941, 0.345, 0.290);
-    float3 violet = float3(0.482, 0.482, 0.969);
-    float3 ice = float3(0.769, 0.945, 1.0);
+    // Botanical prism: obsidian pine -> deep forest -> luminous emerald -> Baki lime -> warm cream core.
+    float3 bg = float3(0.027, 0.067, 0.043);
+    float3 forest = float3(0.043, 0.255, 0.145);
+    float3 emerald = float3(0.145, 0.565, 0.345);
+    float3 lime = float3(0.875, 0.961, 0.416);
+    float3 cream = float3(1.000, 0.965, 0.863);
     float3 c = bg * bg;
-    c = mix(c, green * green, smoothstep(0.05, 0.34, t));
-    c = mix(c, coral * coral, smoothstep(0.34, 0.50, t));
-    c = mix(c, violet * violet, smoothstep(0.52, 0.76, t));
-    c = mix(c, ice * ice, smoothstep(0.72, 0.95, t));
+    c = mix(c, forest * forest, smoothstep(0.04, 0.32, t));
+    c = mix(c, emerald * emerald, smoothstep(0.30, 0.56, t));
+    c = mix(c, lime * lime, smoothstep(0.54, 0.78, t));
+    c = mix(c, cream * cream, smoothstep(0.76, 0.96, t));
     return sqrt(c);
 }
 half4 main(float2 fc) {
@@ -110,15 +111,20 @@ half4 main(float2 fc) {
     float t = f + 0.35 * sin(4.5 * streak + 3.0 * w.x + phase) * f * (1.0 - f);
     t = clamp(t, 0.0, 0.93);
 
-    float2 numCentre = float2((0.46 - 0.5) * asp, 0.02);
-    float r = length((uv - numCentre) / float2(0.38 * asp, 0.31));
-    float keep = smoothstep(0.58, 1.12, r);
-    t = t * mix(0.22, 1.0, keep);
+    float2 numCentre = float2(0.0, 0.02);
+    float r = length((uv - numCentre) / float2(0.44 * asp, 0.32));
+    float keep = smoothstep(0.56, 1.12, r);
+    t = t * mix(0.20, 1.0, keep);
+
+    // Subtle pocket behind the top-right BakiSeal so its 30% outer halo always stays crisp.
+    float2 sealCentre = float2(0.40 * asp, -0.34);
+    float rs = length((uv - sealCentre) / float2(0.14 * asp, 0.20));
+    t = t * mix(0.62, 1.0, smoothstep(0.35, 1.05, rs));
     t = clamp(t, 0.0, 1.0);
 
-    float3 col = float3(ramp(clamp(t + 0.012, 0.0, 1.0)).r,
+    float3 col = float3(ramp(clamp(t + 0.014, 0.0, 1.0)).r,
                         ramp(t).g,
-                        ramp(clamp(t - 0.012, 0.0, 1.0)).b);
+                        ramp(clamp(t - 0.014, 0.0, 1.0)).b);
     float grain = hash(floor(fc / 2.0) + 17.0) - 0.5;
     col += grain * 0.08 * (1.0 - 0.5 * dot(col, float3(0.333)));
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);

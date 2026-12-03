@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -98,10 +99,15 @@ internal fun ReceiptCard(
         },
     ) {
         val paper = ReceiptShape()
+        val shadowInk = if (scheme.surface.luminance() < 0.5f) {
+            Color.Black.copy(alpha = 0.52f)
+        } else {
+            scheme.primary.copy(alpha = 0.18f)
+        }
         Box(
             Modifier.matchParentSize()
                 .offset(x = 5.dp, y = 5.dp)
-                .background(scheme.primary.copy(alpha = 0.18f), paper),
+                .background(shadowInk, paper),
         )
         Surface(
             modifier = Modifier.fillMaxWidth(),

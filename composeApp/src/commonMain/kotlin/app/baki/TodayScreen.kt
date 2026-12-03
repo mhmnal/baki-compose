@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -236,8 +235,10 @@ fun TodayScreen(
                     LinearProgressIndicator(
                         progress = { progress.toFloat() },
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                        color = if (progress >= 1.0) scheme.tertiary else scheme.primary,
+                        color = scheme.primary,
                         trackColor = scheme.surfaceContainerHigh,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
                     )
                 }
                 if (operating.shiftCount > 0) {
@@ -785,7 +786,6 @@ internal fun HeroAmount(
                 scaleX = appear.value
                 scaleY = appear.value
             }
-            .clip(BakiHeroShape)
             .semantics { contentDescription = "$description, RM ${rm(cents)}" },
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -929,11 +929,13 @@ private fun FoodStrip(food: DailyFood?, paidUntil: Long?, animate: Boolean = tru
                 CoverMark(cover != null, paidUntil)
             }
             Spacer(Modifier.height(Space.s))
-            LinearWavyProgressIndicator(
+            LinearProgressIndicator(
                 progress = { if (animate || target == 0f) fraction else target },
-                modifier = Modifier.fillMaxWidth().height(10.dp),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 color = if (food?.over == true) scheme.error else scheme.primary,
                 trackColor = scheme.surfaceContainerHigh,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
             )
         }
     }
@@ -942,15 +944,29 @@ private fun FoodStrip(food: DailyFood?, paidUntil: Long?, animate: Boolean = tru
 @Composable
 private fun CoverMark(active: Boolean, paidUntil: Long?) {
     val scheme = MaterialTheme.colorScheme
-    Text(
-        if (active) "✓" else "×",
-        color = if (active) scheme.tertiary else scheme.onSurfaceVariant,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.semantics {
             contentDescription = if (active) {
                 paidUntil?.let { "Cover active until ${clockOf(it)}" } ?: "Cover active"
             } else "Cover not active"
         },
-    )
+    ) {
+        Icon(
+            BakiIcons.Shield,
+            contentDescription = null,
+            tint = if (active) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.size(IconSize.inline),
+        )
+        if (active) {
+            Text(
+                "COVER",
+                color = scheme.primary,
+                fontFamily = LocalBakiMono.current,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+    }
 }
 

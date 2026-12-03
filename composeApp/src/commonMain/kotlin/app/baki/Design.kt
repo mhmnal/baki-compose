@@ -1,24 +1,13 @@
 package app.baki
 
-import androidx.graphics.shapes.rectangle
-
-import androidx.compose.material3.toPath
-
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
-
-
 import androidx.compose.foundation.layout.Arrangement
-
 import androidx.compose.foundation.layout.Row
-
 import androidx.compose.foundation.layout.PaddingValues
-
 import androidx.compose.material3.Typography
 import androidx.compose.foundation.shape.RoundedCornerShape
-
 import androidx.compose.material3.MaterialTheme
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -37,26 +26,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.toShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import baki_compose.composeapp.generated.resources.Res
-import baki_compose.composeapp.generated.resources.archivo_expanded_800
 import baki_compose.composeapp.generated.resources.archivo_variable
 import org.jetbrains.compose.resources.Font
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -108,15 +84,11 @@ val InstrumentShape = RoundedCornerShape(16.dp)
 /** Docked action tab: resting squircle radius, and the tighter press/open radius. */
 val ActionTabRadius = 16.dp
 val ActionTabPressedRadius = 22.dp
-/** Recessed window around the action tab; content stays visible through the tint. */
-val ActionMoat = 8.dp
-const val ActionMoatTint = 0.18f
+/** Recessed socket padding around the docked action tab. */
+val ActionMoat = 6.dp
 
 /** Square icon stamp for instruments and navigation, never for actions. */
 val InstrumentStampShape = RoundedCornerShape(4.dp)
-
-/** An open header: no card shape, no radius. */
-val OpenShape = RoundedCornerShape(0.dp)
 
 
 /** Keeps a long money total inside its column without flattening the hierarchy. */
@@ -202,66 +174,9 @@ fun ConnectedChoiceGroup(
     }
 }
 
-private val ChipSoftRect = androidx.graphics.shapes.RoundedPolygon.rectangle(
-    width = 1f,
-    height = 1f,
-    rounding = androidx.graphics.shapes.CornerRounding(radius = 0.18f),
-)
-private val ChipPill = androidx.graphics.shapes.RoundedPolygon.rectangle(
-    width = 1f,
-    height = 1f,
-    rounding = androidx.graphics.shapes.CornerRounding(radius = 0.5f),
-)
-
-/** Spring shape morph from a soft-cornered chip/badge to a pill. */
 /** One filter shape; selection is carried by fill and icon, not by changing geometry. */
 fun morphChipShape(selected: Boolean): androidx.compose.ui.graphics.Shape =
     RoundedCornerShape(24.dp)
-
-/** Morph between two normalized polygons using the expressive fast-spatial spring. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun rememberMorphShape(
-    from: androidx.graphics.shapes.RoundedPolygon,
-    to: androidx.graphics.shapes.RoundedPolygon,
-    atEnd: Boolean,
-    label: String,
-): androidx.compose.ui.graphics.Shape {
-    val progress by animateFloatAsState(
-        targetValue = if (atEnd) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = label,
-    )
-    val morph = remember(from, to) {
-        androidx.graphics.shapes.Morph(from.normalized(), to.normalized())
-    }
-    return remember(morph, progress) { MorphShape(morph, progress) }
-}
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-private class MorphShape(
-    private val morph: androidx.graphics.shapes.Morph,
-    private val progress: Float,
-) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(
-        size: androidx.compose.ui.geometry.Size,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        density: androidx.compose.ui.unit.Density,
-    ): androidx.compose.ui.graphics.Outline {
-        val path = androidx.compose.ui.graphics.Path()
-        morph.toPath(progress.coerceIn(0f, 1f), path)
-        val matrix = androidx.compose.ui.graphics.Matrix().apply { scale(size.width, size.height) }
-        path.transform(matrix)
-        val bounds = path.getBounds()
-        path.translate(
-            androidx.compose.ui.geometry.Offset(
-                size.width / 2f - bounds.center.x,
-                size.height / 2f - bounds.center.y,
-            ),
-        )
-        return androidx.compose.ui.graphics.Outline.Generic(path)
-    }
-}
 
 
 /** Shared nested scheme for content placed on a tinted card. Kept testable so card contrast cannot regress. */
@@ -380,7 +295,7 @@ internal fun PhoneSectionLabel(
         letterSpacing = 1.2.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        style = style.copy(fontWeight = FontWeight.Bold),
+        style = style.copy(fontWeight = FontWeight.SemiBold),
     )
 }
 

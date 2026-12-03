@@ -27,13 +27,9 @@ import baki_compose.composeapp.generated.resources.archivo_variable
 import baki_compose.composeapp.generated.resources.ibm_plex_mono_regular
 import baki_compose.composeapp.generated.resources.ibm_plex_mono_semibold
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 
-/** MD3 Expressive shape scale. */
-/** Cover is square by design; it is not a card. */
-val BakiHeroShape = RoundedCornerShape(0.dp)
-
-/** Cover is a brand material, not a theme surface: deep pine field with warm paper ink. */
-val BakiCover = androidx.compose.ui.graphics.Color(0xFF0B331E)
+/** Warm paper ink used on the dark cover board in both light and dark themes. */
 val BakiCoverInk = androidx.compose.ui.graphics.Color(0xFFF6F0E4)
 
 private val Md3Shapes = Shapes(
@@ -54,6 +50,7 @@ val LocalBakiMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace 
 private fun bakiMonoFamily(): FontFamily = FontFamily(
     Font(Res.font.ibm_plex_mono_regular, weight = FontWeight.Normal),
     Font(Res.font.ibm_plex_mono_semibold, weight = FontWeight.SemiBold),
+    Font(Res.font.ibm_plex_mono_semibold, weight = FontWeight.Bold),
 )
 
 @Composable
@@ -68,32 +65,30 @@ private fun bakiSansFamily(): FontFamily = FontFamily(
 private fun bakiTypography(sans: FontFamily): Typography {
     val b = Typography()
     return b.copy(
-        displayLarge = b.displayLarge.copy(fontFamily = sans),
-        displayMedium = b.displayMedium.copy(fontFamily = sans),
-        displaySmall = b.displaySmall.copy(fontFamily = sans),
-        headlineLarge = b.headlineLarge.copy(fontFamily = sans),
-        headlineMedium = b.headlineMedium.copy(fontFamily = sans),
-        headlineSmall = b.headlineSmall.copy(fontFamily = sans),
-        titleLarge = b.titleLarge.copy(fontFamily = sans),
+        displayLarge = b.displayLarge.copy(fontFamily = sans, letterSpacing = (-0.025).em, fontFeatureSettings = "tnum"),
+        displayMedium = b.displayMedium.copy(fontFamily = sans, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum"),
+        displaySmall = b.displaySmall.copy(fontFamily = sans, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineLarge = b.headlineLarge.copy(fontFamily = sans, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineMedium = b.headlineMedium.copy(fontFamily = sans, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+        headlineSmall = b.headlineSmall.copy(fontFamily = sans, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+        titleLarge = b.titleLarge.copy(fontFamily = sans, letterSpacing = (-0.005).em),
         titleMedium = b.titleMedium.copy(fontFamily = sans),
         titleSmall = b.titleSmall.copy(fontFamily = sans),
         bodyLarge = b.bodyLarge.copy(fontFamily = sans),
         bodyMedium = b.bodyMedium.copy(fontFamily = sans),
         bodySmall = b.bodySmall.copy(fontFamily = sans),
-        labelLarge = b.labelLarge.copy(fontFamily = sans),
-        labelMedium = b.labelMedium.copy(fontFamily = sans),
-        labelSmall = b.labelSmall.copy(fontFamily = sans),
+        labelLarge = b.labelLarge.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        labelMedium = b.labelMedium.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        labelSmall = b.labelSmall.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
     )
 }
 
+/** Single perfected signature edition; kept as an enum for config backward compatibility. */
 enum class BakiEdition(val id: String, val label: String, val short: String) {
-    OAT("oat", "Oat & Pine", "Oat"),
-    BONE("bone", "Bone & Ink", "Bone"),
-    CLAY("clay", "Clay & Olive", "Clay"),
-    SLATE("slate", "Slate & Brass", "Slate");
+    OAT("oat", "Oat & Pine", "Oat");
 
     companion object {
-        fun from(id: String?): BakiEdition = entries.firstOrNull { it.id == id } ?: OAT
+        fun from(id: String?): BakiEdition = OAT
     }
 }
 
@@ -106,80 +101,28 @@ data class BakiBloom(
     val cyan: androidx.compose.ui.graphics.Color,
 )
 
-private val OatBloom = BakiBloom(hex(0xFFDFF56A), hex(0xFF71F0C8), hex(0xFFFF6B4A), hex(0xFFF4FFD9), hex(0xFFFF3D2E), hex(0xFF37E6FF))
-private val BoneBloom = BakiBloom(hex(0xFFF2C66D), hex(0xFFA9E9F5), hex(0xFFFF6B5A), hex(0xFFFFF7E6), hex(0xFFFF4A3D), hex(0xFF67E8F9))
-private val ClayBloom = BakiBloom(hex(0xFFD7F26A), hex(0xFFF5B07A), hex(0xFFFF5F45), hex(0xFFFFF3D6), hex(0xFFFF4B36), hex(0xFF62E6D8))
-private val SlateBloom = BakiBloom(hex(0xFFCFF56A), hex(0xFF8FE9F2), hex(0xFFFF6B4A), hex(0xFFF4FFFF), hex(0xFFFF4A38), hex(0xFF3DDFFF))
+/** Botanical prism ink spectrum: emerald -> electric lime -> warm cream-gold core. */
+private val OatBloom = BakiBloom(
+    a = hex(0xFFDFF56A),
+    b = hex(0xFF1E7A46),
+    c = hex(0xFF56D49A),
+    core = hex(0xFFFFF6DC),
+    red = hex(0xFFE8B45A),
+    cyan = hex(0xFF7AF0C8),
+)
+
 data class BakiBoardColors(
     val face: androidx.compose.ui.graphics.Color,
     val ink: androidx.compose.ui.graphics.Color,
     val edge: androidx.compose.ui.graphics.Color,
     val bloom: BakiBloom = OatBloom,
 )
-val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(hex(0xFF080808), BakiCoverInk, hex(0xFFDFF56A), OatBloom) }
-
-private data class EditionPalette(
-    val page: androidx.compose.ui.graphics.Color,
-    val paper: androidx.compose.ui.graphics.Color,
-    val low: androidx.compose.ui.graphics.Color,
-    val high: androidx.compose.ui.graphics.Color,
-    val ink: androidx.compose.ui.graphics.Color,
-    val muted: androidx.compose.ui.graphics.Color,
-    val action: androidx.compose.ui.graphics.Color,
-    val actionInk: androidx.compose.ui.graphics.Color,
-    val actionContainer: androidx.compose.ui.graphics.Color,
-    val actionContainerInk: androidx.compose.ui.graphics.Color,
-    val attention: androidx.compose.ui.graphics.Color,
-    val attentionContainer: androidx.compose.ui.graphics.Color,
-    val attentionInk: androidx.compose.ui.graphics.Color,
-    val board: androidx.compose.ui.graphics.Color,
-    val boardInk: androidx.compose.ui.graphics.Color,
-    val edge: androidx.compose.ui.graphics.Color,
-)
+val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom) }
 
 private fun hex(v: Long) = androidx.compose.ui.graphics.Color(v)
-private val BONE_LIGHT = EditionPalette(hex(0xFFF2EEE4), hex(0xFFFBF7EE), hex(0xFFE9E2D4), hex(0xFFDED5C4), hex(0xFF1B1915), hex(0xFF5C554A), hex(0xFF1C1B18), hex(0xFFF7F1E4), hex(0xFFE4D4B4), hex(0xFF1C1B18), hex(0xFF8E3024), hex(0xFFF0D7D0), hex(0xFF3A0B03), hex(0xFF1C1B18), hex(0xFFF7F1E4), hex(0xFFC9A45C))
-private val BONE_DARK = EditionPalette(hex(0xFF141311), hex(0xFF1A1815), hex(0xFF211E1A), hex(0xFF2A251F), hex(0xFFF3EDE2), hex(0xFFCFC5B5), hex(0xFFD9B86B), hex(0xFF20160A), hex(0xFF3A2E1B), hex(0xFFF4E3BE), hex(0xFFF0A08B), hex(0xFF6B2418), hex(0xFFFFDAD0), hex(0xFF111110), hex(0xFFF3EDE2), hex(0xFFC9A45C))
-private val CLAY_LIGHT = EditionPalette(hex(0xFFF3EADF), hex(0xFFFBF5EB), hex(0xFFEADCCB), hex(0xFFDFCFB9), hex(0xFF241F18), hex(0xFF615548), hex(0xFF2C3A24), hex(0xFFF9F4E7), hex(0xFFD8CBB4), hex(0xFF2C3A24), hex(0xFFB44A2E), hex(0xFFF1D4C7), hex(0xFF3A1208), hex(0xFF2C3A24), hex(0xFFF9F4E7), hex(0xFFE7DFC9))
-private val CLAY_DARK = EditionPalette(hex(0xFF181512), hex(0xFF211B16), hex(0xFF2A221B), hex(0xFF342A20), hex(0xFFF3E9DD), hex(0xFFD4C5B4), hex(0xFFDCE6C7), hex(0xFF1E2817), hex(0xFF3D4B30), hex(0xFFE7DFC9), hex(0xFFE39A83), hex(0xFF5A2A1D), hex(0xFFFFDAD0), hex(0xFF354528), hex(0xFFF3E9DD), hex(0xFFE7DFC9))
-private val SLATE_LIGHT = EditionPalette(hex(0xFFEEF0EF), hex(0xFFFAF9F5), hex(0xFFE2E6E4), hex(0xFFD7DDDA), hex(0xFF18201F), hex(0xFF53615E), hex(0xFF1C2B31), hex(0xFFF2F5F2), hex(0xFFE4D4B4), hex(0xFF1C2B31), hex(0xFFC75A37), hex(0xFFF0D4CB), hex(0xFF3A1208), hex(0xFF1C2B31), hex(0xFFF2F5F2), hex(0xFFC9A45C))
-private val SLATE_DARK = EditionPalette(hex(0xFF101416), hex(0xFF181D20), hex(0xFF20272A), hex(0xFF293235), hex(0xFFEDF1EF), hex(0xFFC1CBC7), hex(0xFFE0C07A), hex(0xFF241A0A), hex(0xFF3A3020), hex(0xFFF5E4BE), hex(0xFFF09A82), hex(0xFF5A2519), hex(0xFFFFDAD0), hex(0xFF24373F), hex(0xFFEDF1EF), hex(0xFFC9A45C))
-
-private fun paletteFor(edition: BakiEdition, dark: Boolean): EditionPalette? = when (edition) {
-    BakiEdition.OAT -> null
-    BakiEdition.BONE -> if (dark) BONE_DARK else BONE_LIGHT
-    BakiEdition.CLAY -> if (dark) CLAY_DARK else CLAY_LIGHT
-    BakiEdition.SLATE -> if (dark) SLATE_DARK else SLATE_LIGHT
-}
-
-private fun boardFor(edition: BakiEdition, dark: Boolean): BakiBoardColors = when (edition) {
-    BakiEdition.OAT -> if (dark) BakiBoardColors(hex(0xFF080808), BakiCoverInk, hex(0xFFDFF56A), OatBloom) else BakiBoardColors(hex(0xFF080808), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
-    BakiEdition.BONE -> BakiBoardColors(hex(0xFF080808), hex(0xFFF7F1E4), hex(0xFFC9A45C), BoneBloom)
-    BakiEdition.CLAY -> BakiBoardColors(hex(0xFF080808), hex(0xFFF9F4E7), hex(0xFFE7DFC9), ClayBloom)
-    BakiEdition.SLATE -> BakiBoardColors(hex(0xFF080808), hex(0xFFF2F5F2), hex(0xFFC9A45C), SlateBloom)
-}
-
-private fun themed(base: ColorScheme, p: EditionPalette): ColorScheme = base.copy(
-    background = p.page, surface = p.paper,
-    onBackground = p.ink, onSurface = p.ink, onSurfaceVariant = p.muted,
-    surfaceVariant = p.high,
-    surfaceContainerLowest = p.paper,
-    surfaceContainerLow = p.low,
-    surfaceContainer = p.high,
-    surfaceContainerHigh = p.high,
-    surfaceContainerHighest = p.high,
-    primary = p.action, onPrimary = p.actionInk,
-    primaryContainer = p.actionContainer, onPrimaryContainer = p.actionContainerInk,
-    inversePrimary = p.edge,
-    secondary = p.attention, onSecondary = p.actionInk,
-    secondaryContainer = p.attentionContainer, onSecondaryContainer = p.attentionInk,
-    tertiary = p.edge, onTertiary = p.actionContainerInk,
-    tertiaryContainer = p.actionContainer, onTertiaryContainer = p.actionContainerInk,
-    surfaceTint = p.action,
-)
 
 /**
- * Baki's Roast & Pine signature is the default. Dynamic Material You remains an optional source.
+ * Baki's single signature identity: Oat & Pine (light) and Roast & Pine (dark), plus High Contrast.
  * MaterialTheme is the only design-token provider; there is no parallel palette.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -196,22 +139,13 @@ fun BakiTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val selected = BakiEdition.from(edition)
-    val palette = paletteFor(selected, dark)
-    val scheme = if (palette == null) {
-        if (highContrast) {
-            if (dark) BakiDarkHighContrast else BakiLightHighContrast
-        } else if (dark) BakiDarkColors else BakiLightColors
-    } else {
-        val base = when {
-            highContrast && dark -> BakiDarkHighContrast
-            highContrast -> BakiLightHighContrast
-            dark -> BakiDarkColors
-            else -> BakiLightColors
-        }
-        themed(base, palette)
+    val scheme = when {
+        highContrast && dark -> BakiDarkHighContrast
+        highContrast -> BakiLightHighContrast
+        dark -> BakiDarkColors
+        else -> BakiLightColors
     }
-    val board = boardFor(selected, dark)
+    val board = BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
     val sans = bakiSansFamily()
     val mono = bakiMonoFamily()
     val type = remember(sans) { bakiTypography(sans) }

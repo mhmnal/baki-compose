@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -132,6 +135,7 @@ fun DeskApp(repo: BakiRepo) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DeskRail(selected: DeskScreen, onSelect: (DeskScreen) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -142,7 +146,7 @@ private fun DeskRail(selected: DeskScreen, onSelect: (DeskScreen) -> Unit) {
     ) {
         Column(Modifier.fillMaxSize().padding(Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(scheme.primary))
+                Box(Modifier.size(24.dp).clip(MaterialShapes.SoftBurst.toShape()).background(scheme.primary))
                 Spacer(Modifier.width(Space.s))
                 Column {
                     Text("BAKI", color = scheme.onSurface, letterSpacing = 2.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
@@ -160,6 +164,8 @@ private fun DeskRail(selected: DeskScreen, onSelect: (DeskScreen) -> Unit) {
                     Text("READ-ONLY", color = scheme.tertiary, letterSpacing = 1.4.sp, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                     Spacer(Modifier.height(Space.xs))
                     Text("Ledger editing happens on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(Space.s))
+                    Text("Ctrl+1–8 · Ctrl+R", color = scheme.onSurfaceVariant.copy(alpha = 0.72f), fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

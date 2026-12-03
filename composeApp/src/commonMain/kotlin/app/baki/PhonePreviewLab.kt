@@ -75,10 +75,10 @@ fun PhonePreviewControls(repo: BakiRepo) {
                 },
                 onSelect = { repo.setThemeMode(it.lowercase()) },
             )
-            ConnectedChoiceGroup(
-                options = listOf("System", "Baki"),
-                selected = BakiEdition.from(repo.config.edition).short,
-                onSelect = { short -> BakiEdition.entries.first { it.short == short }.let { repo.setEdition(it.id) } },
+            Text(
+                "Oat & Pine · fixed light and dark palettes.",
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
