@@ -260,7 +260,7 @@ fun TodayScreen(
                         if (largeText) {
                             Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             RollingMoneyText(
-                                cents = totalNet,
+                                cents = cents(totalNet),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = scheme.onSurface,
                             )
@@ -281,7 +281,7 @@ fun TodayScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     RollingMoneyText(
-                                        cents = totalNet,
+                                        cents = cents(totalNet),
                                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                         color = scheme.onSurface,
                                     )
