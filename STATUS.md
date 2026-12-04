@@ -1,5 +1,15 @@
 # Baki — current status
 
+## Post-release audit — 0.100.0
+
+- `master`, `handoff/0.94-seal` and their origins are all at `6bb7c56`.
+- Phone: all five tabs inspected; per-tab palettes and five-digit Shifts render.
+- Desktop: 0.100.0 installed; dark/light previews rendered. Live Year/Compare,
+  Settings and hover tilt remain a QA task.
+- APK signature verified with the release key; SHA-256 matches `a802e72c…`.
+- Release preflight was rechecked and passed; no release-script defect found.
+- Backlog triage: [docs/BACKLOG_TRIAGE.md](docs/BACKLOG_TRIAGE.md).
+
 ## Release — 0.100.0 (2026-12-05)
 
 | | |

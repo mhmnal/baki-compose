@@ -233,6 +233,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 
 ## Next work
 
-1. Merge `handoff/0.94-seal` into `master` when ready.
-2. Keep R8 and packaging inside the capped services.
-3. No known release-blocking issue in 0.100.0.
+1. Keep `master` and `handoff/0.94-seal` aligned; no unreleased source.
+2. Research the envelope + reserve consolidation and migration shape.
+3. Keep JSON-engine removal deferred until clean-install restore is proven.
+4. No known release-blocking issue in 0.100.0.

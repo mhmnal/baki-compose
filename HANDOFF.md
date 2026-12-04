@@ -26,5 +26,6 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 
 ## First task
 
-**Merge `handoff/0.94-seal` into `master`, then verify the branch is clean and no
-unreleased source is left behind.**
+**No release is pending. `master` and `handoff/0.94-seal` are aligned at the 0.100.0
+release. Next is envelope/reserve research and migration design; do not remove the
+JSON engine or existing envelope balances.**
