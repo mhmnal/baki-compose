@@ -157,17 +157,16 @@ fun odometerWear(store: Store): OdometerWear {
 }
 
 @Composable
-fun VehicleWearCard(store: Store, modifier: Modifier = Modifier, onAddReading: (() -> Unit)? = null) {
+fun VehicleWearCard(
+    store: Store,
+    modifier: Modifier = Modifier,
+    embedded: Boolean = false,
+    onAddReading: (() -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val wear = remember(store) { odometerWear(store) }
-    Surface(
-        modifier = modifier.fillMaxWidth().semantics {
-            contentDescription = "Odometer wear, work and personal distance"
-        },
-        shape = InstrumentShape,
-        color = scheme.surfaceContainerLow,
-    ) {
-        Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    val body: @Composable () -> Unit = {
+        Column(Modifier.padding(if (embedded) 0.dp else Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("/ ODOMETER WEAR", color = scheme.primary, fontFamily = LocalBakiMono.current, letterSpacing = 1.2.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
                 Text("${wear.anchors} anchors", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
@@ -230,6 +229,21 @@ fun VehicleWearCard(store: Store, modifier: Modifier = Modifier, onAddReading: (
                 }
             }
         }
+    }
+    if (embedded) {
+        androidx.compose.foundation.layout.Box(
+            modifier.fillMaxWidth().semantics {
+                contentDescription = "Odometer wear, work and personal distance"
+            },
+        ) { body() }
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth().semantics {
+                contentDescription = "Odometer wear, work and personal distance"
+            },
+            shape = InstrumentShape,
+            color = scheme.surfaceContainerLow,
+        ) { body() }
     }
 }
 

@@ -1846,8 +1846,6 @@ internal fun DeskYear(
         }
         Spacer(Modifier.height(Space.m))
         Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
-        Spacer(Modifier.height(Space.m))
-        VehicleWearCard(store, Modifier.fillMaxWidth())
         if (topCats.isNotEmpty()) {
             Spacer(Modifier.height(Space.s))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {

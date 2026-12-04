@@ -2424,68 +2424,69 @@ private fun MoreScreen(
         Spacer(Modifier.height(Space.s))
         PaymentQrSection()
         Spacer(Modifier.height(Space.l))
-        SectionTitle("SERVICE")
+        SectionTitle("VEHICLE")
         Spacer(Modifier.height(Space.s))
-        ServiceCard(
-            repo,
-            onSetTarget = { serviceTargetOpen = true },
-            onResetBaseline = { serviceBaselineOpen = true },
-            onAddService = onAddService,
-        )
-        Spacer(Modifier.height(Space.l))
-        SectionTitle("VEHICLE ECONOMY")
-        Spacer(Modifier.height(Space.s))
-        VehicleEconomyCard(
-            repo.store,
-            onUseKml = { measured ->
-                scope.launch {
-                    repo.updateProfit(repo.store.settings.profit.copy(kmPerLitre = measured))
-                    ActionFeedback.show("Updated km/L to ${"%.1f".format(measured)}")
-                }
-            },
-        )
-        Spacer(Modifier.height(Space.l))
-        SectionTitle("VEHICLE WEAR")
-        Spacer(Modifier.height(Space.s))
-        VehicleWearCard(repo.store, onAddReading = { manualOdometerOpen = true })
-        Spacer(Modifier.height(Space.l))
-        SectionTitle("VEHICLE & TARGET")
-        Spacer(Modifier.height(Space.s))
-        val p = repo.store.settings.profit
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
-            Text("RM ${rm(p.fuelPrice)}/L · ${"%.1f".format(p.kmPerLitre)} km/L · wear RM ${rm(p.wearPerKm)}/km",
-                color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
-            Text("target RM ${rm(p.targetRate)}/hr · avg ${"%.0f".format(p.avgSpeed)} km/h · cover RM ${rm(p.grabInsurance)}",
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-            if (repo.store.settings.gpsCorrection != 1.0) {
-                Text("GPS correction ×${"%.2f".format(repo.store.settings.gpsCorrection)} (from your odometer)",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-            }
-            // real economy, measured from fill-ups that carry an odometer reading
-            measuredEconomy(repo.store)?.let { m ->
-                Spacer(Modifier.height(Space.s))
-                Text(
-                    "measured ${"%.1f".format(m.kml)} km/L over ${"%.0f".format(m.km)} km · ${m.fills} fills " +
-                        "(${m.from} → ${m.to}) · budget uses ${"%.2f".format(p.kmPerLitre)}",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
-                if (kotlin.math.abs(m.kml - p.kmPerLitre) > 0.3) {
-                    TextButton(
-                        onClick = { scope.launch { repo.updateProfit(p.copy(kmPerLitre = m.kml)) } },
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
+        Surface(
+            shape = InstrumentShape,
+            color = scheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                ServiceCard(
+                    repo,
+                    onSetTarget = { serviceTargetOpen = true },
+                    onResetBaseline = { serviceBaselineOpen = true },
+                    onAddService = onAddService,
+                )
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                VehicleEconomyCard(
+                    repo.store,
+                    embedded = true,
+                    onUseKml = { measured ->
+                        scope.launch {
+                            repo.updateProfit(repo.store.settings.profit.copy(kmPerLitre = measured))
+                            ActionFeedback.show("Updated km/L to ${"%.1f".format(measured)}")
+                        }
+                    },
+                )
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                VehicleWearCard(repo.store, embedded = true, onAddReading = { manualOdometerOpen = true })
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                val p = repo.store.settings.profit
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(
+                        "/ RATES & TARGET",
+                        color = scheme.primary,
+                        fontFamily = LocalBakiMono.current,
+                        letterSpacing = 1.2.sp,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        "RM ${rm(p.fuelPrice)}/L · ${"%.1f".format(p.kmPerLitre)} km/L · wear RM ${rm(p.wearPerKm)}/km",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        "target RM ${rm(p.targetRate)}/hr · avg ${"%.0f".format(p.avgSpeed)} km/h · cover RM ${rm(p.grabInsurance)}",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (repo.store.settings.gpsCorrection != 1.0) {
                         Text(
-                            "Use ${"%.1f".format(m.kml)} km/L instead of ${"%.1f".format(p.kmPerLitre)}",
-                            color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
+                            "GPS correction ×${"%.2f".format(repo.store.settings.gpsCorrection)} (from your odometer)",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
+                    Spacer(Modifier.height(Space.xs))
+                    Button(
+                        onClick = { editingProfit = true },
+                        enabled = !repo.readOnly,
+                        colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
+                        shape = CircleShape,
+                    ) { Text("Edit costs") }
                 }
             }
-            Spacer(Modifier.height(Space.m))
-            Button(
-                onClick = { editingProfit = true },
-                enabled = !repo.readOnly,
-                colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
-                shape = CircleShape,
-            ) { Text("Edit costs") }
         }
         if (manualOdometerOpen) {
             ManualOdometerDialog(
