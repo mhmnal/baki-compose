@@ -1403,7 +1403,7 @@ internal fun DeskRoutes(
 // ---------------------------------------------------------------------------
 
 @Composable
-internal fun DeskCompare(repo: BakiRepo, month: String) {
+internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = false) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
     var a by remember(month) { mutableStateOf(month) }
@@ -1418,7 +1418,10 @@ internal fun DeskCompare(repo: BakiRepo, month: String) {
             Triple(categoryLabel(store, id), ca, cb)
         }.sortedByDescending { kotlin.math.max(it.second, it.third) }.take(6)
     }
-    Box(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s), contentAlignment = Alignment.TopCenter) {
+    Box(
+        Modifier.fillMaxSize().padding(horizontal = if (embedded) 0.dp else Space.xl, vertical = if (embedded) 0.dp else Space.s),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(
@@ -1730,6 +1733,8 @@ internal fun DeskYear(
     month: String,
     year: Int,
     onYear: (Int) -> Unit,
+    subTab: String = "year",
+    onSubTab: (String) -> Unit = {},
     nav: DeskNavigator,
     onOpenMonth: (String) -> Unit = {},
 ) {
@@ -1772,19 +1777,20 @@ internal fun DeskYear(
 
     Column(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            Text(
-                "/ 01  YEAR",
-                color = scheme.primary,
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.4.sp,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            )
+            DeskFilter("Year", subTab == "year") { onSubTab("year") }
+            DeskFilter("Compare", subTab == "compare") { onSubTab("compare") }
             Spacer(Modifier.weight(1f))
-            DeskArrow("‹", "Previous year") { onYear(year - 1) }
-            Text(year.toString(), color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            DeskArrow("›", "Next year") { onYear(year + 1) }
+            if (subTab == "year") {
+                DeskArrow("‹", "Previous year") { onYear(year - 1) }
+                Text(year.toString(), color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                DeskArrow("›", "Next year") { onYear(year + 1) }
+            }
         }
         Spacer(Modifier.height(Space.s))
+        if (subTab == "compare") {
+            DeskCompare(repo, month, embedded = true)
+            return
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1.2f)) {
                 DeskLabel("$year AT A GLANCE")
