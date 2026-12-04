@@ -2,15 +2,15 @@
 
 Read [STATUS.md](STATUS.md) first for current release, data and pending installs. Read [DESIGN_LAW.md](DESIGN_LAW.md) before changing visual surfaces. Use [docs/DESIGN_DOCS.md](docs/DESIGN_DOCS.md) to tell current canon from historical design notes.
 
-## Current handoff — 4 December 2026
+## Current handoff — 5 December 2026
 
 ```text
-Version       0.100.0
-Code          310
-Tests         275 green
-R8 APK        dist/baki-compose-0.100.0.apk (17,766,125 bytes, signed, published on /dl)
-Phone         0.100.0 R8 installed (code 310); AGSL active
-Desktop       0.100.0 installed at ~/.local/opt/baki
+Version       0.100.1
+Code          311
+Tests         274 green
+R8 APK        dist/baki-compose-0.100.1.apk (17,766,125 bytes, signed, published on /dl)
+Phone         0.100.1 R8 installed (code 311); AGSL active
+Desktop       0.100.1 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -236,4 +236,4 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 1. Keep `master` and `handoff/0.94-seal` aligned; no unreleased source.
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
-4. No known release-blocking issue in 0.100.0.
+4. No known release-blocking issue in 0.100.1.

@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.100.1 (2026-12-05)
+
+| | |
+|---|---|
+| Version | **0.100.1** |
+| versionCode | **311** |
+| APK | `dist/baki-compose-0.100.1.apk` · R8 · 16.94 MB (`17,766,125` bytes) |
+| SHA-256 | `6f23313c79c9aef42c1e390c2f3a3f67f6bf51e53f450a3b41ebc6dd4cc0db05` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.100.1.apk`) |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.100.1 R8 installed** (code 311); AGSL active; eye control removed |
+| Desktop | **0.100.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Removed the unused discreet hide-amounts mode, its `Ctrl+H` shortcut,
+  stored config field, header controls and `PrivacyTest`.
+
 ## Post-release audit — 0.100.0
+
 
 - `master`, `handoff/0.94-seal` and their origins are all at `6bb7c56`.
 - Phone: all five tabs inspected; per-tab palettes and five-digit Shifts render.
