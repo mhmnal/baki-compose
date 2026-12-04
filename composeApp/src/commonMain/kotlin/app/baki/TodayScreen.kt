@@ -820,7 +820,7 @@ internal fun HeroAmount(
             val top = (size.height - int.size.height * scaleY) / 2f
             val intBaseline = int.getLineBaseline(0)
             val visualBaseline = top + intBaseline * scaleY
-            val currencyTop = visualBaseline - currency.getLineBaseline(0)
+            val currencyTop = if (whole.length >= 4) 12.dp.toPx() else visualBaseline - currency.getLineBaseline(0)
             val currencyLeft = if (negative) {
                 edge + ((signWidth - currency.size.width) / 2f).coerceAtLeast(0f)
             } else edge

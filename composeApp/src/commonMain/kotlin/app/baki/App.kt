@@ -1114,7 +1114,7 @@ private fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind.
                 currencyFontFamily = archivoVariableFontFamily(350, 112f),
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
                 ink = board.ink,
-                decimalInk = board.ink.copy(alpha = 0.94f),
+                decimalInk = board.ink,
                 largeText = false,
                 height = 180.dp,
                 description = label.lowercase(),
