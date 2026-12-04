@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.98.1 (2026-12-04)
+
+| | |
+|---|---|
+| Version | **0.98.1** |
+| versionCode | **307** |
+| APK | `dist/baki-compose-0.98.1.apk` · R8 · 16.94 MB (`17,766,125` bytes) |
+| SHA-256 | `71a11f38944c07fc2779c619bccb9b95104dc5022a1a992930670b506f8a072a` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.98.1.apk`) |
+| Tests | **275 recorded green** |
+| Phone | **0.98.1 R8 installed** (code 307); logcat `BakiBloom: AGSL active` |
+| Desktop | **0.98.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Reactive AGSL and Skiko Botanical Prism shader pass across phone and desktop.
+
 ## Release — 0.98.0 (2026-12-04)
+
 
 | | |
 |---|---|
