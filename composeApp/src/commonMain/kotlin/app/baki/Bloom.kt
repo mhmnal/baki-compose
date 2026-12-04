@@ -31,6 +31,7 @@ fun CoverBloom(
     modifier: Modifier = Modifier,
     mood: BloomMood = BloomMood.NORMAL,
     interactiveTilt: Boolean = true,
+    hoverTilt: Offset = Offset.Zero,
 ) {
     val board = LocalBakiBoard.current
     val reduced = LocalReducedMotion.current
@@ -48,7 +49,8 @@ fun CoverBloom(
             }
         }
     }
-    val tilt = rememberPlatformTilt(enabled = interactiveTilt && !frozen)
+    val platformTilt = rememberPlatformTilt(enabled = interactiveTilt && !frozen)
+    val tilt = if (platformTilt != Offset.Zero) platformTilt else if (interactiveTilt && !frozen) hoverTilt else Offset.Zero
     val semanticBoard = boardFor(kind, mood).copy(ink = board.ink)
     PlatformBloom(kind, phase, semanticBoard, modifier, tilt = tilt, mood = mood)
 }

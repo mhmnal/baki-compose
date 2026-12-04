@@ -298,21 +298,26 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         Text("Copy summary", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
                 }
+                val coverMood = if (t.net < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+                BakiCoverBoard(
+                    modifier = Modifier.fillMaxWidth(),
+                    bloom = BloomKind.TODAY,
+                    mood = coverMood,
+                ) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xl)) {
+                        EasedMoney(
+                            cents = t.net,
+                            color = LocalBakiBoard.current.ink,
+                            style = MaterialTheme.typography.displayLarge,
+                        )
+                    }
+                    BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+                }
+                Spacer(Modifier.height(Space.m))
                 ReceiptCard(
                     reduceMotion = LocalReducedMotion.current,
                     modifier = Modifier,
                 ) {
-                    FoilSecurityStrip(
-                        leading = monthLabel(month).uppercase(),
-                        trailing = "${shifts.size} SHIFTS · ${"%.1f".format(hours)}H",
-                        mood = if (t.net < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL,
-                    )
-                    Spacer(Modifier.height(Space.m))
-                    DeskMoney(
-                        "RM ${rm(t.net)}",
-                        if (t.net < 0) scheme.error else scheme.onSurface,
-                        MaterialTheme.typography.displayLarge,
-                    )
                     Text(
                         "in RM ${rm(t.income)} · out RM ${rm(t.expense)} · ${t.entryCount} entries",
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
@@ -1800,6 +1805,12 @@ internal fun DeskYear(
                 DeskCompare(repo, month, embedded = true)
             } else {
                 Column(Modifier.fillMaxSize()) {
+                    FoilSecurityStrip(
+                        leading = "$year ANNUAL LEDGER",
+                        trailing = "${yearShifts.size} SHIFTS · ${"%.1f".format(yearShifts.sumOf { it.hours })}H",
+                        mood = if (net < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL,
+                    )
+                    Spacer(Modifier.height(Space.m))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1.2f)) {
                             DeskLabel("$year AT A GLANCE")

@@ -31,8 +31,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
@@ -41,8 +43,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -159,6 +164,41 @@ fun BakiSeal(
     )
 }
 
+@Composable
+private fun rememberHoverTilt(enabled: Boolean): Pair<Modifier, Offset> {
+    val reduceMotion = LocalReducedMotion.current
+    var rawTilt by remember { mutableStateOf(Offset.Zero) }
+    val smoothTilt by animateOffsetAsState(
+        targetValue = if (enabled && !reduceMotion) rawTilt else Offset.Zero,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 220f),
+        label = "hoverTilt",
+    )
+    val mod = if (!enabled || reduceMotion) {
+        Modifier
+    } else {
+        Modifier.pointerInput(enabled) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    when (event.type) {
+                        PointerEventType.Move, PointerEventType.Enter -> {
+                            val pos = event.changes.firstOrNull()?.position
+                            if (pos != null && size.width > 0 && size.height > 0) {
+                                val nx = ((pos.x / size.width.toFloat()) * 2f - 1f).coerceIn(-1f, 1f)
+                                val ny = ((pos.y / size.height.toFloat()) * 2f - 1f).coerceIn(-1f, 1f)
+                                rawTilt = Offset(nx, ny)
+                            }
+                        }
+                        PointerEventType.Exit -> rawTilt = Offset.Zero
+                        else -> {}
+                    }
+                }
+            }
+        }
+    }
+    return mod to smoothTilt
+}
+
 /** Cut-corner pine board with one lime board edge showing at the right and bottom. */
 @Composable
 fun BakiCoverBoard(
@@ -185,14 +225,15 @@ fun BakiCoverBoard(
         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.CoverEdgeMs),
         label = "coverBoardEdge",
     )
+    val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
     Box(modifier) {
         val shape = CoverShape(cut)
         Box(
             Modifier.matchParentSize().offset(edgeOffset.dp, edgeOffset.dp)
                 .clip(shape).background(board.edge),
         )
-        Box(Modifier.fillMaxWidth().clip(shape).background(board.face)) {
-            CoverBloom(bloom, Modifier.matchParentSize(), mood = mood)
+        Box(Modifier.fillMaxWidth().clip(shape).background(board.face).then(hoverMod)) {
+            CoverBloom(bloom, Modifier.matchParentSize(), mood = mood, hoverTilt = hoverTilt)
             content()
         }
     }
@@ -206,17 +247,25 @@ fun FoilSecurityStrip(
     modifier: Modifier = Modifier,
     mood: BloomMood = BloomMood.NORMAL,
 ) {
-    val board = LocalBakiBoard.current
+    val board = boardFor(BloomKind.STRIP, mood).copy(ink = LocalBakiBoard.current.ink)
     val shape = CoverShape(12.dp)
+    val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
     Box(
         modifier
             .fillMaxWidth()
             .height(40.dp)
             .clip(shape)
-            .background(board.face),
+            .background(board.face)
+            .then(hoverMod),
         contentAlignment = Alignment.Center,
     ) {
-        CoverBloom(BloomKind.STRIP, Modifier.matchParentSize(), mood = mood, interactiveTilt = false)
+        CoverBloom(
+            BloomKind.STRIP,
+            Modifier.matchParentSize(),
+            mood = mood,
+            interactiveTilt = true,
+            hoverTilt = hoverTilt,
+        )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.m),
             horizontalArrangement = Arrangement.SpaceBetween,
