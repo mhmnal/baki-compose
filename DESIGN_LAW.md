@@ -105,7 +105,7 @@ Receipt grammar: `/ SECTION`, `01`, `■`, `RM … OUT`, `RM … NET`.
 | instrument high | `surfaceContainerHigh` `#EFE6D9` |
 | second tint | `surfaceContainerHighest` `#E8DED1` |
 | ink | `onSurface` `#1B1712` |
-| pine | `primary` `#0B331E` |
+| pine | `primary` (deep pine) |
 | cover ink | `#F6F0E4` |
 | lime | `#DFF56A` |
 | mint | `primaryContainer` `#CBEAD5` |
@@ -126,7 +126,7 @@ Receipt grammar: `/ SECTION`, `01`, `■`, `RM … OUT`, `RM … NET`.
 | mint | `primary` `#A7E8BD` |
 | rust | `secondaryContainer` `#7A2D18` |
 
-The cover stays `#0B331E` with `#F6F0E4` ink in both themes.
+The cover stays deep pine (`BakiBoard`) with `#F6F0E4` ink in both themes.
 
 ### Accent rules
 
@@ -183,7 +183,7 @@ A surface may have either a border plus offset shadow, or soft tinted elevation.
 - more than six lines in a day/date group switches to compact receipts
 - compact rows: 48 dp minimum, 28 dp stamp, body-medium title, label-small metadata
 - compact never engages above 1.3× font scale
-- Today’s bottom inset is measured dock + 128 dp, clearing the 96 dp FAB
+- Today’s bottom inset clears the floating navigation dock and quick-add FAB
 - no record hides behind the floating action at the end of the page
 
 ## Desktop

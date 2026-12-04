@@ -8,8 +8,8 @@ actual object PlatformEffects {
     /** Write the statement, then hand it to the default browser: Ctrl/⌘+P gives a clean PDF. */
     actual fun printStatement(html: String) {
         runCatching {
-            val dir = java.io.File(System.getProperty("java.io.tmpdir"), "scheme").apply { mkdirs() }
-            val file = java.io.File(dir, "scheme-statement-${todayStamp()}.html")
+            val dir = java.io.File(System.getProperty("java.io.tmpdir"), "baki").apply { mkdirs() }
+            val file = java.io.File(dir, "baki-statement-${todayStamp()}.html")
             file.writeText(html)
             if (java.awt.Desktop.isDesktopSupported()) {
                 java.awt.Desktop.getDesktop().browse(file.toURI())

@@ -51,10 +51,46 @@ class Wave34ParityTest {
         )
         val csv = exportCsv(store)
         val header = csv.lines().first()
-        assertTrue(header.contains("incentive_rm,tolls_rm,tolls_reimbursed,grab_fee_rm,fuel_est_rm,wear_est_rm,odo_start,odo_end"), header)
+        assertTrue(header.contains("incentive_rm,tolls_rm,tolls_reimbursed,grab_fee_rm,fuel_est_rm,wear_est_rm,odo_start,odo_end,overhead_rm"), header)
         val row = csv.lines()[1]
         assertTrue(row.contains(",15.00,6.00,true,2.00,"), row)
-        assertTrue(row.endsWith(",10000.0,10080.0"), row)
+        assertTrue(row.contains(",10000.0,10080.0,"), row)
+    }
+
+    @Test
+    fun annualCsvAndStatementHtmlIncludeOverheadAndCostBreakdown() {
+        val store = Store(
+            shifts = listOf(
+                Shift(id = "s1", date = "2026-11-10", start = "08:00", hours = 4.0, km = 80.0, gross = 12_000),
+            ),
+            entries = listOf(
+                Entry(id = "e1", date = "2026-11-10", type = "expense", cat = "fuel", amount = 3_500),
+            ),
+            settings = Settings(cats = Cats(catsOut = listOf(Cat("fuel", "Fuel", "gas")))),
+        )
+        val aCsv = annualCsv(store, 2026)
+        assertTrue(aCsv.lines().first().endsWith(",overhead_rm"), aCsv.lines().first())
+        val html = statementHtml(store, "2026-11")
+        assertTrue(html.contains("SHIFT COST BREAKDOWN"), html)
+        assertTrue(html.contains("SPEND BY CATEGORY"), html)
+        assertTrue(html.contains("tabular-nums"), html)
+    }
+
+    @Test
+    fun monthCostScopesToSelectedMonth() {
+        val store = Store(
+            shifts = listOf(
+                Shift(id = "s1", date = "2026-10-10", start = "08:00", hours = 4.0, km = 100.0, gross = 10_000),
+                Shift(id = "s2", date = "2026-11-10", start = "08:00", hours = 4.0, km = 50.0, gross = 8_000),
+            ),
+            entries = listOf(
+                Entry(id = "e1", date = "2026-10-12", type = "expense", cat = "fuel", amount = 4_000),
+            ),
+        )
+        val oct = monthCost(store, "2026-10")
+        val nov = monthCost(store, "2026-11")
+        assertTrue(oct.km > nov.km, "Expected 2026-10 km (${oct.km}) > 2026-11 km (${nov.km})")
+        assertTrue(oct.running > nov.running, "Expected running cost scoped to month")
     }
 
     @Test

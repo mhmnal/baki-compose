@@ -33,6 +33,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,12 +59,13 @@ fun HoursHeatmap(store: Store) {
     val days = listOf("M", "T", "W", "T", "F", "S", "S")
     val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
     var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var hovered by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Spacer(Modifier.width(Space.l))
             listOf("00", "04", "08", "12", "16", "20").forEach {
-                Text(it, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium )
+                Text(it, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.height(3.dp))
@@ -71,7 +76,7 @@ fun HoursHeatmap(store: Store) {
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(days[d], color = scheme.onSurfaceVariant, modifier = Modifier.width(Space.l), style = MaterialTheme.typography.bodyMedium )
+                Text(days[d], color = scheme.onSurfaceVariant, modifier = Modifier.width(Space.l), style = MaterialTheme.typography.labelSmall)
                 for (b in 0..5) {
                     val cell = blocks.firstOrNull { it.day == d && it.block == b }
                     val rate = cell?.rate ?: 0.0
@@ -80,6 +85,11 @@ fun HoursHeatmap(store: Store) {
                     val start = "%02d:00".format(b * 4)
                     val end = "%02d:00".format((b + 1) * 4)
                     val isSel = selected == (d to b)
+                    val cellInter = remember { MutableInteractionSource() }
+                    val isHov by cellInter.collectIsHoveredAsState()
+                    LaunchedEffect(isHov) {
+                        if (isHov) hovered = d to b else if (hovered == (d to b)) hovered = null
+                    }
                     val blockDescription = if (has) {
                         "${dayNames[d]} $start–$end, RM ${rm((rate * 100.0).roundToLong())} per hour"
                     } else {
@@ -90,7 +100,8 @@ fun HoursHeatmap(store: Store) {
                             .clip(if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                             .background(if (has) scheme.primary.copy(alpha = 0.15f + fraction * 0.85f) else scheme.surfaceContainerHigh)
                             .then(if (isSel) Modifier.border(1.5.dp, scheme.onSurface, if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall) else Modifier)
-                            .clickable {
+                            .hoverable(cellInter)
+                            .clickable(interactionSource = cellInter, indication = androidx.compose.foundation.LocalIndication.current) {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 selected = if (isSel) null else (d to b)
                             }
@@ -119,14 +130,15 @@ fun HoursHeatmap(store: Store) {
             }
             Text("High · empty = off", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
+        val active = selected ?: hovered
         androidx.compose.animation.AnimatedVisibility(
-            visible = selected != null,
+            visible = active != null,
             enter = androidx.compose.animation.fadeIn(BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs)) +
                 androidx.compose.animation.expandVertically(BakiMotion.tweenOrSnap(180)),
             exit = androidx.compose.animation.fadeOut(BakiMotion.tweenOrSnap(120)) +
                 androidx.compose.animation.shrinkVertically(BakiMotion.tweenOrSnap(150)),
         ) {
-        selected?.let { (d, b) ->
+        active?.let { (d, b) ->
             val cell = blocks.firstOrNull { it.day == d && it.block == b }
             val start = "%02d:00".format(b * 4)
             val end = "%02d:00".format((b + 1) * 4)

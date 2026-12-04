@@ -31,6 +31,7 @@ import kotlin.math.roundToLong
 fun VehicleEconomyCard(
     store: Store,
     modifier: Modifier = Modifier,
+    month: String = todayIso().take(7),
     onUseKml: ((Double) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -41,7 +42,6 @@ fun VehicleEconomyCard(
     val odometerFills = remember(store) {
         store.entries.count { isFuelCat(it.cat) }
     }
-    val month = todayIso().take(7)
     val currentCost = remember(store, month) { monthCost(store, month) }
     val series = remember(store, month) {
         monthCostSeries(store, month, 4).filter { it.km > 0.01 }

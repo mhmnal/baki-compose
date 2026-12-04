@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +77,12 @@ fun RouteMap(
     routes: List<MapRoute>,
     modifier: Modifier = Modifier,
     showAttribution: Boolean = true,
+    interactive: Boolean = false,
+    speedHeat: Boolean = false,
+    activeFraction: Float? = null,
+    zoomScale: Float = 1f,
+    panOffset: Offset = Offset.Zero,
+    onZoomPanChange: ((scale: Float, pan: Offset) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // subscribe to the tile cache so newly arrived tiles redraw the canvas
@@ -112,11 +123,45 @@ fun RouteMap(
         }
 
         val boardFace = LocalBakiBoard.current.face
-        Canvas(Modifier.fillMaxSize()) {
+        val interactionMod = if (interactive && onZoomPanChange != null) {
+            Modifier
+                .pointerInput(zoomScale, panOffset) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        onZoomPanChange(zoomScale, panOffset + dragAmount)
+                    }
+                }
+                .pointerInput(zoomScale, panOffset) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Scroll) {
+                                val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                if (delta != 0f) {
+                                    val factor = if (delta < 0f) 1.15f else 1f / 1.15f
+                                    val next = (zoomScale * factor).coerceIn(1f, 6f)
+                                    val nextPan = if (next <= 1.01f) Offset.Zero else panOffset
+                                    onZoomPanChange(next, nextPan)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    }
+                }
+        } else {
+            Modifier
+        }
+        Canvas(Modifier.fillMaxSize().then(interactionMod)) {
             val proj = projection ?: return@Canvas
             @Suppress("UNUSED_EXPRESSION")
             tileVersion // read so a tile arriving triggers a redraw
 
+            withTransform({
+                if (zoomScale != 1f || panOffset != Offset.Zero) {
+                    translate(panOffset.x, panOffset.y)
+                    scale(zoomScale, zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
+                }
+            }) {
             // basemap
             val darkBasemap = scheme.surface.luminance() < 0.5f
             // Desaturated luminance inversion maps OSM tiles into calm roast-charcoal cartography
@@ -182,10 +227,22 @@ fun RouteMap(
                     path, casing,
                     style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
-                drawPath(
-                    path, mapRoute.color,
-                    style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
+                if (speedHeat) {
+                    val strokeW = 4.5.dp.toPx()
+                    for (i in 1 until projected.size) {
+                        val kmh = (points[i].speed * 3.6).toFloat().coerceIn(0f, 80f)
+                        val segColor = when {
+                            kmh < 25f -> lerp(Color(0xFFD94A38), Color(0xFFF5B82E), (kmh / 25f).coerceIn(0f, 1f))
+                            else -> lerp(Color(0xFFF5B82E), Color(0xFF4EC96F), ((kmh - 25f) / 35f).coerceIn(0f, 1f))
+                        }
+                        drawLine(segColor, projected[i - 1], projected[i], strokeWidth = strokeW, cap = StrokeCap.Round)
+                    }
+                } else {
+                    drawPath(
+                        path, mapRoute.color,
+                        style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
                 // Subtle directional chevrons along the route so round-trips show travel direction.
                 var sinceChevron = chevronSpacing * 0.5f
                 for (i in 1 until projected.size) {
@@ -223,6 +280,18 @@ fun RouteMap(
                 mapRoute.route.end?.let {
                     drawEndpoint(proj.project(it), mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
                 }
+            }
+
+            if (activeFraction != null) {
+                val primaryPoints = routes.firstOrNull()?.route?.points.orEmpty()
+                if (primaryPoints.size >= 2) {
+                    val idx = (activeFraction.coerceIn(0f, 1f) * (primaryPoints.size - 1)).roundToInt()
+                    val pos = proj.project(primaryPoints[idx])
+                    drawCircle(scheme.primary.copy(alpha = 0.25f), radius = 14.dp.toPx(), center = pos)
+                    drawCircle(boardFace, radius = 8.dp.toPx(), center = pos)
+                    drawCircle(scheme.primary, radius = 5.5.dp.toPx(), center = pos)
+                }
+            }
             }
 
             if (showAttribution) {
