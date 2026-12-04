@@ -1403,8 +1403,9 @@ fun LiveCard(
     val netCents = (net * 100).toLong()
     val accent = if (onBreak) scheme.secondary else scheme.primary
 
-    val board = LocalBakiBoard.current
-    val liveAccent = if (onBreak) scheme.secondary else board.edge
+    val liveMood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL
+    val board = boardFor(BloomKind.LIVE, liveMood)
+    val liveAccent = board.edge
     val inkMuted = board.ink.copy(alpha = 0.74f)
     Column(Modifier.fillMaxWidth()) {
     BakiCoverBoard(

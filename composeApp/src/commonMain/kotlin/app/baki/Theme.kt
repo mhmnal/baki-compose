@@ -123,6 +123,27 @@ private val OatBloom = BakiBloom(
     core = hex(0xFFFFF6DC),
 )
 
+private val CopperBloom = BakiBloom(
+    a = hex(0xFFF4A968),
+    b = hex(0xFFA84222),
+    c = hex(0xFFE8734A),
+    core = hex(0xFFFFF4E0),
+)
+
+private val PetrolBloom = BakiBloom(
+    a = hex(0xFF6AE8D5),
+    b = hex(0xFF146B78),
+    c = hex(0xFF38C9B8),
+    core = hex(0xFFFCF9E8),
+)
+
+private val AmberPausedBloom = BakiBloom(
+    a = hex(0xFFEBC86E),
+    b = hex(0xFF5E4A24),
+    c = hex(0xFFD1A44B),
+    core = hex(0xFFF6F0E4),
+)
+
 data class BakiBoardColors(
     val face: androidx.compose.ui.graphics.Color,
     val ink: androidx.compose.ui.graphics.Color,
@@ -130,6 +151,15 @@ data class BakiBoardColors(
     val bloom: BakiBloom = OatBloom,
 )
 val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom) }
+
+fun boardFor(kind: BloomKind, mood: BloomMood = BloomMood.NORMAL): BakiBoardColors = when {
+    mood == BloomMood.PAUSED -> BakiBoardColors(hex(0xFF141009), BakiCoverInk, hex(0xFFEBC86E), AmberPausedBloom)
+    mood == BloomMood.NEGATIVE -> BakiBoardColors(hex(0xFF150B09), BakiCoverInk, hex(0xFFE88A6B), CopperBloom)
+    kind == BloomKind.SPEND -> BakiBoardColors(hex(0xFF150A07), BakiCoverInk, hex(0xFFF49C74), CopperBloom)
+    kind == BloomKind.SHIFTS -> BakiBoardColors(hex(0xFF051216), BakiCoverInk, hex(0xFF6AE8D5), PetrolBloom)
+    mood == BloomMood.TARGET_HIT -> BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFF2EA6B), OatBloom)
+    else -> BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
+}
 
 private fun hex(v: Long) = androidx.compose.ui.graphics.Color(v)
 

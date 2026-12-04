@@ -54,23 +54,59 @@ float prof(float x) {
     float k = 1.0 / (1.0 + x * x);
     return k * sqrt(k);
 }
-float3 ramp(float t, float mood) {
-    // Botanical prism: obsidian pine -> deep forest -> luminous emerald -> Baki lime -> warm cream core.
-    float3 bg = float3(0.027, 0.067, 0.043);
-    float3 forest = float3(0.043, 0.255, 0.145);
-    float3 emerald = float3(0.145, 0.565, 0.345);
-    float3 lime = float3(0.875, 0.961, 0.416);
-    float3 cream = float3(1.000, 0.965, 0.863);
-    if (mood > 1.5 && mood < 2.5) {
-        // NEGATIVE: deeper pine/terracotta undertone
-        emerald = float3(0.200, 0.380, 0.250);
-        lime = float3(0.860, 0.520, 0.340);
+float3 ramp(float t, float kind, float mood) {
+    float3 bg;
+    float3 forest;
+    float3 emerald;
+    float3 lime;
+    float3 cream;
+
+    if (kind > 0.5 && kind < 1.5) {
+        // SPEND: Smoked Copper & Roasted Cardamom
+        bg = float3(0.082, 0.035, 0.024);
+        forest = float3(0.320, 0.105, 0.058);
+        emerald = float3(0.730, 0.285, 0.145);
+        lime = float3(0.960, 0.650, 0.340);
+        cream = float3(1.000, 0.955, 0.875);
+    } else if (kind >= 1.5 && kind < 2.5) {
+        // SHIFTS: RM 50 Night Petrol & Cerulean Foil
+        bg = float3(0.020, 0.071, 0.088);
+        forest = float3(0.045, 0.245, 0.295);
+        emerald = float3(0.125, 0.565, 0.595);
+        lime = float3(0.490, 0.930, 0.835);
+        cream = float3(0.985, 0.975, 0.910);
+    } else if (kind >= 2.5 && kind < 3.5) {
+        // LIVE: Deep Petrol Emerald + Electric Gold-Lime Spark
+        bg = float3(0.024, 0.075, 0.060);
+        forest = float3(0.040, 0.270, 0.215);
+        emerald = float3(0.130, 0.560, 0.420);
+        lime = float3(0.865, 0.955, 0.435);
+        cream = float3(1.000, 0.965, 0.865);
+    } else {
+        // TODAY & STRIP: Flagship Botanical Pine -> Emerald -> Baki Lime -> Oat Cream
+        bg = float3(0.027, 0.067, 0.043);
+        forest = float3(0.043, 0.255, 0.145);
+        emerald = float3(0.145, 0.565, 0.345);
+        lime = float3(0.875, 0.961, 0.416);
+        cream = float3(1.000, 0.965, 0.863);
+    }
+
+    if (mood > 0.5 && mood < 1.5) {
+        // TARGET_HIT: warmer solar-gold lift
+        lime = mix(lime, float3(0.965, 0.920, 0.420), 0.45);
+    } else if (mood >= 1.5 && mood < 2.5) {
+        // NEGATIVE: deeper copper/terracotta undertone
+        bg = mix(bg, float3(0.082, 0.032, 0.026), 0.65);
+        emerald = mix(emerald, float3(0.480, 0.210, 0.140), 0.55);
+        lime = mix(lime, float3(0.910, 0.520, 0.360), 0.72);
     } else if (mood >= 2.5) {
         // PAUSED: calm warm-amber frost
-        forest = float3(0.085, 0.175, 0.130);
-        emerald = float3(0.240, 0.340, 0.260);
-        lime = float3(0.840, 0.760, 0.520);
+        bg = float3(0.078, 0.062, 0.035);
+        forest = float3(0.165, 0.135, 0.078);
+        emerald = float3(0.320, 0.265, 0.145);
+        lime = float3(0.840, 0.740, 0.460);
     }
+
     float3 c = bg * bg;
     c = mix(c, forest * forest, smoothstep(0.04, 0.32, t));
     c = mix(c, emerald * emerald, smoothstep(0.30, 0.56, t));
@@ -115,7 +151,7 @@ half4 main(float2 fc) {
         wa0 = 0.24; wa1 = 0.13; wb0 = 0.14; wb1 = 0.25; weightB = 0.92;
     } else if (uKind < 2.5) {
         // SHIFTS: sweeping diagonal road ribbon + lower-right slipstream
-        a0 = float2((-0.14 - 0.5) * asp, 0.98 - 0.5);
+        a0 = float2((-0.10 - 0.5) * asp, 1.05 - 0.5);
         a1 = float2((1.14 - 0.5) * asp, 0.06 - 0.5);
         b0 = float2((0.50 - 0.5) * asp, 1.14 - 0.5);
         b1 = float2((1.16 - 0.5) * asp, 0.66 - 0.5);
@@ -150,24 +186,35 @@ half4 main(float2 fc) {
         t = clamp(t, 0.0, 0.93);
     }
 
+    float keepMask = 1.0;
     if (uKind < 3.5) {
         float2 numCentre = float2(0.0, 0.02);
         float r = length((uv - numCentre) / float2(0.44 * asp, 0.32));
         float keep = smoothstep(0.56, 1.12, r);
+        keepMask = keep;
         t = t * mix(0.20, 1.0, keep);
+        if (uKind > 0.5 && uKind < 2.5) {
+            t = t * 0.90;
+        }
 
         // Subtle pocket behind the top-right BakiSeal so its 30% outer halo always stays crisp.
         float2 sealCentre = float2(0.40 * asp, -0.34);
         float rs = length((uv - sealCentre) / float2(0.14 * asp, 0.20));
         t = t * mix(0.62, 1.0, smoothstep(0.35, 1.05, rs));
     } else {
-        t = t * 0.72;
+        t = t * 0.60;
     }
     t = clamp(t, 0.0, 1.0);
 
-    float3 col = float3(ramp(clamp(t + 0.014, 0.0, 1.0), uMood).r,
-                        ramp(t, uMood).g,
-                        ramp(clamp(t - 0.014, 0.0, 1.0), uMood).b);
+    float3 col = float3(ramp(clamp(t + 0.014, 0.0, 1.0), uKind, uMood).r,
+                        ramp(t, uKind, uMood).g,
+                        ramp(clamp(t - 0.014, 0.0, 1.0), uKind, uMood).b);
+    // Thin-film holographic iridescence along ribbon crests & tilt, keeping the dark core ink clean.
+    float filmAngle = 5.2 * streak + 4.0 * (w.x - w.y) + 2.8 * (uTilt.x - uTilt.y) + phase * 1.4;
+    float3 spec = 0.5 + 0.5 * cos(filmAngle + float3(0.0, 2.094, 4.188));
+    float moodDamp = (uMood >= 2.5) ? 0.25 : 1.0;
+    float foilMask = smoothstep(0.28, 0.68, t) * (1.0 - smoothstep(0.76, 0.96, t)) * mix(0.20, 1.0, keepMask) * moodDamp;
+    col = mix(col, col * 0.74 + spec * 0.38, 0.36 * foilMask);
     float grain = hash(floor(fc / 2.0) + 17.0) - 0.5;
     col += grain * 0.08 * (1.0 - 0.5 * dot(col, float3(0.333)));
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);

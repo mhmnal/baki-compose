@@ -49,7 +49,8 @@ fun CoverBloom(
         }
     }
     val tilt = rememberPlatformTilt(enabled = interactiveTilt && !frozen)
-    PlatformBloom(kind, phase, board, modifier, tilt = tilt, mood = mood)
+    val semanticBoard = boardFor(kind, mood).copy(ink = board.ink)
+    PlatformBloom(kind, phase, semanticBoard, modifier, tilt = tilt, mood = mood)
 }
 
 /**

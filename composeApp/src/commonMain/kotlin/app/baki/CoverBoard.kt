@@ -169,7 +169,7 @@ fun BakiCoverBoard(
     edgeDp: Float = 6f,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val board = LocalBakiBoard.current
+    val board = boardFor(bloom, mood)
     val reduceMotion = LocalReducedMotion.current
     var edgeSettled by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(reduceMotion) {
