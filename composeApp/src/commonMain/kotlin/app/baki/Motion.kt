@@ -23,6 +23,9 @@ object BakiMotion {
     const val GaugeMs = 260
     const val CollapseMs = 170
     const val ReceiptRiseMs = 280
+    const val ReceiptLineMs = 220
+    const val ReceiptStaggerMs = 45
+    const val SealDelayMs = 180
     const val CoverEdgeMs = 360
     const val HoverMs = 120
 

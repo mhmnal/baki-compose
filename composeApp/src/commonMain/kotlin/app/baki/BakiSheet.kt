@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
@@ -52,9 +54,9 @@ fun BakiSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(horizontal = Space.ml)
+                    .padding(top = Space.xs),
+                verticalArrangement = Arrangement.spacedBy(Space.m),
             ) {
                 content()
             }
@@ -68,13 +70,16 @@ fun BakiSheet(
                     Modifier
                         .fillMaxWidth()
                         .imePadding()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 12.dp, bottom = 24.dp),
+                        .navigationBarsPadding()
+                        .padding(horizontal = Space.ml)
+                        .padding(top = Space.m, bottom = Space.xl),
                 ) {
                     footer()
                 }
             } else {
-                androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 20.dp))
+                androidx.compose.foundation.layout.Spacer(
+                    Modifier.imePadding().navigationBarsPadding().height(Space.ml),
+                )
             }
         }
     }    }

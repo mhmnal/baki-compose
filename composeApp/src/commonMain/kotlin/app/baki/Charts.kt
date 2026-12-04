@@ -71,7 +71,7 @@ fun HoursHeatmap(store: Store) {
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(days[d], color = scheme.onSurfaceVariant, modifier = Modifier.width(14.dp), style = MaterialTheme.typography.bodyMedium )
+                Text(days[d], color = scheme.onSurfaceVariant, modifier = Modifier.width(Space.l), style = MaterialTheme.typography.bodyMedium )
                 for (b in 0..5) {
                     val cell = blocks.firstOrNull { it.day == d && it.block == b }
                     val rate = cell?.rate ?: 0.0
@@ -86,7 +86,7 @@ fun HoursHeatmap(store: Store) {
                         "${dayNames[d]} $start–$end, no driving"
                     }
                     Box(
-                        Modifier.weight(1f).height(16.dp)
+                        Modifier.weight(1f).height(22.dp)
                             .clip(if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
                             .background(if (has) scheme.primary.copy(alpha = 0.15f + fraction * 0.85f) else scheme.surfaceContainerHigh)
                             .then(if (isSel) Modifier.border(1.5.dp, scheme.onSurface, if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall) else Modifier)
@@ -100,9 +100,10 @@ fun HoursHeatmap(store: Store) {
             }
         }
         Spacer(Modifier.height(Space.s))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs),
         ) {
             Text("Low", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             listOf(0f, 0.28f, 0.52f, 0.76f, 1f).forEach { step ->

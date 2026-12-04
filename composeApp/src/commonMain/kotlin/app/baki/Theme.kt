@@ -62,6 +62,7 @@ private fun bakiSansFamily(): FontFamily = FontFamily(
     Font(Res.font.archivo_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.width(100f))),
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 private fun bakiTypography(sans: FontFamily): Typography {
     val b = Typography()
     return b.copy(
@@ -71,15 +72,30 @@ private fun bakiTypography(sans: FontFamily): Typography {
         headlineLarge = b.headlineLarge.copy(fontFamily = sans, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
         headlineMedium = b.headlineMedium.copy(fontFamily = sans, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
         headlineSmall = b.headlineSmall.copy(fontFamily = sans, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
-        titleLarge = b.titleLarge.copy(fontFamily = sans, letterSpacing = (-0.005).em),
-        titleMedium = b.titleMedium.copy(fontFamily = sans),
-        titleSmall = b.titleSmall.copy(fontFamily = sans),
-        bodyLarge = b.bodyLarge.copy(fontFamily = sans),
-        bodyMedium = b.bodyMedium.copy(fontFamily = sans),
-        bodySmall = b.bodySmall.copy(fontFamily = sans),
+        titleLarge = b.titleLarge.copy(fontFamily = sans, letterSpacing = (-0.005).em, fontFeatureSettings = "tnum"),
+        titleMedium = b.titleMedium.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        titleSmall = b.titleSmall.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        bodyLarge = b.bodyLarge.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        bodyMedium = b.bodyMedium.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        bodySmall = b.bodySmall.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         labelLarge = b.labelLarge.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         labelMedium = b.labelMedium.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         labelSmall = b.labelSmall.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
+        displayLargeEmphasized = b.displayLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em, fontFeatureSettings = "tnum"),
+        displayMediumEmphasized = b.displayMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum"),
+        displaySmallEmphasized = b.displaySmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineLargeEmphasized = b.headlineLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineMediumEmphasized = b.headlineMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+        headlineSmallEmphasized = b.headlineSmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+        titleLargeEmphasized = b.titleLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.005).em, fontFeatureSettings = "tnum"),
+        titleMediumEmphasized = b.titleMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        titleSmallEmphasized = b.titleSmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        bodyLargeEmphasized = b.bodyLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+        bodyMediumEmphasized = b.bodyMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+        bodySmallEmphasized = b.bodySmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+        labelLargeEmphasized = b.labelLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        labelMediumEmphasized = b.labelMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        labelSmallEmphasized = b.labelSmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
     )
 }
 
@@ -241,7 +257,7 @@ val BakiDarkColors = darkColorScheme(
     surfaceDim = androidx.compose.ui.graphics.Color(0xFF161210),
     surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFF0F0C09),
     surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF211B16),
-    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF211B16),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF26201A),
     surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF2A231D),
     surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFF352B23),
 )

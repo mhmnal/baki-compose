@@ -252,7 +252,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String) {
             ) {
                 Column(Modifier.weight(1.3f)) {
                 ReceiptCard(
-                    reduceMotion = repo.config.reducedMotion,
+                    reduceMotion = LocalReducedMotion.current,
                     modifier = Modifier,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1258,7 +1258,7 @@ internal fun DeskAudit(repo: BakiRepo) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1.25f)) {
-                    ReceiptCard(reduceMotion = repo.config.reducedMotion) {
+                    ReceiptCard(reduceMotion = LocalReducedMotion.current) {
                         Text("/ 01  WEEK RECORD", color = scheme.primary, fontFamily = LocalBakiMono.current, letterSpacing = 1.4.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         Spacer(Modifier.height(Space.s))
                         DeskMoney("RM ${rm(view.recordedNet)}", scheme.onSurface, MaterialTheme.typography.displayMedium)

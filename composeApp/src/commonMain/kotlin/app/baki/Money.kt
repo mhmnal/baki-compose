@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import kotlin.math.roundToLong
 
 /** Fuel and wear per km, resolved against the shift's own km/L when it has one. */
@@ -99,6 +100,65 @@ fun shiftMetrics(sh: Shift, cfg: Profit = Profit(), overheadPerHour: Double = 0.
     val net = gross - running - extra - grabFee - overheadPerHour * sh.hours
     val netHr = if (sh.hours > 0) net / sh.hours else null
     return ShiftMetrics(km, fuel, wear, running, gross, extra, grabFee, net, sh.hours, netHr)
+}
+
+/**
+ * Precision tabular money display with non-breaking `RM\u00A0` prefix, bold whole digits,
+ * and subtly stepped-down fractional cents. Respects [rm] discreet masking.
+ */
+@Composable
+fun BakiAmountText(
+    cents: Long,
+    style: TextStyle,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier,
+    signed: Boolean = false,
+) {
+    val formatted = rm(cents)
+    val neg = formatted.startsWith("\u2212") || formatted.startsWith("-")
+    val body = if (neg) formatted.drop(1) else formatted
+    val signPrefix = when {
+        neg -> "\u2212"
+        signed && cents > 0L && !BakiPrivacy.discreet -> "+"
+        else -> ""
+    }
+    val dot = body.lastIndexOf('.')
+    val whole = if (dot >= 0) body.substring(0, dot) else body
+    val frac = if (dot >= 0) body.substring(dot) else ""
+    val baseSize = if (style.fontSize.isSpecified) style.fontSize else 16.sp
+    val annotated = androidx.compose.ui.text.buildAnnotatedString {
+        if (signPrefix.isNotEmpty()) append(signPrefix)
+        pushStyle(
+            androidx.compose.ui.text.SpanStyle(
+                fontWeight = FontWeight.Medium,
+                color = color.copy(alpha = 0.78f),
+                fontSize = baseSize * 0.86f,
+            ),
+        )
+        append("RM\u00A0")
+        pop()
+        pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = color))
+        append(whole)
+        pop()
+        if (frac.isNotEmpty()) {
+            pushStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    fontWeight = FontWeight.SemiBold,
+                    color = color.copy(alpha = 0.82f),
+                    fontSize = baseSize * 0.84f,
+                ),
+            )
+            append(frac)
+            pop()
+        }
+    }
+    Text(
+        annotated,
+        color = color,
+        style = style.copy(fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        modifier = modifier,
+    )
 }
 
 /**

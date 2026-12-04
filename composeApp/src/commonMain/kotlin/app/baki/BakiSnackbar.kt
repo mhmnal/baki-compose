@@ -22,9 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,9 +51,43 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
         LaunchedEffect(message) { tick = true }
 
         Column(Modifier.fillMaxWidth()) {
-            Snackbar(
-                action = data.visuals.actionLabel?.let { label ->
-                    {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val reduced = LocalReducedMotion.current
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        AnimatedVisibility(
+                            visible = success && tick,
+                            enter = if (reduced) androidx.compose.animation.EnterTransition.None else scaleIn(
+                                initialScale = 0.6f,
+                                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                            ) + fadeIn(),
+                        ) {
+                            Box(
+                                Modifier.size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    BakiIcons.Check,
+                                    contentDescription = null,
+                                    tint = scheme.onPrimaryContainer,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                        if (success) Spacer(Modifier.width(Space.s))
+                        Text(message, style = MaterialTheme.typography.labelLarge)
+                    }
+                    data.visuals.actionLabel?.let { label ->
                         Box(
                             Modifier
                                 .clip(CircleShape)
@@ -62,38 +96,12 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
                                     PlatformEffects.haptic(Haptic.Tick)
                                     data.performAction()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(label, color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                     }
-                },
-                shape = CircleShape,
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface,
-                actionContentColor = scheme.primary,
-                dismissActionContentColor = scheme.onSurfaceVariant,
-            ) {
-                val reduced = LocalReducedMotion.current
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedVisibility(
-                        visible = success && tick,
-                        enter = if (reduced) androidx.compose.animation.EnterTransition.None else scaleIn(
-                            initialScale = 0.6f,
-                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                        ) + fadeIn(),
-                    ) {
-                        Box(
-                            Modifier.size(22.dp)
-                                .clip(CircleShape)
-                                .background(scheme.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("✓", color = scheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
-                    if (success) Spacer(Modifier.width(Space.s))
-                    Text(message, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

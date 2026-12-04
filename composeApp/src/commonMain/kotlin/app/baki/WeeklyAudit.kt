@@ -87,7 +87,7 @@ fun WeeklyAuditPage(
                     }
                 }
                 item {
-                    ReceiptCard(reduceMotion = repo.config.reducedMotion) {
+                    ReceiptCard(reduceMotion = LocalReducedMotion.current) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 PhoneSectionLabel("week close", color = scheme.primary)
@@ -214,9 +214,17 @@ private fun AuditPlate(
 
 @Composable
 private fun AuditLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+    val stack = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    if (stack) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+        }
     }
 }
 

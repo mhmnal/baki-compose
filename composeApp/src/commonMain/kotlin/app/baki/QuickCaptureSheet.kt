@@ -124,8 +124,6 @@ fun QuickCaptureSheet(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val fieldBg = if (type == "income") scheme.primaryContainer else scheme.surfaceContainerHigh
-        val fieldFg = if (type == "income") scheme.onPrimaryContainer else scheme.onSurface
         CentsField(
             digits = digits,
             onDigitsChange = { digits = it },
@@ -135,13 +133,13 @@ fun QuickCaptureSheet(
             filled = true,
             focusRequester = focus,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
-                focusedContainerColor = fieldBg,
-                unfocusedContainerColor = fieldBg,
-                focusedTextColor = fieldFg,
-                unfocusedTextColor = fieldFg,
-                focusedLabelColor = fieldFg.copy(alpha = 0.72f),
-                unfocusedLabelColor = fieldFg.copy(alpha = 0.72f),
-                cursorColor = fieldFg,
+                focusedContainerColor = scheme.primaryContainer,
+                unfocusedContainerColor = scheme.surfaceContainerHigh,
+                focusedTextColor = scheme.onPrimaryContainer,
+                unfocusedTextColor = scheme.onSurface,
+                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                unfocusedLabelColor = scheme.onSurfaceVariant,
+                cursorColor = scheme.onPrimaryContainer,
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
             ),

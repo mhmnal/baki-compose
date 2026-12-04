@@ -155,6 +155,7 @@ private fun DeskRail(selected: DeskScreen, onSelect: (DeskScreen) -> Unit) {
     Surface(
         color = scheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.extraLarge,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = Modifier.fillMaxHeight().width(228.dp).padding(Space.m),
     ) {
         Column(Modifier.fillMaxSize().padding(Space.m)) {

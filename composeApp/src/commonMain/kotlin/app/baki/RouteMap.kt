@@ -111,6 +111,7 @@ fun RouteMap(
             projection?.visibleTiles()?.forEach { (z, x, y) -> TileCache.load(z, x, y) }
         }
 
+        val boardFace = LocalBakiBoard.current.face
         Canvas(Modifier.fillMaxSize()) {
             val proj = projection ?: return@Canvas
             @Suppress("UNUSED_EXPRESSION")
@@ -134,10 +135,21 @@ fun RouteMap(
             } else {
                 null
             }
-            var drawnTiles = 0
+            // Subtle graticule always sits behind tiles so partial tile loads never leave blank voids.
+            val gridColor = scheme.outlineVariant.copy(alpha = 0.25f)
+            val step = 36.dp.toPx()
+            var gx = step
+            while (gx < size.width) {
+                drawLine(gridColor, Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f)
+                gx += step
+            }
+            var gy = step
+            while (gy < size.height) {
+                drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
+                gy += step
+            }
             for ((z, x, y) in proj.visibleTiles()) {
                 val bitmap = TileCache.peek(z, x, y) ?: continue
-                drawnTiles++
                 val topLeft = proj.tileTopLeft(x, y)
                 drawImage(
                     image = bitmap,
@@ -145,21 +157,6 @@ fun RouteMap(
                     dstSize = IntSize(257, 257), // 1 px overlap hides sub-pixel seams between tiles
                     colorFilter = darkFilter,
                 )
-            }
-            if (drawnTiles == 0) {
-                // Subtle graticule when OSM tiles haven't loaded yet (offline or first paint).
-                val gridColor = scheme.outlineVariant.copy(alpha = 0.25f)
-                val step = 36.dp.toPx()
-                var gx = step
-                while (gx < size.width) {
-                    drawLine(gridColor, Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f)
-                    gx += step
-                }
-                var gy = step
-                while (gy < size.height) {
-                    drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
-                    gy += step
-                }
             }
             // a faint veil keeps the paths readable over busy streets
             drawRect(scheme.surface.copy(alpha = if (darkBasemap) 0.10f else 0.18f))
@@ -179,8 +176,8 @@ fun RouteMap(
                     projected.add(q)
                 }
                 val bright = mapRoute.color.luminance() > 0.45f
-                val casing = if (bright) Color(0xD9121614) else Color.White.copy(alpha = 0.72f)
-                val chevronColor = if (bright) Color(0xFF07110B) else Color.White
+                val casing = if (bright) boardFace.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.72f)
+                val chevronColor = if (bright) boardFace else Color.White
                 drawPath(
                     path, casing,
                     style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
@@ -217,8 +214,8 @@ fun RouteMap(
 
             // A (hollow ring) / B (filled dot) markers per shift with luminance-safe ink
             routes.forEach { mapRoute ->
-                val textColor = if (mapRoute.color.luminance() > 0.45f) Color(0xFF07110B) else Color.White
-                val rimColor = if (mapRoute.color.luminance() > 0.45f) Color(0xFF07110B) else Color.White
+                val textColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
+                val rimColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
                 val markerStyle = endpointStyle.copy(color = textColor)
                 mapRoute.route.start?.let {
                     drawEndpoint(proj.project(it), mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)

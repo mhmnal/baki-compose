@@ -84,7 +84,7 @@ fun BakiBottomNavigation(
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                     )
                     drawRoundRect(
-                        color = scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f),
+                        color = scheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f),
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                         style = Stroke(width = 1.dp.toPx()),
                     )
@@ -260,7 +260,12 @@ fun BakiWideNavigation(
                         contentDescription = if (expanded) "Collapse navigation" else "Expand navigation"
                     },
                 ) {
-                    Text(if (expanded) "‹" else "›", color = scheme.onSurface, style = MaterialTheme.typography.titleLarge)
+                    Icon(
+                        if (expanded) BakiIcons.ChevronLeft else BakiIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(IconSize.row),
+                    )
                 }
             }
             if (showAdd) {
@@ -274,14 +279,16 @@ fun BakiWideNavigation(
                         onClick = onAdd,
                         colors = addColors,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("+ Add spending", maxLines = 1, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
+                    ) { Text("Add spending", maxLines = 1, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
                 } else {
                     FilledTonalButton(
                         onClick = onAdd,
                         colors = addColors,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                    ) {
+                        Icon(BakiIcons.Add, contentDescription = "Add spending", modifier = Modifier.size(IconSize.row))
+                    }
                 }
             }
             Spacer(Modifier.height(Space.l))

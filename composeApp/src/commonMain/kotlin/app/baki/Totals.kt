@@ -97,8 +97,12 @@ fun categoryLabel(store: Store, id: String): String =
             else -> id.replaceFirstChar { it.uppercase() }
         }
 
-/** RM formatting without locale surprises; masked when discreet mode is on. */
-fun rm(cents: Long): String = if (BakiPrivacy.discreet) "••••" else rmRaw(cents)
+/** RM formatting without locale surprises; uses typographic minus and masks when discreet mode is on. */
+fun rm(cents: Long): String {
+    if (BakiPrivacy.discreet) return "••••"
+    val raw = rmRaw(cents)
+    return if (raw.startsWith("-")) "\u2212" + raw.drop(1) else raw
+}
 
 fun rm(ringgit: Double): String = rm(Math.round(ringgit * 100).toLong())
 

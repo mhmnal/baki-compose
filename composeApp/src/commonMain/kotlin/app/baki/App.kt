@@ -889,11 +889,9 @@ fun Header(repo: BakiRepo) {
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.weight(1f))
-        Surface(
-            shape = CircleShape,
-            color = ink.copy(alpha = 0.13f),
-            contentColor = ink,
-            modifier = Modifier
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .clickable(enabled = status != "syncing") {
                     PlatformEffects.haptic(Haptic.Tick)
@@ -903,22 +901,29 @@ fun Header(repo: BakiRepo) {
                     role = Role.Button
                     contentDescription = "Sync now, currently $status"
                 },
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            Surface(
+                shape = CircleShape,
+                color = ink.copy(alpha = 0.13f),
+                contentColor = ink,
             ) {
-                if (status == "syncing") {
-                    LoadingIndicator(modifier = Modifier.size(13.dp), color = ink)
-                } else {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(ink))
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (status == "syncing") {
+                        LoadingIndicator(modifier = Modifier.size(13.dp), color = ink)
+                    } else {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(ink))
+                    }
+                    Text(
+                        if (status == "syncing") "Syncing" else status.replaceFirstChar { it.titlecase() },
+                        color = ink,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    )
                 }
-                Text(
-                    if (status == "syncing") "Syncing" else status.replaceFirstChar { it.titlecase() },
-                    color = ink,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                )
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -1351,7 +1356,7 @@ fun LiveCard(
                 LiveTrace(
                     active = !onBreak,
                     color = accent,
-                    reducedMotion = repo.config.reducedMotion,
+                    reducedMotion = LocalReducedMotion.current,
                     modifier = Modifier.width(72.dp).height(23.dp),
                 )
                 Spacer(Modifier.width(Space.s))
@@ -1647,11 +1652,11 @@ private fun SpendingScreen(
                 TextField(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("Search note, category, amount") },
-                    leadingIcon = { Text("⌕", style = MaterialTheme.typography.titleMedium) },
+                    leadingIcon = { Icon(BakiIcons.Search, contentDescription = null, modifier = Modifier.size(IconSize.row)) },
                     trailingIcon = if (query.isNotEmpty()) {
                         {
                             IconButton(onClick = { query = "" }) {
-                                Text("×", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                                Icon(BakiIcons.Close, contentDescription = "Clear search", tint = scheme.onSurfaceVariant, modifier = Modifier.size(IconSize.row))
                             }
                         }
                     } else null,
@@ -1716,7 +1721,9 @@ private fun SpendingScreen(
                                 color = scheme.surfaceContainerHigh,
                                 modifier = Modifier.heightIn(min = 48.dp).clickable { onRepeatEntry(entry) },
                             ) {
-                                Text(label, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = Space.m, vertical = Space.s))
+                                Box(Modifier.padding(horizontal = Space.m, vertical = Space.s), contentAlignment = Alignment.Center) {
+                                    Text(label, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                                }
                             }
                         }
                     }
@@ -1752,8 +1759,9 @@ private fun SpendingScreen(
                                     animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
                                     label = "env-bar-${b.cat}",
                                 )
+                                val stackEnv = LocalDensity.current.fontScale >= 1.3f
                                 Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    if (stackEnv) {
                                         Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                         Text(
                                             "RM ${rm(b.spent)} / ${rm(b.limit)}" +
@@ -1761,6 +1769,16 @@ private fun SpendingScreen(
                                                 else " · RM ${rm(b.remaining)} left",
                                             color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                         )
+                                    } else {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                                            Text(
+                                                "RM ${rm(b.spent)} / ${rm(b.limit)}" +
+                                                    if (b.over) " · RM ${rm(-b.remaining)} over"
+                                                    else " · RM ${rm(b.remaining)} left",
+                                                color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                            )
+                                        }
                                     }
                                     if (b.carried != 0.0 || b.moved != 0.0) {
                                         Text(
@@ -1791,7 +1809,7 @@ private fun SpendingScreen(
                         date = date,
                         entries = dayEntries,
                         store = repo.store,
-                        reduceMotion = repo.config.reducedMotion,
+                        reduceMotion = LocalReducedMotion.current,
                         onEditEntry = onEditEntry,
                         onDeleteEntry = onDeleteEntry,
                     )
@@ -1812,7 +1830,7 @@ private fun SpendingScreen(
  * instead of fighting it for the same line, where a wrapped title used to collide with the total.
  */
 @Composable
-private fun ReceiptHeader(title: String, trailing: String) {
+internal fun ReceiptHeader(title: String, trailing: String) {
     val scheme = MaterialTheme.colorScheme
     val titleStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
     val trailingStyle = MaterialTheme.typography.labelSmall.copy(
@@ -2583,22 +2601,18 @@ private fun MoreScreen(
             committed.forEach { bill ->
                 val period = Bills.periodOf(bill, current)
                 val isPaid = Bills.isCovered(repo.store, bill, period)
-                Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier.weight(1f).heightIn(min = Control.primary).clickable { editingBill = bill },
-                    ) {
-                        Text(bill.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            "RM ${rm(bill.amount / 100.0)} · ${if (bill.cadence == "annual") "annual" else "monthly"}",
-                            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                        )
-                    }
+                val stackBill = LocalDensity.current.fontScale >= 1.3f
+                val billActions: @Composable () -> Unit = {
                     if (isPaid) {
-                        Text(
-                            "covered ${Bills.paidOn(repo.store, bill, period) ?: ""}",
-                            color = scheme.tertiary, style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.heightIn(min = Control.primary).clickable { unlinkTarget = bill to period },
-                        )
+                        Box(
+                            Modifier.heightIn(min = Control.primary).clickable { unlinkTarget = bill to period },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                "covered ${Bills.paidOn(repo.store, bill, period) ?: ""}",
+                                color = scheme.tertiary, style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                             FilledTonalButton(
@@ -2629,6 +2643,31 @@ private fun MoreScreen(
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Link") }
                         }
+                    }
+                }
+                if (stackBill) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+                        Column(Modifier.fillMaxWidth().heightIn(min = Control.primary).clickable { editingBill = bill }) {
+                            Text(bill.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "RM ${rm(bill.amount / 100.0)} · ${if (bill.cadence == "annual") "annual" else "monthly"}",
+                                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        billActions()
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.weight(1f).heightIn(min = Control.primary).clickable { editingBill = bill },
+                        ) {
+                            Text(bill.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "RM ${rm(bill.amount / 100.0)} · ${if (bill.cadence == "annual") "annual" else "monthly"}",
+                                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        billActions()
                     }
                 }
             }
@@ -2980,8 +3019,8 @@ private fun MoreScreen(
         Spacer(Modifier.height(Space.s))
         SwitchRow(
             title = "Reduce motion",
-            sub = if (repo.config.reducedMotion) "on — standard springs, less overshoot"
-            else "off — expressive springs and shape changes",
+            sub = if (repo.config.reducedMotion) "on — snaps transitions, disables sweeps"
+            else "off — smooth springs and sweeps",
             checked = repo.config.reducedMotion,
             onChange = { repo.setReducedMotion(it) },
         )
@@ -3679,7 +3718,7 @@ private fun EntryDialog(
 
 
 @Composable
-private fun PairFields(
+internal fun PairFields(
     first: @Composable (Modifier) -> Unit,
     second: @Composable (Modifier) -> Unit,
 ) {
@@ -4265,14 +4304,19 @@ private fun ActionFeedbackOverlay(modifier: Modifier = Modifier) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shadowElevation = 3.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         ) {
             Row(
                 Modifier.padding(horizontal = Space.m, vertical = Space.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
-                Text("✓", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                Icon(
+                    BakiIcons.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(IconSize.inline),
+                )
                 Text(message.orEmpty(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
             }
         }

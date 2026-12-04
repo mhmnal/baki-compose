@@ -232,7 +232,7 @@ fun ShapeNavButton(
 fun BakiDialogHeader(
     title: String,
     subtitle: String? = null,
-    symbol: String = "✦",
+    symbol: String = "",
     background: Color = MaterialTheme.colorScheme.tertiaryContainer,
     ink: Color = MaterialTheme.colorScheme.onTertiaryContainer,
 ) {
@@ -247,7 +247,16 @@ fun BakiDialogHeader(
                 .background(background),
             contentAlignment = Alignment.Center,
         ) {
-            Text(symbol, color = ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            if (symbol.isBlank()) {
+                androidx.compose.material3.Icon(
+                    BakiIcons.Sparkle,
+                    contentDescription = null,
+                    tint = ink,
+                    modifier = Modifier.size(IconSize.row),
+                )
+            } else {
+                Text(symbol, color = ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            }
         }
         Column {
             Text(

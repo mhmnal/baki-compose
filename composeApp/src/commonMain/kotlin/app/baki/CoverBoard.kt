@@ -46,9 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
-/** Lime board edge; the only coloured depth in the system. */
-val BakiBoardEdge = Color(0xFFDFF56A)
-
 /** A bound ledger board: square corners with one cut at the bottom-right. */
 class CoverShape(private val cut: Dp = 26.dp) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: Density): Outline {
@@ -85,18 +82,18 @@ fun BakiSeal(
         if (reduceMotion) {
             pressed = true
         } else {
-            delay(180)
+            delay(BakiMotion.SealDelayMs.toLong())
             pressed = true
         }
     }
     val sealScale = animateFloatAsState(
         targetValue = if (pressed) 1f else 0.78f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.72f, stiffness = 420f),
         label = "coverSealScale",
     )
     val sealAlpha = animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
-        animationSpec = tween(160, easing = FastOutSlowInEasing),
+        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs),
         label = "coverSealAlpha",
     )
     // While a shift runs the seal breathes; when it stops, the stamp lands again.
@@ -125,7 +122,7 @@ fun BakiSeal(
                     animationSpec = spring(dampingRatio = 0.5f, stiffness = 420f),
                 )
             }
-            stampAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+            stampAlpha.animateTo(1f, BakiMotion.tweenSpec(BakiMotion.SealDelayMs))
         }
     }
     val burstShape = MaterialShapes.SoftBurst.toShape()
@@ -169,7 +166,7 @@ fun BakiCoverBoard(modifier: Modifier = Modifier, bloom: BloomKind = BloomKind.T
     }
     val edgeOffset by animateFloatAsState(
         targetValue = if (edgeSettled) 6f else 0f,
-        animationSpec = tween(360, easing = FastOutSlowInEasing),
+        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.CoverEdgeMs),
         label = "coverBoardEdge",
     )
     Box(modifier) {

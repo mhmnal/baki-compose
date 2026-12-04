@@ -166,42 +166,25 @@ fun TodayScreen(
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(Space.xs))
-                if (largeText) {
-                    TodayCover(
-                        cents = t.net,
-                        reducedMotion = repo.config.reducedMotion,
-                        largeText = true,
-                        description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                        live = live != null && day == today,
-                        stampKey = stampKey,
-                    )
-                    Text(
-                        "recorded net · running costs and payouts are separate",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Spacer(Modifier.height(Space.s))
-                    FoodStrip(food, paidUntil, animate = !repo.config.reducedMotion, modifier = Modifier.fillMaxWidth())
-                } else {
-                    TodayCover(
-                        cents = t.net,
-                        reducedMotion = repo.config.reducedMotion,
-                        largeText = false,
-                        description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                        live = live != null && day == today,
-                        stampKey = stampKey,
-                    )
-                    Text(
-                        "recorded net · running costs and payouts are separate",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Spacer(Modifier.height(Space.s))
-                    FoodStrip(
-                        food, paidUntil, animate = !repo.config.reducedMotion,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                val reduced = LocalReducedMotion.current
+                TodayCover(
+                    cents = t.net,
+                    reducedMotion = reduced,
+                    largeText = largeText,
+                    description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
+                    live = live != null && day == today,
+                    stampKey = stampKey,
+                )
+                Text(
+                    "recorded net · running costs and payouts are separate",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Spacer(Modifier.height(Space.s))
+                FoodStrip(
+                    food, paidUntil, animate = !reduced,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 val targetHours = shifts.sumOf { it.hours }
                 val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
                 if (targetCents > 0) {
@@ -426,7 +409,7 @@ fun TodayScreen(
                 store = store,
                 cfg = cfg,
                 netCents = t.net,
-                reduceMotion = repo.config.reducedMotion,
+                reduceMotion = LocalReducedMotion.current,
                 onEditEntry = onEditEntry,
                 onDeleteEntry = onDeleteEntry,
             )
@@ -546,24 +529,10 @@ private fun DayReceipt(
     LaunchedEffect(Unit) { linesIn = true }
     val compactRows = shifts.size + entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     ReceiptCard(reduceMotion = reduceMotion) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "/ ${if (day == today) "TODAY" else day.uppercase()} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "LINE" else "LINES"}",
-                color = MaterialTheme.colorScheme.primary,
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.1.sp,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "RM ${rm(netCents)}",
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-        }
+        ReceiptHeader(
+            "/ ${if (day == today) "TODAY" else day.uppercase()} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "LINE" else "LINES"}",
+            "RM ${rm(netCents)}",
+        )
         Spacer(Modifier.height(Space.s))
         ReceiptRule()
         shifts.forEachIndexed { index, sh ->

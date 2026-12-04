@@ -105,7 +105,7 @@ fun CentsField(
         {
             Text(
                 prefix,
-                color = scheme.onSecondaryContainer.copy(alpha = 0.72f),
+                color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.72f),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
         }
@@ -117,7 +117,11 @@ fun CentsField(
     val placeholderContent: @Composable (() -> Unit) = {
         Text(
             placeholder,
-            color = if (filled) scheme.onSecondaryContainer.copy(alpha = 0.30f) else scheme.onSurfaceVariant.copy(alpha = 0.45f),
+            color = if (filled) {
+                androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.34f)
+            } else {
+                scheme.onSurfaceVariant.copy(alpha = 0.45f)
+            },
             style = textStyle ?: MaterialTheme.typography.bodyLarge,
         )
     }

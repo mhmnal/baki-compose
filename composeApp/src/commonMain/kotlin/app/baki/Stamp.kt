@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class StampTone { Lime, Outline, Pine }
+enum class StampTone { Lime, Outline, Pine, Alert }
 
 /** A ledger stamp: square, monospace, and reserved for meaningful state. */
 @Composable
@@ -43,11 +43,13 @@ fun BakiStamp(
         StampTone.Lime -> board.edge
         StampTone.Outline -> scheme.surface.copy(alpha = 0.55f)
         StampTone.Pine -> scheme.primary
+        StampTone.Alert -> scheme.secondaryContainer
     }
     val ink = when (tone) {
         StampTone.Lime -> board.face
         StampTone.Outline -> scheme.onSurfaceVariant
         StampTone.Pine -> scheme.onPrimary
+        StampTone.Alert -> scheme.onSecondaryContainer
     }
     val reduceMotion = LocalReducedMotion.current
     var lastText by remember { mutableStateOf(text) }

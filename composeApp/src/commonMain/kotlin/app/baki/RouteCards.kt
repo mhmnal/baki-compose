@@ -158,14 +158,20 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 )
             }
-            Text(
-                "Open", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            Box(
                 modifier = Modifier
                     .heightIn(min = Control.primary)
                     .clip(CircleShape)
                     .clickable { expanded = true }
-                    .padding(horizontal = Space.m, vertical = 6.dp),
-            )
+                    .padding(horizontal = Space.m),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Open",
+                    color = scheme.primary,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
+            }
         }
         RouteMap(
             routes = routes,

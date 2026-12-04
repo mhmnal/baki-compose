@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,7 +41,13 @@ fun CalendarHeat(
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                Text(it, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium )
+                Text(
+                    it,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
         Spacer(Modifier.height(if (compact) Space.xxs else Space.xs))
@@ -48,7 +55,7 @@ fun CalendarHeat(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 week.forEach { iso ->
                     Box(
-                        Modifier.weight(1f).then(if (compact) Modifier.height(30.dp) else Modifier.aspectRatio(1f)),
+                        Modifier.weight(1f).then(if (compact) Modifier.height(36.dp) else Modifier.aspectRatio(1f)),
                     ) {
                         if (iso != null) {
                             val flow = flowMap[iso] ?: CashFlowDay(iso, 0L, emptyList(), 0L, 0, 0)
@@ -71,7 +78,12 @@ fun CalendarHeat(
             }
             Spacer(Modifier.height(if (compact) Space.xxs else Space.xs))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs),
+        ) {
             CalendarLegendDot(scheme.primary, "profit")
             CalendarLegendDot(scheme.error, "loss")
             CalendarLegendDot(scheme.surfaceContainerHigh, "not driven")

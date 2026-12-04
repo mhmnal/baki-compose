@@ -67,9 +67,10 @@ internal class ReceiptShape : Shape {
                 ),
             )
         }
+        val notchY = with(density) { 52.dp.toPx() }.coerceIn(corner * 2f + notch, (size.height * 0.5f).coerceAtLeast(corner * 2f + notch))
         val cuts = Path().apply {
-            addOval(Rect(center = Offset(0f, size.height * 0.5f), radius = notch))
-            addOval(Rect(center = Offset(size.width, size.height * 0.5f), radius = notch))
+            addOval(Rect(center = Offset(0f, notchY), radius = notch))
+            addOval(Rect(center = Offset(size.width, notchY), radius = notch))
         }
         val outline = Path().apply { op(base, cuts, PathOperation.Difference) }
         return Outline.Generic(outline)
@@ -85,11 +86,13 @@ internal fun ReceiptCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
+    val effectiveReduce = reduceMotion || LocalReducedMotion.current
+    var entered by remember { mutableStateOf(effectiveReduce) }
+    LaunchedEffect(effectiveReduce) { entered = true }
     val progress by animateFloatAsState(
-        targetValue = if (entered || reduceMotion) 1f else 0f,
-        animationSpec = tween(durationMillis = 280, delayMillis = delayMillis, easing = FastOutSlowInEasing),
+        targetValue = if (entered || effectiveReduce) 1f else 0f,
+        animationSpec = if (effectiveReduce) androidx.compose.animation.core.snap()
+        else tween(durationMillis = BakiMotion.ReceiptRiseMs, delayMillis = delayMillis, easing = FastOutSlowInEasing),
         label = "receipt-in",
     )
     Box(
@@ -99,8 +102,9 @@ internal fun ReceiptCard(
         },
     ) {
         val paper = ReceiptShape()
-        val shadowInk = if (scheme.surface.luminance() < 0.5f) {
-            Color.Black.copy(alpha = 0.52f)
+        val isDark = scheme.surface.luminance() < 0.5f
+        val shadowInk = if (isDark) {
+            Color(0xFF090706).copy(alpha = 0.78f)
         } else {
             scheme.primary.copy(alpha = 0.18f)
         }
@@ -134,16 +138,30 @@ internal fun ReceiptRule(color: Color = MaterialTheme.colorScheme.outline.copy(a
 }
 
 @Composable
+internal fun ReceiptTotalRule(color: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)) {
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        val stroke = 1.dp.toPx()
+        drawLine(color = color, start = Offset(0f, 0.5f), end = Offset(size.width, 0.5f), strokeWidth = stroke)
+        drawLine(color = color, start = Offset(0f, size.height - 0.5f), end = Offset(size.width, size.height - 0.5f), strokeWidth = stroke)
+    }
+}
+
+@Composable
 internal fun StaggeredReceiptRow(
     index: Int,
     reduceMotion: Boolean,
     shown: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val effectiveReduce = reduceMotion || LocalReducedMotion.current
     val p by animateFloatAsState(
-        targetValue = if (shown || reduceMotion) 1f else 0f,
-        animationSpec = if (reduceMotion) tween(durationMillis = 0) else
-            tween(durationMillis = 220, delayMillis = index.coerceAtMost(8) * 45, easing = FastOutSlowInEasing),
+        targetValue = if (shown || effectiveReduce) 1f else 0f,
+        animationSpec = if (effectiveReduce) androidx.compose.animation.core.snap() else
+            tween(
+                durationMillis = BakiMotion.ReceiptLineMs,
+                delayMillis = index.coerceAtMost(8) * BakiMotion.ReceiptStaggerMs,
+                easing = FastOutSlowInEasing,
+            ),
         label = "receipt-line-in",
     )
     Box(Modifier.graphicsLayer {
@@ -162,6 +180,7 @@ internal fun ReceiptLine(
     onDelete: (() -> Unit)?,
     content: @Composable (requestDelete: () -> Unit) -> Unit,
 ) {
+    val effectiveReduce = reduceMotion || LocalReducedMotion.current
     var leaving by remember { mutableStateOf(false) }
     var deleted by remember { mutableStateOf(false) }
     fun deleteNow() {
@@ -170,7 +189,7 @@ internal fun ReceiptLine(
             onDelete?.invoke()
         }
     }
-    val exitMs = if (reduceMotion) 0 else 170
+    val exitMs = if (effectiveReduce) 0 else BakiMotion.CollapseMs
     LaunchedEffect(leaving) {
         if (leaving) {
             delay(exitMs.toLong())
@@ -184,7 +203,7 @@ internal fun ReceiptLine(
         visible = !leaving,
         exit = fadeOut(tween(exitMs)) + shrinkVertically(tween(exitMs)),
     ) {
-        StaggeredReceiptRow(index, reduceMotion, shown) {
+        StaggeredReceiptRow(index, effectiveReduce, shown) {
             content {
                 if (!leaving) leaving = true
             }
@@ -199,10 +218,20 @@ internal fun BlankLedger(
     title: String,
     hint: String,
     modifier: Modifier = Modifier,
+    folio: String? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(vertical = Space.s)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BakiStamp(stamp, tone = StampTone.Outline)
+            if (folio != null) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                androidx.compose.material3.Text(
+                    folio,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
         Spacer(Modifier.height(Space.s))
         Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))

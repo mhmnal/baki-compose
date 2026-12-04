@@ -127,23 +127,26 @@ fun PayoutsSheet(
                 count = payouts.size,
             )
             Spacer(Modifier.height(Space.s))
+            val boxBg = if (truth.isSettled) scheme.tertiaryContainer else scheme.secondaryContainer
+            val boxFg = if (truth.isSettled) scheme.onTertiaryContainer else scheme.onSecondaryContainer
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = if (truth.isSettled) scheme.tertiaryContainer else scheme.secondaryContainer,
+                color = boxBg,
+                contentColor = boxFg,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
                     Row(Modifier.fillMaxWidth()) {
-                        Text("Recorded", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text("RM ${rm(truth.recorded)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                        Text("Recorded", color = boxFg.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text("RM ${rm(truth.recorded)}", color = boxFg, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     }
                     Row(Modifier.fillMaxWidth()) {
-                        Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text("RM ${rm(truth.received)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                        Text("Received", color = boxFg.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text("RM ${rm(truth.received)}", color = boxFg, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     }
                     Row(Modifier.fillMaxWidth()) {
-                        Text(if (truth.isSettled) "Settled" else "Still due", color = if (truth.isSettled) scheme.tertiary else scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                        Text("RM ${rm(truth.outstanding)}", color = if (truth.isSettled) scheme.tertiary else scheme.secondary, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+                        Text(if (truth.isSettled) "Settled" else "Still due", color = boxFg, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                        Text("RM ${rm(truth.outstanding)}", color = boxFg, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -184,7 +187,7 @@ fun PayoutsSheet(
                         Row(
                             Modifier.fillMaxWidth()
                                 .clip(MaterialTheme.shapes.large)
-                                .background(scheme.surfaceContainerLow)
+                                .background(scheme.surfaceContainerHigh)
                                 .clickable(enabled = editable) { editing = index }
                                 .semantics {
                                     if (editable) {

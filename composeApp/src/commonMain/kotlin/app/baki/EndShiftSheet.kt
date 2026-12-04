@@ -148,51 +148,59 @@ fun EndShiftSheet(
             filled = true,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
                 focusedContainerColor = scheme.primaryContainer,
-                unfocusedContainerColor = scheme.primaryContainer,
+                unfocusedContainerColor = scheme.surfaceContainerHigh,
                 focusedTextColor = scheme.onPrimaryContainer,
-                unfocusedTextColor = scheme.onPrimaryContainer,
+                unfocusedTextColor = scheme.onSurface,
                 focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                unfocusedLabelColor = scheme.onSurfaceVariant,
                 cursorColor = scheme.onPrimaryContainer,
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
             ),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            CentsField(
-                digits = incentiveDigits,
-                onDigitsChange = { incentiveDigits = it },
-                label = "Incentive (opt)",
-                modifier = Modifier.weight(1f),
-            )
-            CentsField(
-                digits = extraDigits,
-                onDigitsChange = { extraDigits = it },
-                label = "Tolls / extra",
-                modifier = Modifier.weight(1f),
-            )
-        }
+        PairFields(
+            first = { m ->
+                CentsField(
+                    digits = incentiveDigits,
+                    onDigitsChange = { incentiveDigits = it },
+                    label = "Incentive (opt)",
+                    modifier = m,
+                )
+            },
+            second = { m ->
+                CentsField(
+                    digits = extraDigits,
+                    onDigitsChange = { extraDigits = it },
+                    label = "Tolls / extra",
+                    modifier = m,
+                )
+            },
+        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Tolls reimbursed by Grab", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Switch(checked = reimbursedTolls, onCheckedChange = { reimbursedTolls = it })
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            OutlinedTextField(
-                value = odoEndText,
-                onValueChange = { odoEndText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
-                label = { Text("End odometer (opt)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text("Note (opt)") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        PairFields(
+            first = { m ->
+                OutlinedTextField(
+                    value = odoEndText,
+                    onValueChange = { odoEndText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
+                    label = { Text("End odometer (opt)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = m,
+                )
+            },
+            second = { m ->
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Note (opt)") },
+                    singleLine = true,
+                    modifier = m,
+                )
+            },
+        )
         Spacer(Modifier.height(Space.xs))
     }
 }

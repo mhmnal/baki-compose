@@ -123,13 +123,13 @@ fun SummaryScreen(
     ) {
         item { MonthHeader(month, onMonth, subtitle = "the month at a glance") }
         item {
-            ReceiptCard(reduceMotion = repo.config.reducedMotion) {
+            ReceiptCard(reduceMotion = LocalReducedMotion.current) {
                 StatementCover(month = month, t = t, days = days, cost = cost, prevNet = prevNet)
             }
         }
         item {
             Box(Modifier.fillMaxWidth(0.88f)) {
-                WeekCloseCard(repo = repo, store = store, reduceMotion = repo.config.reducedMotion)
+                WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
             }
         }
         // Paper first: documents stay together, then analysis opens with a deliberate breath.
@@ -756,9 +756,10 @@ private fun StatementCover(
         )
         Spacer(Modifier.height(Space.xs))
         EasedMoney(t.net, scheme.onSurface, MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"))
+        val board = LocalBakiBoard.current
         Surface(
-            color = if (delta >= 0) Color(0xFFDFF56A) else scheme.errorContainer,
-            contentColor = if (delta >= 0) Color(0xFF0B331E) else scheme.onErrorContainer,
+            color = if (delta >= 0) board.edge else scheme.errorContainer,
+            contentColor = if (delta >= 0) board.face else scheme.onErrorContainer,
             shape = ReceiptCorner,
         ) {
             Text(
@@ -1078,13 +1079,26 @@ private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Stor
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
         cats.forEachIndexed { index, (cat, cents) ->
             val share = if (total > 0) cents.toDouble() / total else 0.0
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(categoryIcon(cat), contentDescription = null, tint = scheme.primary, modifier = Modifier.size(IconSize.inline))
-                Spacer(Modifier.width(Space.s))
-                Text(categoryLabel(store, cat), color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                Text("RM ${rm(cents)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                Spacer(Modifier.width(Space.s))
-                Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.width(34.dp), textAlign = TextAlign.End)
+            val stack = LocalDensity.current.fontScale >= 1.3f
+            if (stack) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(categoryIcon(cat), contentDescription = null, tint = scheme.primary, modifier = Modifier.size(IconSize.inline))
+                    Spacer(Modifier.width(Space.s))
+                    Text(categoryLabel(store, cat), color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("RM ${rm(cents)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                    Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(categoryIcon(cat), contentDescription = null, tint = scheme.primary, modifier = Modifier.size(IconSize.inline))
+                    Spacer(Modifier.width(Space.s))
+                    Text(categoryLabel(store, cat), color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text("RM ${rm(cents)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    Spacer(Modifier.width(Space.s))
+                    Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
+                }
             }
             Spacer(Modifier.height(Space.xs))
             val animShare by animateFloatAsState(
@@ -1134,12 +1148,23 @@ private fun FundRow(
     val target = configuredTarget.takeIf { it > 0.0 } ?: maxOf(fund.monthSpent, fund.monthAccrued, 1.0)
     val progress = (fund.balance.coerceAtLeast(0.0) / target).coerceIn(0.0, 1.0)
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = scheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        val stack = LocalDensity.current.fontScale >= 1.3f
+        if (stack) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = scheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = Space.xs)) {
+                    Text("Manage", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                }
+            }
             Text("RM ${rm(fund.balance)}", color = if (fund.balance >= 0) scheme.onSurface else scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-            Spacer(Modifier.width(Space.xs))
-            TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = Space.xs)) {
-                Text("Manage", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = scheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text("RM ${rm(fund.balance)}", color = if (fund.balance >= 0) scheme.onSurface else scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                Spacer(Modifier.width(Space.xs))
+                TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = Space.xs)) {
+                    Text("Manage", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                }
             }
         }
         Spacer(Modifier.height(Space.xs))
@@ -1243,13 +1268,13 @@ private fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
             shape = MaterialTheme.shapes.extraLarge,
             filled = true,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = scheme.secondaryContainer,
-                unfocusedContainerColor = scheme.secondaryContainer,
-                focusedTextColor = scheme.onSecondaryContainer,
-                unfocusedTextColor = scheme.onSecondaryContainer,
-                focusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSecondaryContainer.copy(alpha = 0.72f),
-                cursorColor = scheme.onSecondaryContainer,
+                focusedContainerColor = scheme.primaryContainer,
+                unfocusedContainerColor = scheme.surfaceContainerHigh,
+                focusedTextColor = scheme.onPrimaryContainer,
+                unfocusedTextColor = scheme.onSurface,
+                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                unfocusedLabelColor = scheme.onSurfaceVariant,
+                cursorColor = scheme.onPrimaryContainer,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),
@@ -1305,7 +1330,7 @@ private fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
-                        .background(scheme.surfaceContainerLow)
+                        .background(scheme.surfaceContainerHigh)
                         .padding(horizontal = Space.m, vertical = Space.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
