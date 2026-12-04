@@ -187,11 +187,6 @@ fun TodayScreen(
                     stampKey = stampKey,
                     mood = heroMood,
                 )
-                Text(
-                    "recorded net · running costs and payouts are separate",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
                 Spacer(Modifier.height(Space.s))
                 FoodStrip(
                     food, paidUntil, animate = !reduced,
@@ -357,6 +352,11 @@ fun TodayScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
+                            Text(
+                                "Operating net after fuel, wear & cover; Today's take is recorded cash net.",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                             if (shifts.size > 1) {
                                 Spacer(Modifier.height(Space.xs))
                                 metrics.forEach { (sh, sm) ->

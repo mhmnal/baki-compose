@@ -420,7 +420,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         DeskMetric("WEAR", "RM ${rm(funds.wear.balance)}")
                     }
                     Spacer(Modifier.height(Space.s))
-                    Text("rolling provisions · read-only", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text("rolling provisions", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
                 DeskCard(Modifier.weight(1f)) {
                     DeskLabel("SPEND BY CATEGORY")
@@ -956,7 +956,7 @@ internal fun DeskShifts(
 
     if (shifts.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.m)) {
-            DeskEmpty("No shifts this month", "Shifts recorded on the phone will appear here as a read-only ledger.")
+            DeskEmpty("No shifts this month", "Shifts recorded on the phone will appear here.")
         }
         return
     }
@@ -1071,7 +1071,7 @@ private fun DeskShiftDetail(repo: BakiRepo, shift: Shift, nav: DeskNavigator, mo
                 DeskMetric("RM / H", "RM ${rm(if (shift.hours > 0) metrics.net / shift.hours else 0.0)}")
             }
             Spacer(Modifier.height(Space.s))
-            Text("Started ${shift.start} · read-only on the desk", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Text("Started ${shift.start}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
         val overhead = remember(store, shift.date) { overheadPerHour(store, shift.date.take(7)) * shift.hours }
         val totalGrossRm = (shift.gross + shift.incentive) / 100.0
@@ -1692,7 +1692,7 @@ internal fun DeskAudit(
             }
         }
         item {
-            Text("READ-ONLY · close and reopen happen on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp))
+            Text("Close and reopen happen on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp))
         }
     }
 }
@@ -2285,7 +2285,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
         }
         val profit = repo.store.settings.profit
         DeskCard(Modifier.fillMaxWidth()) {
-            DeskLabel("PROFIT RATES · READ-ONLY")
+            DeskLabel("PROFIT RATES")
             Spacer(Modifier.height(Space.xs))
             DeskAuditLine("Target floor", "RM ${"%.0f".format(profit.targetRate)} / hr")
             DeskAuditLine("Consumption", "${"%.1f".format(profit.kmPerLitre)} km / L")

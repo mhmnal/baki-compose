@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.sp
 /** Desktop-only surfaces. The phone never reaches this enum. */
 internal enum class DeskScreen(val label: String, val subtitle: String, val icon: ImageVector) {
     OVERVIEW("Overview", "the month at a glance", BakiIcons.Today),
-    LEDGER("Ledger", "every entry, read-only", BakiIcons.Receipt),
+    LEDGER("Ledger", "every entry and shift", BakiIcons.Receipt),
     SHIFTS("Shifts", "what the road paid", BakiIcons.Car),
     ROUTES("Routes", "the drives behind the numbers", BakiIcons.Route),
     COMPARE("Compare", "two periods, side by side", BakiIcons.Insights),
