@@ -119,6 +119,13 @@ fun HoursHeatmap(store: Store) {
             }
             Text("High · empty = off", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected != null,
+            enter = androidx.compose.animation.fadeIn(BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs)) +
+                androidx.compose.animation.expandVertically(BakiMotion.tweenOrSnap(180)),
+            exit = androidx.compose.animation.fadeOut(BakiMotion.tweenOrSnap(120)) +
+                androidx.compose.animation.shrinkVertically(BakiMotion.tweenOrSnap(150)),
+        ) {
         selected?.let { (d, b) ->
             val cell = blocks.firstOrNull { it.day == d && it.block == b }
             val start = "%02d:00".format(b * 4)
@@ -134,6 +141,7 @@ fun HoursHeatmap(store: Store) {
                 fontFamily = LocalBakiMono.current,
                 style = MaterialTheme.typography.labelSmall,
             )
+        }
         }
     }
 }

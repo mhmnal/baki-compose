@@ -310,6 +310,29 @@ private fun PayoutAmountDialog(
                 Text("log the cash.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            listOf(5_000L, 10_000L, 15_000L).forEach { preset ->
+                val inter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Surface(
+                    shape = CircleShape,
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .bakiPressSquish(inter)
+                        .clip(CircleShape)
+                        .clickable(interactionSource = inter, indication = androidx.compose.foundation.LocalIndication.current) {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            text = centsDigits(preset)
+                        },
+                ) {
+                    Text(
+                        "RM ${rm(preset)}",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(horizontal = Space.m, vertical = 6.dp),
+                    )
+                }
+            }
+        }
         CentsField(
             digits = text,
             onDigitsChange = { text = it },

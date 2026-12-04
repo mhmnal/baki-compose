@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,8 +48,9 @@ fun QuickCaptureSheet(
     request: QuickAddRequest,
     settings: Settings,
     lastOdometerKm: Int? = null,
+    recentAmounts: Map<String, List<Long>> = emptyMap(),
     onDismiss: () -> Unit,
-    onMoreDetails: (type: String, cat: String, cents: Long, note: String) -> Unit,
+    onMoreDetails: (type: String, cat: String, cents: Long, note: String, odoText: String) -> Unit,
     onSave: (type: String, cents: Long, cat: String, note: String, odo: Int?) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -90,7 +93,7 @@ fun QuickCaptureSheet(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text("Save", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-                TextButton(onClick = { onMoreDetails(type, cat, cents, note) }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { onMoreDetails(type, cat, cents, note, odoText) }, modifier = Modifier.fillMaxWidth()) {
                     Text("More details · date, odometer", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -145,16 +148,45 @@ fun QuickCaptureSheet(
             ),
         )
 
+        val catRecents = recentAmounts[cat].orEmpty().take(3)
+        if (catRecents.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                catRecents.forEach { preset ->
+                    val inter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .bakiPressSquish(inter)
+                            .clip(CircleShape)
+                            .clickable(interactionSource = inter, indication = androidx.compose.foundation.LocalIndication.current) {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                digits = centsDigits(preset)
+                            },
+                    ) {
+                        Text(
+                            "RM ${rm(preset)}",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(horizontal = Space.m, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             Text("WHAT FOR?", color = scheme.onSurfaceVariant, letterSpacing = 1.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 visibleCats.forEach { c ->
                     val selected = c.id == cat
+                    val chipInter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Row(
                         Modifier
                             .heightIn(min = 48.dp)
+                            .bakiPressSquish(chipInter)
                             .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, CircleShape)
-                            .clickable {
+                            .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 cat = c.id
                             }

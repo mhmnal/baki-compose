@@ -30,6 +30,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +68,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
@@ -109,6 +112,7 @@ fun TodayScreen(
     onPreset: (String) -> Unit,
     onSeeAll: () -> Unit,
     onAdd: () -> Unit,
+    onPrefillEntry: (String, Long) -> Unit = { _, _ -> },
     onEndShift: () -> Unit = {},
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
@@ -183,6 +187,7 @@ fun TodayScreen(
                 Spacer(Modifier.height(Space.s))
                 FoodStrip(
                     food, paidUntil, animate = !reduced,
+                    onClick = { if (!repo.readOnly) onPreset("food") },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 val targetHours = shifts.sumOf { it.hours }
@@ -282,10 +287,19 @@ fun TodayScreen(
                             role = Role.Button
                             contentDescription = if (shiftExpanded) "Collapse shift details" else "Expand shift details"
                         }
-                        .then(if (reduced) Modifier else Modifier.animateContentSize()),
+                        .then(
+                            if (reduced) Modifier else Modifier.animateContentSize(
+                                spring(dampingRatio = 0.85f, stiffness = 480f),
+                            ),
+                        ),
                 ) {
                     Column(Modifier.padding(Space.m)) {
                         val titleLabel = if (shifts.size == 1) "Shift pay" else "Shift pay · ${shifts.size} shifts"
+                        val plusRotation by animateFloatAsState(
+                            targetValue = if (shiftExpanded) 45f else 0f,
+                            animationSpec = BakiMotion.tweenOrSnap(200),
+                            label = "shiftPayExpandRot",
+                        )
                         if (largeText) {
                             Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             Text(
@@ -298,7 +312,12 @@ fun TodayScreen(
                                     Text("RM ${rm(it)}/hr", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Text(if (shiftExpanded) "−" else "+", color = scheme.primary, style = MaterialTheme.typography.titleMedium)
+                                Icon(
+                                    BakiIcons.Add,
+                                    contentDescription = if (shiftExpanded) "Collapse shift breakdown" else "Expand shift breakdown",
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(IconSize.row).graphicsLayer { rotationZ = plusRotation },
+                                )
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -316,7 +335,12 @@ fun TodayScreen(
                                     }
                                 }
                                 Spacer(Modifier.width(Space.s))
-                                Text(if (shiftExpanded) "−" else "+", color = scheme.primary, style = MaterialTheme.typography.titleMedium)
+                                Icon(
+                                    BakiIcons.Add,
+                                    contentDescription = if (shiftExpanded) "Collapse shift breakdown" else "Expand shift breakdown",
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(IconSize.row).graphicsLayer { rotationZ = plusRotation },
+                                )
                             }
                         }
                         if (shiftExpanded) {
@@ -365,7 +389,14 @@ fun TodayScreen(
                     val cats = store.settings.cats.catsOut
                     quick.forEach { q ->
                         val name = cats.firstOrNull { it.id == q.cat }?.name ?: q.cat
-                        QuickAction(name, "RM ${rm(q.cents)}") {
+                        QuickAction(
+                            label = name,
+                            amount = "RM ${rm(q.cents)}",
+                            onLongClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                onPrefillEntry(q.cat, q.cents)
+                            },
+                        ) {
                             PlatformEffects.haptic(Haptic.Tick)
                             onQuickAdd(q.cat, q.cents)
                         }
@@ -425,25 +456,32 @@ fun TodayScreen(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun QuickAction(
     label: String,
     amount: String?,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    
-        Row(
-            Modifier.heightIn(min = Control.secondary)
-                .clip(CircleShape)
-                .background(scheme.surfaceContainerHigh)
-                .clickable { onClick() }
-                .padding(horizontal = Space.l),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.s),
-        ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        Modifier.heightIn(min = Control.secondary)
+            .bakiPressSquish(interaction)
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHigh)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .padding(horizontal = Space.l),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(IconSize.row))
             }
@@ -472,6 +510,22 @@ private fun DayPill(day: String, today: String, onChange: (String) -> Unit) {
             Modifier
                 .weight(1f)
                 .clip(MaterialTheme.shapes.medium)
+                .pointerInput(day, today) {
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onHorizontalDrag = { _, dragAmount: Float -> totalDrag += dragAmount },
+                        onDragEnd = {
+                            if (totalDrag > 48f) {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                onChange(addDays(day, -1))
+                            } else if (totalDrag < -48f && day < today) {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                onChange(addDays(day, 1))
+                            }
+                        },
+                    )
+                }
                 .then(
                     if (!isToday) {
                         Modifier.clickable {
@@ -612,22 +666,34 @@ fun RowCardIcon(
         },
     )
 
+    LaunchedEffect(swipe.targetValue) {
+        when (swipe.targetValue) {
+            SwipeToDismissBoxValue.StartToEnd -> PlatformEffects.haptic(Haptic.Tick)
+            SwipeToDismissBoxValue.EndToStart -> PlatformEffects.haptic(Haptic.Warn)
+            else -> {}
+        }
+    }
+
     SwipeToDismissBox(
         state = swipe,
         enableDismissFromStartToEnd = editable,
         enableDismissFromEndToStart = editable && onDelete != null,
         backgroundContent = {
-            val editing = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            Row(
-                Modifier.fillMaxSize().clip(rowShape)
-                    .background(if (editing) scheme.primaryContainer else scheme.error.copy(alpha = 0.22f))
-                    .padding(horizontal = Space.ml),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (editing) Arrangement.Start else Arrangement.End,
-            ) {
-                Text(
-                    if (editing) "Edit" else "Delete",
-                    color = if (editing) scheme.onPrimaryContainer else scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )
+            if (swipe.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                val editing = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                Row(
+                    Modifier.fillMaxSize().clip(rowShape)
+                        .background(if (editing) scheme.primaryContainer else scheme.error.copy(alpha = 0.22f))
+                        .padding(horizontal = Space.ml),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (editing) Arrangement.Start else Arrangement.End,
+                ) {
+                    Text(
+                        if (editing) "Edit" else "Delete",
+                        color = if (editing) scheme.onPrimaryContainer else scheme.error,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
             }
         },
     ) {
@@ -643,7 +709,11 @@ fun RowCardIcon(
                 .then(
                     Modifier.clip(rowShape).background(if (receipt) scheme.surface else scheme.surfaceContainerLow)
                 )
-                .then(if (editable) Modifier.pointerInput(title) { detectTapGestures(onLongPress = { onEdit() }) } else Modifier)
+                .then(
+                    if (editable) Modifier.pointerInput(title) {
+                        detectTapGestures(onTap = { onEdit() }, onLongPress = { onEdit() })
+                    } else Modifier,
+                )
                 .semantics { customActions = a11yActions }
                 .heightIn(min = if (compact) 48.dp else 0.dp)
                 .padding(vertical = if (compact) 6.dp else Space.m, horizontal = if (receipt) Space.s else Space.l),
@@ -867,12 +937,21 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
 }
 
 @Composable
-private fun FoodStrip(food: DailyFood?, paidUntil: Long?, animate: Boolean = true, modifier: Modifier = Modifier) {
+private fun FoodStrip(
+    food: DailyFood?,
+    paidUntil: Long?,
+    animate: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
     val now = nowMillis()
     val cover = paidUntil?.takeIf { it > now }
-    val status = food?.let { if (it.over) "RM ${rm(-it.remaining)} over" else "RM ${rm(it.remaining)} left" } ?: "no cap set"
+    val status = food?.let {
+        if (it.over) "RM ${rm(-it.remaining)} over · RM ${rm(it.spent)} / ${rm(it.cap)}"
+        else "RM ${rm(it.remaining)} left · RM ${rm(it.spent)} / ${rm(it.cap)}"
+    } ?: "no cap set"
     val target = if (food != null && food.cap > 0) (food.spent.toFloat() / food.cap).coerceIn(0f, 1f) else 0f
     val fraction by animateFloatAsState(
         targetValue = target,
@@ -889,7 +968,11 @@ private fun FoodStrip(food: DailyFood?, paidUntil: Long?, animate: Boolean = tru
             "renews in $dur (${clockOf(until)})"
         } else null
     }
-    Surface(modifier, shape = InstrumentShape, color = scheme.surfaceContainerLow) {
+    Surface(
+        modifier.then(if (onClick != null) Modifier.clip(InstrumentShape).clickable(onClick = onClick) else Modifier),
+        shape = InstrumentShape,
+        color = scheme.surfaceContainerLow,
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.ml, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

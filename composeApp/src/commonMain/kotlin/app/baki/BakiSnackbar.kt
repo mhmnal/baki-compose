@@ -46,10 +46,22 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
     val scheme = MaterialTheme.colorScheme
     SnackbarHost(hostState, modifier) { data ->
         val message = data.visuals.message
-        val success = message.startsWith("Added ") || message.startsWith("Saved")
+        val success = message.startsWith("Added ") || message.startsWith("Saved") || message.startsWith("Restored") || message.startsWith("Shift saved")
         var tick by remember(message) { mutableStateOf(false) }
         LaunchedEffect(message) { tick = true }
+        val dismiss = androidx.compose.material3.rememberSwipeToDismissBoxState(
+            confirmValueChange = { v ->
+                if (v != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                    data.dismiss()
+                    true
+                } else false
+            },
+        )
 
+        androidx.compose.material3.SwipeToDismissBox(
+            state = dismiss,
+            backgroundContent = {},
+        ) {
         Column(Modifier.fillMaxWidth()) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -104,6 +116,7 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
                     }
                 }
             }
+        }
         }
     }
 }

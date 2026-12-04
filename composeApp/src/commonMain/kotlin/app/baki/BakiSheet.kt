@@ -20,6 +20,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -61,11 +62,14 @@ fun BakiSheet(
                 content()
             }
             if (footer != null) {
-                if (scrollState.canScrollForward) {
-                    androidx.compose.material3.HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                    )
-                }
+                val seamAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (scrollState.canScrollForward) 0.45f else 0f,
+                    animationSpec = BakiMotion.tweenOrSnap(150),
+                    label = "sheetSeam",
+                )
+                androidx.compose.material3.HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = seamAlpha),
+                )
                 Column(
                     Modifier
                         .fillMaxWidth()

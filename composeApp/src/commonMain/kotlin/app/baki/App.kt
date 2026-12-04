@@ -225,12 +225,18 @@ private fun AppContent(repo: BakiRepo) {
         }
     }
 
+    var spendCatPreset by remember { mutableStateOf<String?>(null) }
+    var moreInitialTab by remember { mutableStateOf<MoreTab?>(null) }
+
     // notification actions: "+ Payout" and "End shift" come back as intents
     val pendingAction = BakiIntents.pending
     LaunchedEffect(pendingAction) {
         when (pendingAction) {
             "payout" -> if (repo.live != null) adding = 4
-            "qr" -> tab = 4
+            "qr" -> {
+                moreInitialTab = MoreTab.SHIFT
+                tab = 4
+            }
             "end" -> if (repo.live != null) { PlatformEffects.tapFeedback(); endingShift = true }
             "pause" -> repo.live?.let { live ->
                 PlatformEffects.tapFeedback()
@@ -348,6 +354,16 @@ private fun AppContent(repo: BakiRepo) {
                         editingEntry = null
                         entryType = "expense"
                         presetCat = catId
+                        presetAmount = null
+                        presetNote = null
+                        adding = 2
+                    },
+                    onPrefillEntry = { catId, amountCents ->
+                        editingEntry = null
+                        entryType = "expense"
+                        presetCat = catId
+                        presetAmount = "%.2f".format(amountCents / 100.0)
+                        presetNote = null
                         adding = 2
                     },
                     onSeeAll = { tab = 1 },
@@ -356,6 +372,8 @@ private fun AppContent(repo: BakiRepo) {
                 1 -> SpendingScreen(
                     repo = repo,
                     month = month,
+                    initialCat = spendCatPreset,
+                    onConsumedInitialCat = { spendCatPreset = null },
                     onMonth = { month = it },
                     onEditEntry = { editingEntry = it; entryType = it.type; adding = 2 },
                     onRepeatEntry = { entry ->
@@ -397,9 +415,18 @@ private fun AppContent(repo: BakiRepo) {
                         day = picked
                         tab = 0
                     },
+                    onOpenCategory = { cat ->
+                        spendCatPreset = cat
+                        tab = 1
+                    },
+                    bottomInset = measuredNavHeight + 24.dp,
                 )
                 else -> MoreScreen(
                     repo,
+                    initialMoreTab = moreInitialTab,
+                    onConsumedInitialTab = { moreInitialTab = null },
+                    snackbar = snackbar,
+                    bottomInset = measuredNavHeight + 24.dp,
                     onOpenWeek = { tab = 3 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
                     onEditBudgets = { editingBudgets = true; adding = 5 },
@@ -518,6 +545,11 @@ private fun AppContent(repo: BakiRepo) {
                         editingShift = null
                         adding = 3
                     },
+                    onQr = {
+                        addMenuOpen = false
+                        moreInitialTab = MoreTab.SHIFT
+                        tab = 4
+                    },
                 )
             }
         }
@@ -537,9 +569,17 @@ private fun AppContent(repo: BakiRepo) {
     if (endingShift) {
         val liveNow = repo.live
         if (liveNow != null) {
+            val endLastOdo = remember(repo.store) {
+                listOfNotNull(
+                    repo.store.entries.mapNotNull { it.odo?.takeIf { o -> o > 0 } }.maxOrNull(),
+                    repo.store.odometerReadings.map { it.km }.filter { it > 0 }.maxOrNull(),
+                    repo.store.shifts.mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }.maxOrNull(),
+                ).maxOrNull()
+            }
             EndShiftSheet(
                 store = repo.store,
                 live = liveNow,
+                lastOdometerKm = endLastOdo,
                 onDismiss = { endingShift = false },
                 onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd ->
                     endingShift = false
@@ -681,18 +721,25 @@ private fun AppContent(repo: BakiRepo) {
                     repo.store.shifts.mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }.maxOrNull(),
                 ).maxOrNull()
             }
+            val recentAmounts = remember(repo.store) {
+                repo.store.entries
+                    .sortedByDescending { it.loggedAt.ifBlank { it.updated } }
+                    .groupBy { it.cat }
+                    .mapValues { (_, list) -> list.map { it.amount }.distinct().take(3) }
+            }
             QuickCaptureSheet(
                 request = request,
                 settings = repo.store.settings,
                 lastOdometerKm = quickLastOdo,
+                recentAmounts = recentAmounts,
                 onDismiss = { QuickCaptureRequest.clear() },
-                onMoreDetails = { chosenType, chosenCat, cents, note ->
+                onMoreDetails = { chosenType, chosenCat, cents, note, odoText ->
                     QuickCaptureRequest.clear()
                     adding = 2
                     entryType = chosenType
                     presetCat = chosenCat
                     presetAmount = if (cents > 0) "%.2f".format(cents / 100.0) else null
-                    presetNote = note.ifBlank { null }
+                    presetNote = note.ifBlank { odoText.takeIf { it.isNotBlank() }?.let { "odo $it" } }
                 },
                 onSave = { type, cents, cat, note, odo ->
                     QuickCaptureRequest.clear()
@@ -964,6 +1011,7 @@ private fun QuickActionsMenu(
     onSpending: () -> Unit,
     onIncome: () -> Unit,
     onShift: () -> Unit,
+    onQr: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -988,6 +1036,8 @@ private fun QuickActionsMenu(
             SlipAction("Add income", BakiIcons.Wallet, staggerMs = 35, onClick = onIncome)
             ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
             SlipAction("Log shift", BakiIcons.Car, onClick = onShift)
+            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
+            SlipAction("Payment QR", BakiIcons.Phone, onClick = onQr)
         }
     }
 }
@@ -1169,6 +1219,13 @@ fun RowCard(
             false
         },
     )
+    LaunchedEffect(swipe.targetValue) {
+        when (swipe.targetValue) {
+            SwipeToDismissBoxValue.StartToEnd -> PlatformEffects.haptic(Haptic.Tick)
+            SwipeToDismissBoxValue.EndToStart -> PlatformEffects.haptic(Haptic.Warn)
+            else -> {}
+        }
+    }
     SwipeToDismissBox(
         state = swipe,
         enableDismissFromStartToEnd = onLongPress != null,
@@ -1209,7 +1266,7 @@ fun RowCard(
                 .then(
                     if (onClick != null || onLongPress != null) Modifier.pointerInput(title) {
                         detectTapGestures(
-                            onTap = { onClick?.invoke() },
+                            onTap = { (onClick ?: onLongPress)?.invoke() },
                             onLongPress = { onLongPress?.invoke() },
                         )
                     } else Modifier
@@ -1368,24 +1425,56 @@ fun LiveCard(
                     )
                     Text("since ${startClock(live.start)}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 }
-                Surface(shape = RoundedCornerShape(50), color = accent.copy(alpha = 0.14f)) {
+                val animAccent by animateColorAsState(
+                    targetValue = accent,
+                    animationSpec = BakiMotion.tweenOrSnap(220),
+                    label = "liveAccent",
+                )
+                Surface(shape = RoundedCornerShape(50), color = animAccent.copy(alpha = 0.14f)) {
                     Row(
                         modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
-                        Text(if (onBreak) "PAUSED" else "LIVE", color = accent, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(animAccent))
+                        val reducedMotion = LocalReducedMotion.current
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = onBreak,
+                            transitionSpec = {
+                                if (reducedMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                                else (fadeIn(tween(150)) + slideInVertically(tween(150)) { it / 3 })
+                                    .togetherWith(fadeOut(tween(110)))
+                            },
+                            label = "liveBadge",
+                        ) { pausedNow ->
+                            Text(if (pausedNow) "PAUSED" else "LIVE", color = animAccent, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(Space.l))
             Text("Net so far", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-            Text(
-                "RM ${rm(netCents)}",
+            RollingMoneyText(
+                cents = netCents,
                 color = if (net < 0) scheme.error else scheme.onSurface,
                 style = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
             )
+            if (be.costs > 0.01) {
+                Spacer(Modifier.height(Space.xs))
+                val beFrac by animateFloatAsState(
+                    targetValue = (be.earned / be.costs).toFloat().coerceIn(0f, 1f),
+                    animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                    label = "liveBreakEven",
+                )
+                LinearProgressIndicator(
+                    progress = { beFrac },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                    color = if (be.covered) scheme.tertiary else scheme.primary,
+                    trackColor = scheme.surfaceContainerHigh,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+            }
             Text(
                 if (onBreak) "Recharging. The road can wait." else "The meter is running.",
                 color = scheme.onSurfaceVariant,
@@ -1457,7 +1546,10 @@ fun LiveCard(
             }
             Button(
                 enabled = !repo.readOnly,
-                onClick = { if (onBreak) repo.resumeLive() else repo.pauseLive() },
+                onClick = {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    if (onBreak) repo.resumeLive() else repo.pauseLive()
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (onBreak) "Resume" else "Pause", style = MaterialTheme.typography.labelLargeEmphasized) }
             Button(
@@ -1474,7 +1566,10 @@ fun LiveCard(
             }
             Button(
                 enabled = !repo.readOnly,
-                onClick = { if (onBreak) repo.resumeLive() else repo.pauseLive() },
+                onClick = {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    if (onBreak) repo.resumeLive() else repo.pauseLive()
+                },
                 modifier = Modifier.weight(1f),
             ) { Text(if (onBreak) "Resume" else "Pause", style = MaterialTheme.typography.labelLargeEmphasized) }
             Button(
@@ -1489,14 +1584,16 @@ fun LiveCard(
         Spacer(Modifier.height(Space.s))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food").forEach { (catId, label) ->
+                val chipInter = remember { MutableInteractionSource() }
                 Surface(
                     shape = CircleShape,
                     color = scheme.surfaceContainerHigh,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = Control.primary)
+                        .bakiPressSquish(chipInter)
                         .clip(CircleShape)
-                        .clickable {
+                        .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
                             PlatformEffects.haptic(Haptic.Tick)
                             onQuickLog(catId)
                         }
@@ -1590,6 +1687,8 @@ fun endOfMonth(month: String): String = addDays(addDays("$month-01", 32).take(7)
 private fun SpendingScreen(
     repo: BakiRepo,
     month: String,
+    initialCat: String? = null,
+    onConsumedInitialCat: () -> Unit = {},
     onMonth: (String) -> Unit,
     onEditEntry: (Entry) -> Unit,
     onRepeatEntry: (Entry) -> Unit,
@@ -1599,7 +1698,13 @@ private fun SpendingScreen(
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     var query by remember { mutableStateOf("") }
-    var catFilter by remember { mutableStateOf("all") }
+    var catFilter by remember { mutableStateOf(initialCat ?: "all") }
+    LaunchedEffect(initialCat) {
+        if (initialCat != null) {
+            catFilter = initialCat
+            onConsumedInitialCat()
+        }
+    }
     val t = monthTotals(repo.store, month)
     val all = repo.store.entries.filter { it.date.startsWith(month) }
     val entries = all
@@ -1679,14 +1784,29 @@ private fun SpendingScreen(
                     val knownChips = cats.filter { it.id in usedCats || it.id == catFilter }.map { it.id to it.name }
                     val extraChips = usedCats.filter { id -> knownChips.none { it.first == id } }.map { id -> id to categoryLabel(repo.store, id) }
                     val chips = listOf("all" to "All") + knownChips + extraChips
+                    if (filtering) {
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                query = ""
+                                catFilter = "all"
+                            },
+                            label = { Text("Clear filters") },
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
+                        )
+                    }
                     chips.forEach { (id, label) ->
                         val chipShape = morphChipShape(catFilter == id)
+                        val chipInter = remember { MutableInteractionSource() }
                         FilterChip(
                             selected = catFilter == id,
                             onClick = {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 catFilter = id
                             },
+                            interactionSource = chipInter,
                             label = { Text(label) },
                             leadingIcon = if (id != "all") {
                                 { Icon(categoryIcon(id), contentDescription = null, modifier = Modifier.size(IconSize.inline)) }
@@ -1699,7 +1819,7 @@ private fun SpendingScreen(
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
-                            modifier = Modifier.heightIn(min = Control.primary).widthIn(min = 72.dp),
+                            modifier = Modifier.bakiPressSquish(chipInter).heightIn(min = Control.primary).widthIn(min = 72.dp),
                         )
                     }
                 }
@@ -1716,10 +1836,18 @@ private fun SpendingScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         repeats.forEach { entry ->
                             val label = (entry.note.ifBlank { categoryLabel(repo.store, entry.cat) }) + " · RM " + rm(entry.amount)
+                            val repInter = remember { MutableInteractionSource() }
                             Surface(
                                 shape = MaterialTheme.shapes.large,
                                 color = scheme.surfaceContainerHigh,
-                                modifier = Modifier.heightIn(min = 48.dp).clickable { onRepeatEntry(entry) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .bakiPressSquish(repInter)
+                                    .clip(MaterialTheme.shapes.large)
+                                    .clickable(interactionSource = repInter, indication = androidx.compose.foundation.LocalIndication.current) {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        onRepeatEntry(entry)
+                                    },
                             ) {
                                 Box(Modifier.padding(horizontal = Space.m, vertical = Space.s), contentAlignment = Alignment.Center) {
                                     Text(label, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
@@ -1760,7 +1888,16 @@ private fun SpendingScreen(
                                     label = "env-bar-${b.cat}",
                                 )
                                 val stackEnv = LocalDensity.current.fontScale >= 1.3f
-                                Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.small)
+                                        .clickable {
+                                            PlatformEffects.haptic(Haptic.Tick)
+                                            catFilter = if (catFilter == b.cat) "all" else b.cat
+                                        }
+                                        .padding(vertical = Space.s),
+                                ) {
                                     if (stackEnv) {
                                         Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                         Text(
@@ -1937,13 +2074,17 @@ private fun ShiftWeekReceipt(
         rows.forEachIndexed { index, row ->
             val sh = row.first
             val m = row.second
+            val truth = payoutTruth(sh)
+            val hrStr = m.netHr?.let { " · RM ${rm(it)}/hr" } ?: ""
             key(sh.id) {
                 ReceiptLine(index, reduceMotion, linesIn, onDelete = { onDeleteShift(sh) }) { requestDelete ->
                     RowCard(
                         sh.start.ifBlank { "Shift" },
-                        "${weekdayShort(sh.date)} ${prettyDateShort(sh.date)} · ${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h",
+                        "${weekdayShort(sh.date)} ${prettyDateShort(sh.date)} · ${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h$hrStr",
                         "RM ${rm(m.net)}",
                         scheme.onSurface,
+                        actionLabel = if (!truth.isSettled && truth.outstanding > 0L) "RM ${rm(truth.outstanding)} due" else null,
+                        onAction = if (!truth.isSettled && truth.outstanding > 0L) { { onPayouts(sh) } } else null,
                         onClick = { onEditShift(sh) },
                         onLongPress = { onEditShift(sh) },
                         onDelete = requestDelete,
@@ -1993,16 +2134,12 @@ private fun ShiftsScreen(
                 Text(
                     "all time · tap a shift to edit or add payout",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(Space.m))
-                FilledTonalButton(
+                Spacer(Modifier.height(Space.s))
+                TextButton(
                     onClick = onAddShift,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ),
-                ) { Text("Add shift", style = MaterialTheme.typography.labelLargeEmphasized) }
-                Spacer(Modifier.height(Space.l))
+                    contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                ) { Text("+ Add shift", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
+                Spacer(Modifier.height(Space.m))
             }
         }
         if (rows.isEmpty()) item {
@@ -2162,6 +2299,10 @@ private fun MoreTabs(selected: MoreTab, onSelect: (MoreTab) -> Unit) {
 @Composable
 private fun MoreScreen(
     repo: BakiRepo,
+    initialMoreTab: MoreTab? = null,
+    onConsumedInitialTab: () -> Unit = {},
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    bottomInset: androidx.compose.ui.unit.Dp = 188.dp,
     onEditBudgets: () -> Unit,
     onAddService: () -> Unit = {},
     onOpenWeek: () -> Unit = {},
@@ -2189,7 +2330,13 @@ private fun MoreScreen(
     var serviceTargetOpen by remember { mutableStateOf(false) }
     var serviceBaselineOpen by remember { mutableStateOf(false) }
     var manualOdometerOpen by remember { mutableStateOf(false) }
-    var moreTab by remember { mutableStateOf(MoreTab.MONEY) }
+    var moreTab by remember { mutableStateOf(initialMoreTab ?: MoreTab.MONEY) }
+    LaunchedEffect(initialMoreTab) {
+        if (initialMoreTab != null) {
+            moreTab = initialMoreTab
+            onConsumedInitialTab()
+        }
+    }
     var pendingRestore by remember { mutableStateOf<String?>(null) }
     var restoreSummary by remember { mutableStateOf<BackupSummary?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
@@ -2197,7 +2344,7 @@ private fun MoreScreen(
     var encryptedRestore by remember { mutableStateOf<String?>(null) }
     val moreScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val undoSnackbar = remember { SnackbarHostState() }
+    val undoSnackbar = snackbar
     LaunchedEffect(moreTab) { moreScroll.scrollTo(0) }
     LaunchedEffect(routeSaved) { if (routeSaved) { delay(1800); routeSaved = false } }
     val pickRestore = rememberJsonImport { text ->
@@ -3294,10 +3441,9 @@ private fun MoreScreen(
         }
         }
         // keep the last card of every tab clear of the bottom bar / overlay
-        Spacer(Modifier.height(188.dp))
+        Spacer(Modifier.height(bottomInset))
         }
     }
-    SnackbarHost(undoSnackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
     }
 
 
@@ -4088,6 +4234,29 @@ private fun AddPayoutDialog(onDismiss: () -> Unit, onAdd: (Long) -> Unit) {
                 Column {
                     Text("PAYOUT", color = scheme.onSurface, letterSpacing = 1.sp, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
                     Text("log the cash.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                listOf(5_000L, 10_000L, 15_000L).forEach { preset ->
+                    val inter = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .bakiPressSquish(inter)
+                            .clip(CircleShape)
+                            .clickable(interactionSource = inter, indication = androidx.compose.foundation.LocalIndication.current) {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                amountDigits = centsDigits(preset)
+                            },
+                    ) {
+                        Text(
+                            "RM ${rm(preset)}",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(horizontal = Space.m, vertical = 6.dp),
+                        )
+                    }
                 }
             }
             CentsField(

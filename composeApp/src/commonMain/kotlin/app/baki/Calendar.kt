@@ -90,6 +90,13 @@ fun CalendarHeat(
             CalendarLegendDot(scheme.tertiary, "bill due")
             CalendarLegendDot(scheme.secondary, "payout")
         }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selectedIso != null && flowMap[selectedIso] != null,
+            enter = androidx.compose.animation.fadeIn(BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs)) +
+                androidx.compose.animation.expandVertically(BakiMotion.tweenOrSnap(180)),
+            exit = androidx.compose.animation.fadeOut(BakiMotion.tweenOrSnap(120)) +
+                androidx.compose.animation.shrinkVertically(BakiMotion.tweenOrSnap(150)),
+        ) {
         selectedIso?.let { iso ->
             val flow = flowMap[iso]
             if (flow != null) {
@@ -126,6 +133,7 @@ fun CalendarHeat(
                     }
                 }
             }
+        }
         }
     }
 }

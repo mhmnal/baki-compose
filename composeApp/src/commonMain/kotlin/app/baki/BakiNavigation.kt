@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -155,17 +157,29 @@ private fun BottomItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.92f,
+    val interactionSource = remember { MutableInteractionSource() }
+    val pillWidth by animateDpAsState(
+        targetValue = if (selected) 48.dp else 24.dp,
         animationSpec = if (reduced) androidx.compose.animation.core.snap()
-        else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "bottomItemScale",
+        else spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "bottomItemPillWidth",
+    )
+    val pillColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) scheme.primaryContainer else ColorTransparent,
+        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs),
+        label = "bottomItemPillColor",
+    )
+    val iconTint by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs),
+        label = "bottomItemIconTint",
     )
     Column(
         modifier
             .heightIn(min = 56.dp)
+            .bakiPressSquish(interactionSource)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .testTag("nav-$label")
             .semantics {
                 role = Role.Tab
@@ -178,17 +192,16 @@ private fun BottomItem(
     ) {
         Box(
             Modifier
-                .width(46.dp)
+                .width(pillWidth)
                 .height(30.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(CircleShape)
-                .background(if (selected) scheme.primaryContainer else ColorTransparent),
+                .background(pillColor),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                tint = iconTint,
                 modifier = Modifier.size(21.dp),
             )
         }

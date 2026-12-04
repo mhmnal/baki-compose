@@ -1,8 +1,16 @@
 package app.baki
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 
@@ -51,6 +59,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -100,6 +109,8 @@ fun SummaryScreen(
     month: String,
     onMonth: (String) -> Unit,
     onOpenDay: ((String) -> Unit)? = null,
+    onOpenCategory: ((String) -> Unit)? = null,
+    bottomInset: Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
@@ -119,7 +130,7 @@ fun SummaryScreen(
         state = listState,
         modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.s),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 188.dp),
+        contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
     ) {
         item { MonthHeader(month, onMonth, subtitle = "the month at a glance") }
         item {
@@ -159,13 +170,23 @@ fun SummaryScreen(
                 }
                 Spacer(Modifier.height(Space.s))
                 Md3Card(container = MaterialTheme.colorScheme.surfaceContainerLow, shape = InstrumentShape, padding = Space.ml) {
-                    MonthInkChart(store = store, month = month, range = inkRange)
+                    val reduced = LocalReducedMotion.current
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = inkRange,
+                        transitionSpec = {
+                            if (reduced) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                            else fadeIn(tween(BakiMotion.TabFadeMs)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "inkRangeCrossfade",
+                    ) { rangeNow ->
+                        MonthInkChart(store = store, month = month, range = rangeNow, onOpenDay = onOpenDay)
+                    }
                 }
             }
         }
         if (cats.isNotEmpty()) item {
             InstrumentPlate("Where it went", "RM ${rm(t.expense)}") {
-                WhereItWent(cats = cats, total = t.expense, store = store)
+                WhereItWent(cats = cats, total = t.expense, store = store, onOpenCategory = onOpenCategory)
             }
         }
         item {
@@ -786,7 +807,7 @@ private data class InkDay(val iso: String, val net: Long, val active: Boolean)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MonthInkChart(store: Store, month: String, range: Int) {
+private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((String) -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     var selected by remember(month, range) { mutableStateOf<Int?>(null) }
     val allDays = remember(store, month) {
@@ -1034,6 +1055,12 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
         }
         }
         Spacer(Modifier.height(Space.s))
+        val reduced = LocalReducedMotion.current
+        AnimatedVisibility(
+            visible = selectedDay != null,
+            enter = if (reduced) EnterTransition.None else fadeIn(tween(BakiMotion.TabFadeMs)) + expandVertically(tween(180)),
+            exit = if (reduced) ExitTransition.None else fadeOut(tween(120)) + shrinkVertically(tween(150)),
+        ) {
         selectedDay?.let { day ->
             Surface(
                 shape = MaterialTheme.shapes.medium,
@@ -1049,9 +1076,16 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
-                    Text("tap again to close", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    if (onOpenDay != null) {
+                        TextButton(onClick = { onOpenDay(day.iso) }) {
+                            Text("Open day →", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    } else {
+                        Text("tap again to close", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
+        }
         }
         if (range == 7) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1074,12 +1108,28 @@ private fun MonthInkChart(store: Store, month: String, range: Int) {
 }
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Store) {
+private fun WhereItWent(
+    cats: List<Pair<String, Long>>,
+    total: Long,
+    store: Store,
+    onOpenCategory: ((String) -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
         cats.forEachIndexed { index, (cat, cents) ->
             val share = if (total > 0) cents.toDouble() / total else 0.0
             val stack = LocalDensity.current.fontScale >= 1.3f
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .then(
+                        if (onOpenCategory != null) Modifier.clickable {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            onOpenCategory(cat)
+                        } else Modifier,
+                    ),
+            ) {
             if (stack) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(categoryIcon(cat), contentDescription = null, tint = scheme.primary, modifier = Modifier.size(IconSize.inline))
@@ -1116,6 +1166,7 @@ private fun WhereItWent(cats: List<Pair<String, Long>>, total: Long, store: Stor
             )
             if (index != cats.lastIndex) {
                 Spacer(Modifier.height(Space.s))
+            }
             }
         }
         Spacer(Modifier.height(Space.xs))

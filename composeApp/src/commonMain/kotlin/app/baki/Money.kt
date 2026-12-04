@@ -2,10 +2,21 @@ package app.baki
 
 import androidx.compose.material3.MaterialTheme
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
@@ -159,6 +170,37 @@ fun BakiAmountText(
         maxLines = 1,
         modifier = modifier,
     )
+}
+
+/** Mechanical per-digit counter for secondary readouts; snaps cleanly under reduced motion. */
+@Composable
+fun RollingMoneyText(
+    cents: Long,
+    style: TextStyle,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier,
+    prefix: String = "RM\u00A0",
+) {
+    val reduced = LocalReducedMotion.current
+    val text = prefix + rm(cents)
+    if (reduced) {
+        Text(text, color = color, style = style.copy(fontFeatureSettings = "tnum"), maxLines = 1, modifier = modifier)
+        return
+    }
+    Row(modifier) {
+        text.forEachIndexed { idx, ch ->
+            AnimatedContent(
+                targetState = ch,
+                transitionSpec = {
+                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(140)))
+                        .togetherWith(slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 2 } + fadeOut(tween(120)))
+                },
+                label = "roll-$idx",
+            ) { c ->
+                Text(c.toString(), color = color, style = style.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+            }
+        }
+    }
 }
 
 /**

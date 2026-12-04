@@ -134,12 +134,20 @@ fun WeeklyAuditPage(
                     }
                 }
                 item {
+                    val breaching = rows.filter { (it.second.netHr ?: 0.0) < cfg.targetRate }
                     AuditPlate("Shifts", "${rows.size} ${if (rows.size == 1) "shift" else "shifts"}") {
                         AuditLine("Hours", "${"%.1f".format(hours)}h")
                         AuditLine("Distance", "${"%.0f".format(km)} km")
                         AuditLine("Operating net", "RM ${rm(net)}")
                         AuditLine("Net per hour", "RM ${rm((netHr * 100.0).roundToLong())}/hr")
                         AuditLine("Floor breaches", if (floorBreaches == 0) "none below RM ${"%.0f".format(cfg.targetRate)}/hr" else "$floorBreaches below RM ${"%.0f".format(cfg.targetRate)}/hr")
+                        breaching.forEach { (sh, m) ->
+                            Text(
+                                "· ${prettyDateShort(sh.date)} ${sh.start} — RM ${rm(m.netHr ?: 0.0)}/hr",
+                                color = scheme.error,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
                     }
                 }
                 item {
@@ -165,7 +173,8 @@ fun WeeklyAuditPage(
                     }
                 }
                 item {
-                    AuditPlate("Running cost", "RM ${rm((netHr * 100.0).roundToLong())}/hr") {
+                    val runPerKmCents = if (km > 0.01) ((rows.sumOf { it.second.running } / km) * 100.0).roundToLong() else 0L
+                    AuditPlate("Running cost", if (km > 0.01) "RM ${rm(runPerKmCents)}/km" else "—") {
                         AuditLine("Measured km/L", measuredKml?.let { "%.1f".format(it) } ?: "not measured")
                         AuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
                         AuditLine("Grab cover", "RM ${rm(shifts.sumOf { it.grabFee ?: 0L })}")

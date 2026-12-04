@@ -40,6 +40,7 @@ import kotlin.math.roundToLong
 fun EndShiftSheet(
     store: Store,
     live: LiveShift,
+    lastOdometerKm: Int? = null,
     onDismiss: () -> Unit,
     onConfirmEnd: (
         grossCents: Long,
@@ -137,6 +138,24 @@ fun EndShiftSheet(
                 WrapUpRow("Corrected GPS", "${"%.1f".format(correctedKm)} km")
                 WrapUpRow("Logged payouts", "${live.payouts.size} · RM ${rm(payoutsCents)}")
                 WrapUpRow("Grab cover", if (coverCents > 0L) "RM ${rm(coverCents)}" else "already covered")
+                if (grossCents > 0L) {
+                    val previewShift = Shift(
+                        id = "__end_preview",
+                        date = startDate(live.start),
+                        start = startClock(live.start),
+                        hours = workedHours,
+                        km = correctedKm,
+                        gross = grossCents,
+                        incentive = incentiveCents,
+                        extra = extraCents,
+                        reimbursedTolls = reimbursedTolls,
+                        grabFee = coverCents,
+                        odoEnd = odoEnd,
+                    )
+                    val m = shiftMetrics(previewShift, store.settings.profit, overheadPerHour(store, startDate(live.start).take(7)))
+                    val hr = m.netHr ?: 0.0
+                    WrapUpRow("Est. operating net", "RM ${rm(m.net)} · RM ${rm(hr)}/hr")
+                }
             }
         }
         CentsField(
@@ -186,6 +205,7 @@ fun EndShiftSheet(
                     value = odoEndText,
                     onValueChange = { odoEndText = it.filter { c -> c.isDigit() || c == '.' }.take(8) },
                     label = { Text("End odometer (opt)") },
+                    placeholder = lastOdometerKm?.let { last -> { Text("last: $last km") } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = m,
