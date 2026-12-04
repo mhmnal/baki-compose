@@ -156,6 +156,7 @@ actual object PlatformEffects {
     }
 
 
+    actual fun devToolsEnabled(): Boolean = false
     actual fun openPhonePreview() {}
 
     actual fun requestLiveWidget() {

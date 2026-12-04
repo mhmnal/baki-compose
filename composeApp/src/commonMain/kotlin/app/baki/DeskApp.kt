@@ -77,11 +77,10 @@ import androidx.compose.ui.unit.sp
 /** Desktop-only surfaces. The phone never reaches this enum. */
 internal enum class DeskScreen(val label: String, val subtitle: String, val icon: ImageVector) {
     OVERVIEW("Overview", "the month at a glance", BakiIcons.Today),
-    LEDGER("Ledger", "every entry, read-only", BakiIcons.Receipt),
+    LEDGER("Ledger", "every entry and shift", BakiIcons.Receipt),
     SHIFTS("Shifts", "what the road paid", BakiIcons.Car),
     ROUTES("Routes", "the drives behind the numbers", BakiIcons.Route),
-    COMPARE("Compare", "two periods, side by side", BakiIcons.Insights),
-    YEAR("Year", "the long view", BakiIcons.Doc),
+    YEAR("Year", "the long view & comparison", BakiIcons.Doc),
     AUDIT("Audit", "the week under review", BakiIcons.Shield),
     SETTINGS("Settings", "connection and appearance", BakiIcons.More),
 }
@@ -103,14 +102,14 @@ fun DeskApp(repo: BakiRepo) {
                 "entries" -> DeskScreen.LEDGER
                 "shifts" -> DeskScreen.SHIFTS
                 "routes" -> DeskScreen.ROUTES
-                "compare" -> DeskScreen.COMPARE
-                "year" -> DeskScreen.YEAR
+                "compare", "year" -> DeskScreen.YEAR
                 "audit" -> DeskScreen.AUDIT
                 "settings" -> DeskScreen.SETTINGS
                 else -> DeskScreen.OVERVIEW
             },
         )
     }
+    var yearSubTab by remember { mutableStateOf(if (PhonePreview.desktopView == "compare") "compare" else "year") }
     var month by remember { mutableStateOf(todayIso().take(7)) }
     var ledgerInitCat by remember { mutableStateOf<String?>(null) }
     var ledgerInitQuery by remember { mutableStateOf<String?>(null) }
@@ -169,10 +168,9 @@ fun DeskApp(repo: BakiRepo) {
                 ev.isCtrlPressed && ev.key == Key.Two -> { screen = DeskScreen.LEDGER; true }
                 ev.isCtrlPressed && ev.key == Key.Three -> { screen = DeskScreen.SHIFTS; true }
                 ev.isCtrlPressed && ev.key == Key.Four -> { screen = DeskScreen.ROUTES; true }
-                ev.isCtrlPressed && ev.key == Key.Five -> { screen = DeskScreen.COMPARE; true }
-                ev.isCtrlPressed && ev.key == Key.Six -> { screen = DeskScreen.YEAR; true }
-                ev.isCtrlPressed && ev.key == Key.Seven -> { screen = DeskScreen.AUDIT; true }
-                ev.isCtrlPressed && ev.key == Key.Eight -> { screen = DeskScreen.SETTINGS; true }
+                ev.isCtrlPressed && ev.key == Key.Five -> { screen = DeskScreen.YEAR; true }
+                ev.isCtrlPressed && ev.key == Key.Six -> { screen = DeskScreen.AUDIT; true }
+                ev.isCtrlPressed && ev.key == Key.Seven -> { screen = DeskScreen.SETTINGS; true }
                 ev.isCtrlPressed && ev.key == Key.B -> { railPrefCollapsed = !railPrefCollapsed; true }
                 ev.isCtrlPressed && ev.key == Key.F -> {
                     screen = DeskScreen.LEDGER
@@ -197,8 +195,8 @@ fun DeskApp(repo: BakiRepo) {
                 monthScoped && ev.isAltPressed && ev.key == Key.DirectionRight -> { month = addDays("$month-01", 32).take(7); true }
                 screen == DeskScreen.AUDIT && ev.isAltPressed && ev.key == Key.DirectionLeft -> { auditWeek = addDays(auditWeek, -7); true }
                 screen == DeskScreen.AUDIT && ev.isAltPressed && ev.key == Key.DirectionRight -> { auditWeek = addDays(auditWeek, 7); true }
-                screen == DeskScreen.YEAR && ev.isAltPressed && ev.key == Key.DirectionLeft -> { yearState -= 1; true }
-                screen == DeskScreen.YEAR && ev.isAltPressed && ev.key == Key.DirectionRight -> { yearState += 1; true }
+                screen == DeskScreen.YEAR && yearSubTab == "year" && ev.isAltPressed && ev.key == Key.DirectionLeft -> { yearState -= 1; true }
+                screen == DeskScreen.YEAR && yearSubTab == "year" && ev.isAltPressed && ev.key == Key.DirectionRight -> { yearState += 1; true }
                 else -> false
             }
         },
@@ -243,8 +241,16 @@ fun DeskApp(repo: BakiRepo) {
                         )
                         DeskScreen.SHIFTS -> DeskShifts(repo, month, nav, initialShiftId = shiftInitId)
                         DeskScreen.ROUTES -> DeskRoutes(repo, month, nav, initialShiftId = routeInitId)
-                        DeskScreen.COMPARE -> DeskCompare(repo, month)
-                        DeskScreen.YEAR -> DeskYear(repo, month, yearState, { yearState = it }, nav, onOpenMonth = { month = it; screen = DeskScreen.OVERVIEW })
+                        DeskScreen.YEAR -> DeskYear(
+                            repo = repo,
+                            month = month,
+                            year = yearState,
+                            onYear = { yearState = it },
+                            subTab = yearSubTab,
+                            onSubTab = { yearSubTab = it },
+                            nav = nav,
+                            onOpenMonth = { month = it; screen = DeskScreen.OVERVIEW },
+                        )
                         DeskScreen.AUDIT -> DeskAudit(repo, auditWeek, { auditWeek = it }, nav)
                         DeskScreen.SETTINGS -> DeskSettings(repo, nav)
                     }
@@ -282,7 +288,7 @@ fun DeskApp(repo: BakiRepo) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         listOf(
-                            "Ctrl+1 – 8" to "Switch desk section",
+                            "Ctrl+1 – 7" to "Switch desk section",
                             "Ctrl+B" to "Collapse or expand sidebar",
                             "Ctrl+F / /" to "Search Ledger",
                             "Ctrl+H" to "Toggle discreet amounts",
@@ -367,7 +373,7 @@ private fun DeskRail(
                     modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onShortcuts),
                 ) {
                     Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Ctrl+1–8 · Ctrl+B · Ctrl+H/R", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
+                        Text("Ctrl+1–7 · Ctrl+B · Ctrl+H/R", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                         Text("? shortcuts · Alt+←/→", color = scheme.onSurfaceVariant.copy(alpha = 0.72f), fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                     }
                 }

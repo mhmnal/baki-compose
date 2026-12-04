@@ -420,7 +420,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         DeskMetric("WEAR", "RM ${rm(funds.wear.balance)}")
                     }
                     Spacer(Modifier.height(Space.s))
-                    Text("rolling provisions · read-only", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text("rolling provisions", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
                 DeskCard(Modifier.weight(1f)) {
                     DeskLabel("SPEND BY CATEGORY")
@@ -956,7 +956,7 @@ internal fun DeskShifts(
 
     if (shifts.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.m)) {
-            DeskEmpty("No shifts this month", "Shifts recorded on the phone will appear here as a read-only ledger.")
+            DeskEmpty("No shifts this month", "Shifts recorded on the phone will appear here.")
         }
         return
     }
@@ -1071,7 +1071,7 @@ private fun DeskShiftDetail(repo: BakiRepo, shift: Shift, nav: DeskNavigator, mo
                 DeskMetric("RM / H", "RM ${rm(if (shift.hours > 0) metrics.net / shift.hours else 0.0)}")
             }
             Spacer(Modifier.height(Space.s))
-            Text("Started ${shift.start} · read-only on the desk", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Text("Started ${shift.start}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
         val overhead = remember(store, shift.date) { overheadPerHour(store, shift.date.take(7)) * shift.hours }
         val totalGrossRm = (shift.gross + shift.incentive) / 100.0
@@ -1403,7 +1403,7 @@ internal fun DeskRoutes(
 // ---------------------------------------------------------------------------
 
 @Composable
-internal fun DeskCompare(repo: BakiRepo, month: String) {
+internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = false) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
     var a by remember(month) { mutableStateOf(month) }
@@ -1418,7 +1418,10 @@ internal fun DeskCompare(repo: BakiRepo, month: String) {
             Triple(categoryLabel(store, id), ca, cb)
         }.sortedByDescending { kotlin.math.max(it.second, it.third) }.take(6)
     }
-    Box(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s), contentAlignment = Alignment.TopCenter) {
+    Box(
+        Modifier.fillMaxSize().padding(horizontal = if (embedded) 0.dp else Space.xl, vertical = if (embedded) 0.dp else Space.s),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(
@@ -1692,7 +1695,7 @@ internal fun DeskAudit(
             }
         }
         item {
-            Text("READ-ONLY · close and reopen happen on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp))
+            Text("Close and reopen happen on the phone.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp))
         }
     }
 }
@@ -1730,6 +1733,8 @@ internal fun DeskYear(
     month: String,
     year: Int,
     onYear: (Int) -> Unit,
+    subTab: String = "year",
+    onSubTab: (String) -> Unit = {},
     nav: DeskNavigator,
     onOpenMonth: (String) -> Unit = {},
 ) {
@@ -1772,19 +1777,20 @@ internal fun DeskYear(
 
     Column(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            Text(
-                "/ 01  YEAR",
-                color = scheme.primary,
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.4.sp,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            )
+            DeskFilter("Year", subTab == "year") { onSubTab("year") }
+            DeskFilter("Compare", subTab == "compare") { onSubTab("compare") }
             Spacer(Modifier.weight(1f))
-            DeskArrow("‹", "Previous year") { onYear(year - 1) }
-            Text(year.toString(), color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            DeskArrow("›", "Next year") { onYear(year + 1) }
+            if (subTab == "year") {
+                DeskArrow("‹", "Previous year") { onYear(year - 1) }
+                Text(year.toString(), color = scheme.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                DeskArrow("›", "Next year") { onYear(year + 1) }
+            }
         }
         Spacer(Modifier.height(Space.s))
+        if (subTab == "compare") {
+            DeskCompare(repo, month, embedded = true)
+            return
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1.2f)) {
                 DeskLabel("$year AT A GLANCE")
@@ -1846,8 +1852,6 @@ internal fun DeskYear(
         }
         Spacer(Modifier.height(Space.m))
         Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
-        Spacer(Modifier.height(Space.m))
-        VehicleWearCard(store, Modifier.fillMaxWidth())
         if (topCats.isNotEmpty()) {
             Spacer(Modifier.height(Space.s))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
@@ -2166,6 +2170,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 contentColor = scheme.onPrimaryContainer,
             )) { Text("Save route settings") }
         }
+        if (PlatformEffects.devToolsEnabled()) {
         DeskCard(Modifier.fillMaxWidth()) {
             DeskLabel("PHONE PREVIEW")
             Spacer(Modifier.height(Space.xs))
@@ -2184,6 +2189,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     contentColor = scheme.onPrimaryContainer,
                 ),
             ) { Text("Open Phone Preview", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
+        }
         }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
@@ -2283,7 +2289,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
         }
         val profit = repo.store.settings.profit
         DeskCard(Modifier.fillMaxWidth()) {
-            DeskLabel("PROFIT RATES · READ-ONLY")
+            DeskLabel("PROFIT RATES")
             Spacer(Modifier.height(Space.xs))
             DeskAuditLine("Target floor", "RM ${"%.0f".format(profit.targetRate)} / hr")
             DeskAuditLine("Consumption", "${"%.1f".format(profit.kmPerLitre)} km / L")

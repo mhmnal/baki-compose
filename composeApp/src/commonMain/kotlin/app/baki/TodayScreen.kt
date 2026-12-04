@@ -187,61 +187,12 @@ fun TodayScreen(
                     stampKey = stampKey,
                     mood = heroMood,
                 )
-                Text(
-                    "recorded net · running costs and payouts are separate",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
                 Spacer(Modifier.height(Space.s))
                 FoodStrip(
                     food, paidUntil, animate = !reduced,
                     onClick = { if (!repo.readOnly) onPreset("food") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (targetCents > 0) {
-                    Spacer(Modifier.height(Space.s))
-                    val progress = (operating.net.toDouble() / targetCents).coerceIn(0.0, 1.0)
-                    if (largeText) {
-                        Text(
-                            "Target RM ${rm(targetCents)} · ${(progress * 100).toInt()}%",
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        )
-                        Text("${"%.1f".format(targetHours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Target RM ${rm(targetCents)} · ${(progress * 100).toInt()}%",
-                                color = scheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text("${"%.1f".format(targetHours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    Spacer(Modifier.height(Space.xs))
-                    val animTarget by animateFloatAsState(
-                        targetValue = progress.toFloat(),
-                        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
-                        label = "todayTargetProgress",
-                    )
-                    LinearProgressIndicator(
-                        progress = { animTarget },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = scheme.primary,
-                        trackColor = scheme.surfaceContainerHigh,
-                        gapSize = 0.dp,
-                        drawStopIndicator = {},
-                    )
-                }
-                if (operating.shiftCount > 0) {
-                    Spacer(Modifier.height(Space.xs))
-                    Text(
-                        "Operating · RM ${rm(operating.net)}" + (operating.perHour?.let { " · ${rm(it)}/h" } ?: "") + " · after running costs",
-                        color = if (operating.net >= 0) scheme.onSurfaceVariant else scheme.error,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
             }
         }
 
@@ -349,6 +300,43 @@ fun TodayScreen(
                                 )
                             }
                         }
+                        val shiftTargetCents = (totalHours * cfg.targetRate * 100).roundToLong()
+                        if (shiftTargetCents > 0) {
+                            Spacer(Modifier.height(Space.s))
+                            val progress = (operating.net.toDouble() / shiftTargetCents).coerceIn(0.0, 1.0)
+                            if (largeText) {
+                                Text(
+                                    "Target RM ${rm(shiftTargetCents)} · ${(progress * 100).toInt()}%",
+                                    color = scheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                )
+                                Text("${"%.1f".format(totalHours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Target RM ${rm(shiftTargetCents)} · ${(progress * 100).toInt()}%",
+                                        color = scheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text("${"%.1f".format(totalHours)}h", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Spacer(Modifier.height(Space.xs))
+                            val animTarget by animateFloatAsState(
+                                targetValue = progress.toFloat(),
+                                animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                                label = "todayTargetProgress",
+                            )
+                            LinearProgressIndicator(
+                                progress = { animTarget },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                color = scheme.primary,
+                                trackColor = scheme.surfaceContainerHigh,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {},
+                            )
+                        }
                         if (shiftExpanded) {
                             Spacer(Modifier.height(Space.s))
                             Text(
@@ -364,6 +352,11 @@ fun TodayScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
+                            Text(
+                                "Operating net after fuel, wear & cover; Today's take is recorded cash net.",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                             if (shifts.size > 1) {
                                 Spacer(Modifier.height(Space.xs))
                                 metrics.forEach { (sh, sm) ->

@@ -32,6 +32,7 @@ fun VehicleEconomyCard(
     store: Store,
     modifier: Modifier = Modifier,
     month: String = todayIso().take(7),
+    embedded: Boolean = false,
     onUseKml: ((Double) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -47,12 +48,8 @@ fun VehicleEconomyCard(
         monthCostSeries(store, month, 4).filter { it.km > 0.01 }
     }
 
-    Surface(
-        shape = InstrumentShape,
-        color = scheme.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    val body: @Composable () -> Unit = {
+        Column(Modifier.padding(if (embedded) 0.dp else Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
                 "/ VEHICLE ECONOMY",
                 color = scheme.primary,
@@ -139,5 +136,14 @@ fun VehicleEconomyCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+    }
+    if (embedded) {
+        Box(modifier.fillMaxWidth()) { body() }
+    } else {
+        Surface(
+            shape = InstrumentShape,
+            color = scheme.surfaceContainerLow,
+            modifier = modifier.fillMaxWidth(),
+        ) { body() }
     }
 }
