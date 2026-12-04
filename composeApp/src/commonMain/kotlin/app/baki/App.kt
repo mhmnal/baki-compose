@@ -1158,10 +1158,11 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind.TODAY) {
     val board = LocalBakiBoard.current
+    val mood = if (amountCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
         Spacer(Modifier.height(Space.s))
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom, mood = mood) {
             HeroAmount(
                 cents = amountCents,
                 reducedMotion = LocalReducedMotion.current,
@@ -1402,17 +1403,22 @@ fun LiveCard(
     val netCents = (net * 100).toLong()
     val accent = if (onBreak) scheme.secondary else scheme.primary
 
+    val board = LocalBakiBoard.current
+    val liveAccent = if (onBreak) scheme.secondary else board.edge
+    val inkMuted = board.ink.copy(alpha = 0.74f)
     Column(Modifier.fillMaxWidth()) {
-    Surface(
+    BakiCoverBoard(
         modifier = Modifier.fillMaxWidth(),
-        shape = InstrumentShape,
-        color = scheme.surfaceContainerLow,
+        bloom = BloomKind.LIVE,
+        mood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL,
+        cut = 18.dp,
+        edgeDp = 4f,
     ) {
         Column(Modifier.fillMaxWidth().padding(Space.l)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LiveTrace(
                     active = !onBreak,
-                    color = accent,
+                    color = liveAccent,
                     reducedMotion = LocalReducedMotion.current,
                     modifier = Modifier.width(72.dp).height(23.dp),
                 )
@@ -1420,17 +1426,17 @@ fun LiveCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (onBreak) "Break time" else "On the clock",
-                        color = scheme.onSurface,
+                        color = board.ink,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
-                    Text("since ${startClock(live.start)}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    Text("since ${startClock(live.start)}", color = inkMuted, style = MaterialTheme.typography.labelMedium)
                 }
                 val animAccent by animateColorAsState(
-                    targetValue = accent,
+                    targetValue = liveAccent,
                     animationSpec = BakiMotion.tweenOrSnap(220),
                     label = "liveAccent",
                 )
-                Surface(shape = RoundedCornerShape(50), color = animAccent.copy(alpha = 0.14f)) {
+                Surface(shape = RoundedCornerShape(50), color = animAccent.copy(alpha = 0.22f)) {
                     Row(
                         modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1453,10 +1459,10 @@ fun LiveCard(
                 }
             }
             Spacer(Modifier.height(Space.l))
-            Text("Net so far", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            Text("Net so far", color = inkMuted, style = MaterialTheme.typography.labelLarge)
             RollingMoneyText(
                 cents = netCents,
-                color = if (net < 0) scheme.error else scheme.onSurface,
+                color = if (net < 0) scheme.error else board.ink,
                 style = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
             )
             if (be.costs > 0.01) {
@@ -1469,15 +1475,15 @@ fun LiveCard(
                 LinearProgressIndicator(
                     progress = { beFrac },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = if (be.covered) scheme.tertiary else scheme.primary,
-                    trackColor = scheme.surfaceContainerHigh,
+                    color = if (be.covered) board.edge else board.ink.copy(alpha = 0.85f),
+                    trackColor = board.ink.copy(alpha = 0.20f),
                     gapSize = 0.dp,
                     drawStopIndicator = {},
                 )
             }
             Text(
                 if (onBreak) "Recharging. The road can wait." else "The meter is running.",
-                color = scheme.onSurfaceVariant,
+                color = inkMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
             Spacer(Modifier.height(Space.s))
@@ -1485,22 +1491,22 @@ fun LiveCard(
                 TextButton(onClick = onPayouts, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(
                         "${live.payouts.size} ${if (live.payouts.size == 1) "payout" else "payouts"} · view",
-                        color = scheme.primary,
+                        color = board.edge,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Text("gross RM ${rm(total)}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text("gross RM ${rm(total)}", color = inkMuted, style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.height(Space.xs))
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = board.ink.copy(alpha = 0.22f))
             Column(Modifier.fillMaxWidth().padding(top = Space.xs)) {
-                LiveMetric("On clock", liveClock(worked), scheme.onSurface)
-                LiveMetric("Costs so far", "RM ${rm(be.costs)}", scheme.onSurfaceVariant)
+                LiveMetric("On clock", liveClock(worked), board.ink)
+                LiveMetric("Costs so far", "RM ${rm(be.costs)}", inkMuted)
                 LiveMetric(
                     if (be.covered) "Break-even" else "Break-even in",
                     if (be.covered) "covered" else be.minutesToGo?.let { "${it.toInt()} min" } ?: "add a payout",
-                    if (be.covered) scheme.tertiary else scheme.onSurfaceVariant,
+                    if (be.covered) board.edge else inkMuted,
                 )
                 if (be.netPerHour != null) {
                     LiveMetric(
@@ -1509,7 +1515,7 @@ fun LiveCard(
                             append("RM ${rm(be.netPerHour)}/h")
                             be.grossPerKm?.let { append(" · RM ${rm(it)}/km") }
                         },
-                        if ((be.netPerHour ?: 0.0) >= repo.store.settings.profit.targetRate) scheme.tertiary else scheme.error,
+                        if ((be.netPerHour ?: 0.0) >= repo.store.settings.profit.targetRate) board.edge else scheme.error,
                     )
                 }
                 LiveMetric(
@@ -1518,7 +1524,7 @@ fun LiveCard(
                         append("${"%.1f".format(live.km)} km")
                         if (breakMs > 0) append(" · ${liveClock(breakMs)} break")
                     },
-                    scheme.onSurfaceVariant,
+                    inkMuted,
                 )
                 val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
                 if (coverUntil != null) {
@@ -1527,7 +1533,7 @@ fun LiveCard(
                         LiveMetric(
                             "Cover renews",
                             if (coverRemMin >= 60) "${coverRemMin / 60}h ${coverRemMin % 60}m" else "${coverRemMin}m",
-                            if (coverRemMin <= 30) scheme.error else scheme.secondary,
+                            if (coverRemMin <= 30) scheme.error else board.ink,
                         )
                     }
                 }

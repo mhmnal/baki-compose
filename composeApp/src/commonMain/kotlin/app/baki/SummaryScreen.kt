@@ -246,6 +246,13 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                     tone = if (view.isClosed) StampTone.Lime else StampTone.Outline,
                 )
             }
+            if (view.isClosed) {
+                Spacer(Modifier.height(Space.s))
+                FoilSecurityStrip(
+                    leading = "WEEK CLOSED · RECONCILED",
+                    trailing = "RM ${rm(view.recordedNet)}",
+                )
+            }
             Spacer(Modifier.height(Space.s))
             val stackClose = LocalDensity.current.fontScale >= 1.3f
             if (stackClose) {

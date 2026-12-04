@@ -302,14 +302,12 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     reduceMotion = LocalReducedMotion.current,
                     modifier = Modifier,
                 ) {
-                    Text(
-                        monthLabel(month).uppercase(),
-                        color = scheme.onSurfaceVariant,
-                        fontFamily = LocalBakiMono.current,
-                        letterSpacing = 1.2.sp,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    FoilSecurityStrip(
+                        leading = monthLabel(month).uppercase(),
+                        trailing = "${shifts.size} SHIFTS · ${"%.1f".format(hours)}H",
+                        mood = if (t.net < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL,
                     )
-                    Spacer(Modifier.height(Space.xs))
+                    Spacer(Modifier.height(Space.m))
                     DeskMoney(
                         "RM ${rm(t.net)}",
                         if (t.net < 0) scheme.error else scheme.onSurface,

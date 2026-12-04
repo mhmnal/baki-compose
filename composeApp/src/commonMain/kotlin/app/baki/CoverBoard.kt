@@ -1,12 +1,21 @@
 package app.baki
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
@@ -152,7 +161,14 @@ fun BakiSeal(
 
 /** Cut-corner pine board with one lime board edge showing at the right and bottom. */
 @Composable
-fun BakiCoverBoard(modifier: Modifier = Modifier, bloom: BloomKind = BloomKind.TODAY, content: @Composable BoxScope.() -> Unit) {
+fun BakiCoverBoard(
+    modifier: Modifier = Modifier,
+    bloom: BloomKind = BloomKind.TODAY,
+    mood: BloomMood = BloomMood.NORMAL,
+    cut: Dp = 26.dp,
+    edgeDp: Float = 6f,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val board = LocalBakiBoard.current
     val reduceMotion = LocalReducedMotion.current
     var edgeSettled by remember { mutableStateOf(reduceMotion) }
@@ -165,19 +181,59 @@ fun BakiCoverBoard(modifier: Modifier = Modifier, bloom: BloomKind = BloomKind.T
         }
     }
     val edgeOffset by animateFloatAsState(
-        targetValue = if (edgeSettled) 6f else 0f,
+        targetValue = if (edgeSettled) edgeDp else 0f,
         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.CoverEdgeMs),
         label = "coverBoardEdge",
     )
     Box(modifier) {
-        val shape = CoverShape()
+        val shape = CoverShape(cut)
         Box(
             Modifier.matchParentSize().offset(edgeOffset.dp, edgeOffset.dp)
                 .clip(shape).background(board.edge),
         )
         Box(Modifier.fillMaxWidth().clip(shape).background(board.face)) {
-            CoverBloom(bloom, Modifier.matchParentSize())
+            CoverBloom(bloom, Modifier.matchParentSize(), mood = mood)
             content()
+        }
+    }
+}
+
+/** Holographic banknote-style Botanical Prism ribbon for milestone banners and wrap-ups. */
+@Composable
+fun FoilSecurityStrip(
+    leading: String,
+    trailing: String,
+    modifier: Modifier = Modifier,
+    mood: BloomMood = BloomMood.NORMAL,
+) {
+    val board = LocalBakiBoard.current
+    val shape = CoverShape(12.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(shape)
+            .background(board.face),
+        contentAlignment = Alignment.Center,
+    ) {
+        CoverBloom(BloomKind.STRIP, Modifier.matchParentSize(), mood = mood, interactiveTilt = false)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.m),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                leading,
+                color = board.ink.copy(alpha = 0.88f),
+                fontFamily = LocalBakiMono.current,
+                letterSpacing = 1.2.sp,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            )
+            Text(
+                trailing,
+                color = board.ink,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
         }
     }
 }

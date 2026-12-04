@@ -19,17 +19,26 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Three bloom plates cut from the same ink: day horizon, spend outflow, shift diagonal. */
-enum class BloomKind { TODAY, SPEND, SHIFTS }
+/** Five bloom plates cut from the same ink: day horizon, spend outflow, shift diagonal, live shift, and foil strip. */
+enum class BloomKind { TODAY, SPEND, SHIFTS, LIVE, STRIP }
+
+/** Emotional / state tint for the Botanical Prism shader without breaking rest-state legibility. */
+enum class BloomMood { NORMAL, TARGET_HIT, NEGATIVE, PAUSED }
 
 @Composable
-fun CoverBloom(kind: BloomKind, modifier: Modifier = Modifier) {
+fun CoverBloom(
+    kind: BloomKind,
+    modifier: Modifier = Modifier,
+    mood: BloomMood = BloomMood.NORMAL,
+    interactiveTilt: Boolean = true,
+) {
     val board = LocalBakiBoard.current
     val reduced = LocalReducedMotion.current
     val inspection = LocalInspectionMode.current
     var phase by remember { mutableFloatStateOf(0.32f) }
-    LaunchedEffect(reduced, inspection) {
-        if (reduced || inspection) {
+    val frozen = reduced || inspection || mood == BloomMood.PAUSED
+    LaunchedEffect(frozen) {
+        if (frozen) {
             phase = 0.32f
         } else {
             while (true) {
@@ -39,7 +48,8 @@ fun CoverBloom(kind: BloomKind, modifier: Modifier = Modifier) {
             }
         }
     }
-    PlatformBloom(kind, phase, board, modifier)
+    val tilt = rememberPlatformTilt(enabled = interactiveTilt && !frozen)
+    PlatformBloom(kind, phase, board, modifier, tilt = tilt, mood = mood)
 }
 
 /**
@@ -93,7 +103,7 @@ fun CanvasBloom(kind: BloomKind, phase: Float, board: BakiBoardColors, modifier:
                     intensity = 0.90f,
                 )
             }
-            BloomKind.SHIFTS -> {
+            BloomKind.SHIFTS, BloomKind.LIVE -> {
                 // Sweeping bottom-left -> top-right diagonal road + lower-right slipstream
                 softRibbonGlow(
                     center = Offset(size.width * 0.14f + dx * 0.7f, size.height * 0.88f + dy),
@@ -114,21 +124,48 @@ fun CanvasBloom(kind: BloomKind, phase: Float, board: BakiBoardColors, modifier:
                     intensity = 0.60f,
                 )
             }
+            BloomKind.STRIP -> {
+                // Horizontal holographic foil ribbon
+                softRibbonGlow(
+                    center = Offset(size.width * 0.25f + dx, size.height * 0.5f),
+                    radius = size.width * 0.42f,
+                    bloom = bloom,
+                    intensity = 0.78f,
+                )
+                softRibbonGlow(
+                    center = Offset(size.width * 0.78f - dx, size.height * 0.5f),
+                    radius = size.width * 0.36f,
+                    bloom = bloom,
+                    intensity = 0.85f,
+                )
+            }
         }
-        // Center legibility pocket behind the hero digits (matches AGSL numCentre keepout).
-        drawRect(
-            Brush.radialGradient(
-                colors = listOf(board.face.copy(alpha = 0.72f), board.face.copy(alpha = 0.38f), Color.Transparent),
-                center = Offset(size.width * 0.48f, size.height * 0.52f),
-                radius = size.maxDimension * 0.44f,
-            ),
-        )
+        if (kind != BloomKind.STRIP) {
+            // Center legibility pocket behind the hero digits (matches AGSL numCentre keepout).
+            drawRect(
+                Brush.radialGradient(
+                    colors = listOf(board.face.copy(alpha = 0.72f), board.face.copy(alpha = 0.38f), Color.Transparent),
+                    center = Offset(size.width * 0.48f, size.height * 0.52f),
+                    radius = size.maxDimension * 0.44f,
+                ),
+            )
+        }
         printedGrain(grain, board.ink)
     }
 }
 
 @Composable
-expect fun PlatformBloom(kind: BloomKind, phase: Float, board: BakiBoardColors, modifier: Modifier = Modifier)
+expect fun rememberPlatformTilt(enabled: Boolean): Offset
+
+@Composable
+expect fun PlatformBloom(
+    kind: BloomKind,
+    phase: Float,
+    board: BakiBoardColors,
+    modifier: Modifier = Modifier,
+    tilt: Offset = Offset.Zero,
+    mood: BloomMood = BloomMood.NORMAL,
+)
 
 private fun DrawScope.softRibbonGlow(
     center: Offset,

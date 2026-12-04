@@ -171,6 +171,13 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(Space.xs))
                 val reduced = LocalReducedMotion.current
+                val targetHours = shifts.sumOf { it.hours }
+                val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
+                val heroMood = when {
+                    t.net < 0L -> BloomMood.NEGATIVE
+                    targetCents > 0L && operating.net >= targetCents -> BloomMood.TARGET_HIT
+                    else -> BloomMood.NORMAL
+                }
                 TodayCover(
                     cents = t.net,
                     reducedMotion = reduced,
@@ -178,6 +185,7 @@ fun TodayScreen(
                     description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
                     live = live != null && day == today,
                     stampKey = stampKey,
+                    mood = heroMood,
                 )
                 Text(
                     "recorded net · running costs and payouts are separate",
@@ -190,8 +198,6 @@ fun TodayScreen(
                     onClick = { if (!repo.readOnly) onPreset("food") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                val targetHours = shifts.sumOf { it.hours }
-                val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
                 if (targetCents > 0) {
                     Spacer(Modifier.height(Space.s))
                     val progress = (operating.net.toDouble() / targetCents).coerceIn(0.0, 1.0)
@@ -745,10 +751,11 @@ private fun TodayCover(
     description: String,
     live: Boolean = false,
     stampKey: Int = 0,
+    mood: BloomMood = BloomMood.NORMAL,
 ) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY, mood = mood) {
             HeroAmount(
                 cents = cents, reducedMotion = reducedMotion,
                 fontFamily = archivoVariableFontFamily(800, 75f),

@@ -154,7 +154,12 @@ fun EndShiftSheet(
                     )
                     val m = shiftMetrics(previewShift, store.settings.profit, overheadPerHour(store, startDate(live.start).take(7)))
                     val hr = m.netHr ?: 0.0
-                    WrapUpRow("Est. operating net", "RM ${rm(m.net)} · RM ${rm(hr)}/hr")
+                    Spacer(Modifier.height(Space.xs))
+                    FoilSecurityStrip(
+                        leading = "EST. OPERATING NET",
+                        trailing = "RM ${rm(m.net)} · RM ${rm(hr)}/hr",
+                        mood = if (m.net < 0) BloomMood.NEGATIVE else BloomMood.NORMAL,
+                    )
                 }
             }
         }
