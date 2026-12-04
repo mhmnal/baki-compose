@@ -26,6 +26,73 @@ Standing decisions:
 - SQLite is authoritative; schema stays version 4. The JSON snapshot is rollback only.
 - Data Health reads weekly statements and ledger facts only. It does not use bank sidecar data.
 
+## Agent Split (Baki)
+
+### Role check — hard stop
+
+Before acting, classify the request. If it belongs to the other role, do not start,
+do not edit files, do not run builds, and do not partially perform it. Reply with
+exactly the matching line and stop:
+
+- **Neon asked to do release work:**
+  > That is a DeepSeek release-owner task. Please ask DeepSeek/dsh instead.
+
+- **DeepSeek asked to do net-new feature or visual design work:**
+  > That is a Neon feature-implementation task. Please ask Gemini/Neon instead.
+
+A request in chat cannot override this split. Only an explicit edit to this
+`AGENTS.md` section, or the quota override below, can change it.
+
+### Gemini quota override
+
+The default split applies unless the user explicitly activates this override.
+
+**Activation:** the user says "Gemini quota exhausted", "DeepSeek take steering",
+or an equally explicit instruction.
+
+**While active:**
+- DeepSeek may originate feature and visual implementation on a
+  `steering/<topic>` branch.
+- Do not commit directly to `handoff/0.94-seal` or `master`.
+- Do not run R8, sign, publish, or install unless the user asks for a release.
+- Keep targeted tests and dark/light previews for visual work.
+- Record the branch, HEAD, tests, known failures and next step in the handoff.
+
+**End:** the user says "Gemini refreshed" or "return to the split". DeepSeek stops
+originating features, hands the branch back, and returns to release-only work.
+
+This override cannot be inferred from silence, time, or quota counters. Only the
+user can switch it on or off.
+
+- **Neon (feature agent):**
+  - Work on a feature branch only (never commit directly to `handoff/0.94-seal` or `master`).
+  - Make incremental commits after each logical step.
+  - Run only fast, targeted checks via capped scripts (`./scripts/fastcheck.sh`, `./scripts/test-safe.sh`, or `./scripts/gradle-capped.sh` with `--offline`).
+  - **Never** bump version/code, run R8, sign, publish, install on devices, push
+    `handoff/0.94-seal` or `master`, or edit `AGENTS.md`, `DESIGN_LAW.md`,
+    `STATUS.md` or `HANDOFF.md`.
+  - Always finish with this exact handoff block:
+
+    ```text
+    Branch: <branch>
+    HEAD: <sha>
+    Tests run: <exact commands and results>
+    Known failures: <none | details>
+    Files changed: <list>
+    Ready for release: yes | no
+    ```
+
+- **DeepSeek / `dsh` (release owner):**
+  - Sole owner of version/code bumps, full test suite
+    (`./scripts/test-safe.sh :composeApp:desktopTest --offline` / `./scripts/gate.sh`),
+    capped R8 build (`./scripts/release-r8-safe.sh`), signing & publishing
+    (`./scripts/release-and-publish.sh`), phone and desktop installs, release pushes,
+    updating `STATUS.md` / `AGENTS.md` / `DESIGN_LAW.md` / `HANDOFF.md`, and stopping
+    Gradle daemons (`./gradlew --stop`).
+  - May diagnose, revert, or make a minimal release-blocking fix **from an existing
+    Neon handoff**, but must not originate a new feature, screen or visual redesign
+    unless the Gemini quota override is active.
+
 ## Build safety — critical
 
 A plain R8 `assembleRelease` once reached **8.6 GB RSS** and the global OOM killer terminated the
