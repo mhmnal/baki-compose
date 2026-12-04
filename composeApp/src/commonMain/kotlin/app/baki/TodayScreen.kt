@@ -259,10 +259,10 @@ fun TodayScreen(
                         )
                         if (largeText) {
                             Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                            Text(
-                                "RM ${rm(totalNet)}",
+                            RollingMoneyText(
+                                cents = totalNet,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = scheme.onSurface,
-                                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                                 blendedHr?.let {
@@ -280,10 +280,10 @@ fun TodayScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                    Text(
-                                        "RM ${rm(totalNet)}",
+                                    RollingMoneyText(
+                                        cents = totalNet,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                         color = scheme.onSurface,
-                                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
