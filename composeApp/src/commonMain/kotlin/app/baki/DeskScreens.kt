@@ -2166,6 +2166,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 contentColor = scheme.onPrimaryContainer,
             )) { Text("Save route settings") }
         }
+        if (PlatformEffects.devToolsEnabled()) {
         DeskCard(Modifier.fillMaxWidth()) {
             DeskLabel("PHONE PREVIEW")
             Spacer(Modifier.height(Space.xs))
@@ -2184,6 +2185,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     contentColor = scheme.onPrimaryContainer,
                 ),
             ) { Text("Open Phone Preview", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
+        }
         }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {

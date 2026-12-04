@@ -19,6 +19,9 @@ actual object PlatformEffects {
 
     actual fun requestLiveWidget() {}
 
+    actual fun devToolsEnabled(): Boolean =
+        System.getenv("BAKI_DEV") == "1" || System.getProperty("baki.dev") == "true"
+
     actual fun openPhonePreview() {
         runCatching {
             val launcher = System.getProperty("jpackage.app-path")

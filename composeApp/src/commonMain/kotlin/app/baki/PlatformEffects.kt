@@ -43,6 +43,8 @@ expect object PlatformEffects {
     fun printStatement(html: String)
     /** Ask the launcher to place the live widget; desktop has no home screen. */
     fun requestLiveWidget()
+    /** Desktop-only: whether developer tools (like Phone Preview) are enabled via BAKI_DEV=1 or -Dbaki.dev=true. */
+    fun devToolsEnabled(): Boolean
     /** Desktop-only: launch the isolated interactive phone preview process. */
     fun openPhonePreview()
     /** Short, non-blocking feedback (a Toast on Android, a log line on desktop). */
