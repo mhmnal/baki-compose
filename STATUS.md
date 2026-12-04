@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.100.0 (2026-12-05)
+
+| | |
+|---|---|
+| Version | **0.100.0** |
+| versionCode | **310** |
+| APK | `dist/baki-compose-0.100.0.apk` · R8 · 16.94 MB (`17,766,125` bytes) |
+| SHA-256 | `a802e72c7fc4d3187936b4755cb83011d35a18c1aac2e471c1c7707d9a4e3bfa` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.100.0.apk`) |
+| Tests | **275 tests, 0 failures** |
+| Phone | **0.100.0 R8 installed** (code 310); logcat `BakiBloom: AGSL active` |
+| Desktop | **0.100.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Desktop Overview uses the Botanical Prism cover; Year adds a foil strip and animated sub-tab transition.
+- Covers and foil strip gain pointer hover tilt; Today pay uses `RollingMoneyText`.
+- DeskSettings indentation and `largeText` Today wrapping parity fixed.
+
 ## Release — 0.99.0 (2026-12-04)
+
 
 | | |
 |---|---|
