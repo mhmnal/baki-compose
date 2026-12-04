@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.99.0 (2026-12-04)
+
+| | |
+|---|---|
+| Version | **0.99.0** |
+| versionCode | **309** |
+| APK | `dist/baki-compose-0.99.0.apk` · R8 · 16.94 MB (`17,766,125` bytes) |
+| SHA-256 | `94635bf549389c5e81359d48b48db9bb7f5d6be214a6202a307b25b3f885c7fd` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.99.0.apk`) |
+| Tests | **275 tests, 0 failures** after merge |
+| Phone | **0.99.0 R8 installed** (code 309); AGSL active; Today and Vehicle plate checked |
+| Desktop | **0.99.0 installed** at `~/.local/opt/baki` |
+
+### Changed — cohesion pass
+
+- Target progress moved inside Shift pay; duplicate Operating caption removed.
+- Phone Preview gated behind `BAKI_DEV=1` / `-Dbaki.dev=true`.
+- Repeated disclaimers removed; rail read-only contract retained.
+- Vehicle blocks unified into one plate; duplicate desktop wear card removed.
+- Desktop Compare folded into Year with `Year | Compare`; 7 rail tabs and `Ctrl+1–7`.
+
 ## Release — 0.98.2 (2026-12-04)
+
 
 | | |
 |---|---|
