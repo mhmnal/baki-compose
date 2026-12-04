@@ -1,8 +1,5 @@
 package app.baki
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlin.math.roundToLong
 
 import kotlinx.datetime.DatePeriod
@@ -67,14 +64,6 @@ fun monthTotals(store: Store, month: String): Totals {
     return Totals(income, expense, list.size, shifts.size)
 }
 
-/**
- * UI-only privacy switch. Exports use rmRaw() so a backup never contains bullets.
- * A snapshot state makes every amount recompose when the eye is tapped.
- */
-object BakiPrivacy {
-    var discreet by mutableStateOf(false)
-}
-
 /** Raw money formatting for files and tax output. */
 fun rmRaw(cents: Long): String {
     val neg = cents < 0
@@ -97,9 +86,8 @@ fun categoryLabel(store: Store, id: String): String =
             else -> id.replaceFirstChar { it.uppercase() }
         }
 
-/** RM formatting without locale surprises; uses typographic minus and masks when discreet mode is on. */
+/** RM formatting without locale surprises; uses typographic minus. */
 fun rm(cents: Long): String {
-    if (BakiPrivacy.discreet) return "••••"
     val raw = rmRaw(cents)
     return if (raw.startsWith("-")) "\u2212" + raw.drop(1) else raw
 }

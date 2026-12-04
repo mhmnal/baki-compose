@@ -125,7 +125,6 @@ fun App(repo: BakiRepo = remember { BakiRepo() }) {
             }
         }
     }
-    BakiPrivacy.discreet = repo.config.discreet
     BakiTheme(
         mode = repo.config.themeMode,
         edition = repo.config.edition,
@@ -971,36 +970,6 @@ fun Header(repo: BakiRepo) {
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     )
                 }
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable {
-                    PlatformEffects.haptic(Haptic.Tick)
-                    repo.setDiscreet(!repo.config.discreet)
-                }
-                .semantics {
-                    role = Role.Button
-                    contentDescription = if (repo.config.discreet) "Show ledger amounts" else "Hide ledger amounts"
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (repo.config.discreet) BakiIcons.VisibilityOff else BakiIcons.Visibility,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.row),
-                )
             }
         }
     }

@@ -25,8 +25,6 @@ data class ClientConfig(
     val syncRoutes: Boolean = false,
     /** Shared passphrase for the sealed traces; blank disables route sync entirely. */
     val routeSecret: String = "",
-    /** Device-only: mask ledger amounts until the eye is tapped again. */
-    val discreet: Boolean = false,
     /** Prefer the standard motion scheme without expressive overshoot. */
     val reducedMotion: Boolean = false,
     /** Last successful portable backup created on this device. */

@@ -189,7 +189,6 @@ fun DeskApp(repo: BakiRepo) {
                         else -> false
                     }
                 }
-                ev.isCtrlPressed && ev.key == Key.H -> { repo.setDiscreet(!repo.config.discreet); true }
                 (ev.isCtrlPressed && ev.key == Key.R) || ev.key == Key.F5 -> { scope.launch { runCatching { repo.sync() } }; true }
                 monthScoped && ev.isAltPressed && ev.key == Key.DirectionLeft -> { month = addDays("$month-01", -1).take(7); true }
                 monthScoped && ev.isAltPressed && ev.key == Key.DirectionRight -> { month = addDays("$month-01", 32).take(7); true }
@@ -291,7 +290,6 @@ fun DeskApp(repo: BakiRepo) {
                             "Ctrl+1 – 7" to "Switch desk section",
                             "Ctrl+B" to "Collapse or expand sidebar",
                             "Ctrl+F / /" to "Search Ledger",
-                            "Ctrl+H" to "Toggle discreet amounts",
                             "Ctrl+R / F5" to "Sync with server",
                             "Alt+← / →" to "Step month, audit week, or year",
                             "? / Esc" to "Toggle this guide / close",
@@ -373,7 +371,7 @@ private fun DeskRail(
                     modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onShortcuts),
                 ) {
                     Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Ctrl+1–7 · Ctrl+B · Ctrl+H/R", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
+                        Text("Ctrl+1–7 · Ctrl+B · Ctrl+R", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                         Text("? shortcuts · Alt+←/→", color = scheme.onSurfaceVariant.copy(alpha = 0.72f), fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -459,27 +457,6 @@ private fun DeskHeader(
         ) {
             Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                 Text("?", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-            }
-        }
-        Spacer(Modifier.width(Space.s))
-        Surface(
-            shape = CircleShape,
-            color = scheme.surfaceContainerHigh,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable { repo.setDiscreet(!repo.config.discreet) }
-                .semantics {
-                    role = Role.Button
-                    contentDescription = if (repo.config.discreet) "Show amounts (Ctrl+H)" else "Hide amounts (Ctrl+H)"
-                },
-        ) {
-            Box(Modifier.padding(7.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    if (repo.config.discreet) BakiIcons.VisibilityOff else BakiIcons.Visibility,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
             }
         }
         Spacer(Modifier.width(Space.s))

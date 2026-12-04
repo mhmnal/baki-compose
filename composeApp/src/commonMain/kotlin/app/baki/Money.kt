@@ -115,7 +115,7 @@ fun shiftMetrics(sh: Shift, cfg: Profit = Profit(), overheadPerHour: Double = 0.
 
 /**
  * Precision tabular money display with non-breaking `RM\u00A0` prefix, bold whole digits,
- * and subtly stepped-down fractional cents. Respects [rm] discreet masking.
+ * and subtly stepped-down fractional cents.
  */
 @Composable
 fun BakiAmountText(
@@ -130,7 +130,7 @@ fun BakiAmountText(
     val body = if (neg) formatted.drop(1) else formatted
     val signPrefix = when {
         neg -> "\u2212"
-        signed && cents > 0L && !BakiPrivacy.discreet -> "+"
+        signed && cents > 0L -> "+"
         else -> ""
     }
     val dot = body.lastIndexOf('.')
