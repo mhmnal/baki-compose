@@ -1,6 +1,21 @@
 # Baki — current status
 
+## Release — 0.98.0 (2026-12-04)
+
+| | |
+|---|---|
+| Version | **0.98.0** |
+| versionCode | **306** |
+| APK | `dist/baki-compose-0.98.0.apk` · R8 · 16.94 MB (`17,766,125` bytes) |
+| SHA-256 | `4924369fd42a5309c8e8974553795f75d77fb32988d1d7c1d3df853807e2e0bd` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.98.0.apk`) |
+| Tests | **275 recorded green** |
+| Phone | **0.98.0 R8 installed** (code 306); logcat `BakiBloom: AGSL active`; Today render checked |
+| Desktop | **0.98.0 installed** at `~/.local/opt/baki` |
+
 ## Release — 0.97.0 (2026-12-04)
+
 
 | | |
 |---|---|
