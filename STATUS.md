@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.97.0 (2026-12-04)
+
+| | |
+|---|---|
+| Version | **0.97.0** |
+| versionCode | **305** |
+| APK | `dist/baki-compose-0.97.0.apk` · R8 · 16.92 MB (`17,737,453` bytes) |
+| SHA-256 | `320f336d97a85f7fed4c1f39c13b02a927d963691c718bb60540b49a4a93d359` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.97.0.apk`) |
+| Tests | **273 tests, 0 failures** (`./scripts/test-safe.sh :composeApp:desktopTest --rerun-tasks --offline`) |
+| Phone | **0.97.0 R8 installed** (code 305); logcat `BakiBloom: AGSL active`; five-digit Shifts hero checked |
+| Desktop | **0.97.0 installed** at `~/.local/opt/baki` |
+
+### Fixed
+
+- Five-digit Shifts all-time hero now moves `RM` to the top-left of the cover and uses full-ink decimal rendering; no `RM`/number collision.
+
 ## Release — 0.96.0 (2026-12-04)
+
 
 | | |
 |---|---|

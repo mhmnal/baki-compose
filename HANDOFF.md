@@ -1,7 +1,7 @@
 # Baki — cold handoff
 
 Baki is a personal delivery ledger built with Kotlin Multiplatform and Compose for
-Android and desktop. Current release: **0.96.0 / code 304**.
+Android and desktop. Current release: **0.97.0 / code 305**.
 
 ## Allowed commands
 
@@ -19,12 +19,12 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 
 ## State
 
-- Tests: **272 green**
-- APK: `dist/baki-compose-0.96.0.apk`, published to `/dl`, installed on phone
-- Desktop: **0.96.0 installed** at `~/.local/opt/baki`
-- Known issue: **Shifts five-digit all-time hero** crowds `RM` and weakens `.52`
+- Tests: **273 green**
+- APK: `dist/baki-compose-0.97.0.apk`, published to `/dl`, installed on phone
+- Desktop: **0.97.0 installed**
+- No known release-blocking issue
 
 ## First task
 
-**Fix the Shifts five-digit all-time hero overlap, then re-run the full suite and
-inspect the Shifts cover in dark and light. Do not ship a new release until that passes.**
+**Merge `handoff/0.94-seal` into `master`, then verify the branch is clean and no
+unreleased source is left behind.**
