@@ -74,6 +74,12 @@ float3 ramp(float t, float kind, float mood) {
         emerald = float3(0.130, 0.560, 0.420);
         lime = float3(0.865, 0.955, 0.435);
         cream = float3(1.000, 0.965, 0.865);
+    } else if (kind >= 4.5) {
+        bg = float3(0.032, 0.028, 0.088);
+        forest = float3(0.115, 0.245, 0.680);
+        emerald = float3(0.780, 0.220, 0.610);
+        lime = float3(0.320, 0.780, 0.940);
+        cream = float3(0.760, 0.720, 0.920);
     } else {
         bg = float3(0.027, 0.067, 0.043);
         forest = float3(0.043, 0.255, 0.145);
@@ -147,12 +153,18 @@ half4 main(float2 fc) {
         b0 = float2((0.12 - 0.5) * asp, 0.08 - 0.5);
         b1 = float2((0.96 - 0.5) * asp, 0.92 - 0.5);
         wa0 = 0.16; wa1 = 0.22; wb0 = 0.12; wb1 = 0.18; weightB = 0.70;
-    } else {
+    } else if (uKind < 4.5) {
         a0 = float2(-0.55 * asp, -0.10);
         a1 = float2(0.55 * asp, 0.12);
         b0 = float2(-0.35 * asp, 0.25);
         b1 = float2(0.45 * asp, -0.22);
         wa0 = 0.22; wa1 = 0.28; wb0 = 0.18; wb1 = 0.22; weightB = 0.80;
+    } else {
+        a0 = float2((-0.18 - 0.5) * asp, 0.14 - 0.5);
+        a1 = float2((1.12 - 0.5) * asp, 0.34 - 0.5);
+        b0 = float2((-0.08 - 0.5) * asp, 0.96 - 0.5);
+        b1 = float2((1.16 - 0.5) * asp, 0.72 - 0.5);
+        wa0 = 0.20; wa1 = 0.26; wb0 = 0.24; wb1 = 0.18; weightB = 0.92;
     }
 
     float3 ra = ribbon(p, a0, a1, wa0, wa1);
@@ -170,7 +182,7 @@ half4 main(float2 fc) {
     }
 
     float keepMask = 1.0;
-    if (uKind < 3.5) {
+    if (uKind < 3.5 || uKind >= 4.5) {
         float2 numCentre = float2(0.0, 0.02);
         float r = length((uv - numCentre) / float2(0.44 * asp, 0.32));
         float keep = smoothstep(0.56, 1.12, r);
@@ -183,6 +195,11 @@ half4 main(float2 fc) {
         float2 sealCentre = float2(0.40 * asp, -0.34);
         float rs = length((uv - sealCentre) / float2(0.14 * asp, 0.20));
         t = t * mix(0.62, 1.0, smoothstep(0.35, 1.05, rs));
+        if (uKind >= 4.5) {
+            float2 rmCentre = float2(-0.42 * asp, -0.34);
+            float rm = length((uv - rmCentre) / float2(0.18 * asp, 0.22));
+            t = t * mix(0.35, 1.0, smoothstep(0.35, 1.05, rm));
+        }
     } else {
         t = t * 0.60;
     }
@@ -195,7 +212,8 @@ half4 main(float2 fc) {
     float3 spec = 0.5 + 0.5 * cos(filmAngle + float3(0.0, 2.094, 4.188));
     float moodDamp = (uMood >= 2.5) ? 0.25 : 1.0;
     float foilMask = smoothstep(0.28, 0.68, t) * (1.0 - smoothstep(0.76, 0.96, t)) * mix(0.20, 1.0, keepMask) * moodDamp;
-    col = mix(col, col * 0.74 + spec * 0.38, 0.36 * foilMask);
+    float foilStrength = (uKind >= 4.5) ? 0.54 : 0.36;
+    col = mix(col, col * 0.74 + spec * 0.38, foilStrength * foilMask);
     float grain = hash(floor(fc / 2.0) + 17.0) - 0.5;
     col += grain * 0.08 * (1.0 - 0.5 * dot(col, float3(0.333)));
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);

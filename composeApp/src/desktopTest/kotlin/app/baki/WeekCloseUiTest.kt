@@ -2,11 +2,13 @@ package app.baki
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.geometry.Size
@@ -38,10 +40,13 @@ class WeekCloseUiTest {
 
             onNodeWithContentDescription("Stats").performClick()
             waitForIdle()
+            onNodeWithTag("summary-list").performScrollToNode(hasText("/ WEEK CLOSE"))
             onNodeWithText("/ WEEK CLOSE").assertExists()
-            onNodeWithTag("week-close-review").performScrollTo().assertIsEnabled()
+            onNodeWithTag("summary-list").performScrollToNode(hasTestTag("week-close-review"))
+            onNodeWithTag("week-close-review").assertIsEnabled()
             onNodeWithTag("week-close-picker").assertExists()
 
+            onNodeWithTag("summary-list").performScrollToNode(hasText("30D"))
             onNodeWithText("30D").performClick()
             waitForIdle()
             onNodeWithText("Running net", substring = true).assertExists()

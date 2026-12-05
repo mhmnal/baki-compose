@@ -283,7 +283,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "/ 01  MONTH STATEMENT",
+                        "/ 01  CASH ON HAND",
                         color = scheme.primary,
                         fontFamily = LocalBakiMono.current,
                         letterSpacing = 1.4.sp,
@@ -298,26 +298,47 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         Text("Copy summary", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
                 }
-                val coverMood = if (t.net < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+                val allTimeCash = remember(store) { cashTruth(store, null) }
+                val coverMood = if (allTimeCash.cashNet < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
                 BakiCoverBoard(
                     modifier = Modifier.fillMaxWidth(),
-                    bloom = BloomKind.TODAY,
+                    bloom = BloomKind.VAULT,
                     mood = coverMood,
                 ) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xl)) {
-                        EasedMoney(
-                            cents = t.net,
-                            color = LocalBakiBoard.current.ink,
-                            style = MaterialTheme.typography.displayLarge,
-                        )
-                    }
+                    HeroAmount(
+                        cents = allTimeCash.cashNet,
+                        reducedMotion = LocalReducedMotion.current,
+                        fontFamily = archivoVariableFontFamily(800, 75f),
+                        currencyFontFamily = archivoVariableFontFamily(350, 112f),
+                        decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                        ink = LocalBakiBoard.current.ink,
+                        decimalInk = LocalBakiBoard.current.ink.copy(alpha = 0.94f),
+                        largeText = false,
+                        height = 172.dp,
+                        description = "Cash on hand RM ${rm(allTimeCash.cashNet)}",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    "All-time settled cash · " + if (allTimeCash.unpaid > 0L) "RM ${rm(allTimeCash.unpaid)} unpaid" else "all settled",
+                    color = if (allTimeCash.unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
                 Spacer(Modifier.height(Space.m))
                 ReceiptCard(
                     reduceMotion = LocalReducedMotion.current,
                     modifier = Modifier,
                 ) {
+                    DeskLabel(monthLabel(month).uppercase())
+                    Spacer(Modifier.height(Space.xs))
+                    DeskMoney(
+                        "RM ${rm(t.net)}",
+                        if (t.net < 0L) scheme.error else scheme.onSurface,
+                        MaterialTheme.typography.headlineMedium,
+                    )
+                    Spacer(Modifier.height(Space.xs))
                     Text(
                         "in RM ${rm(t.income)} · out RM ${rm(t.expense)} · ${t.entryCount} entries",
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,

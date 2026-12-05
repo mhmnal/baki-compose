@@ -115,6 +115,7 @@ fun SummaryScreen(
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     val t = remember(store, month) { monthTotals(store, month) }
+    val allTimeCash = remember(store) { cashTruth(store, null) }
     val cash = remember(store, month) { cashTruth(store, month) }
     val days = remember(store, month) { monthDays(store, month) }
     val funds = remember(store, month) { fundStats(store, month) }
@@ -128,10 +129,77 @@ fun SummaryScreen(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
+        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l).testTag("summary-list"),
         verticalArrangement = Arrangement.spacedBy(Space.s),
         contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
     ) {
+        item {
+            val board = LocalBakiBoard.current
+            val largeText = LocalDensity.current.fontScale >= 1.3f
+            val reduceMotion = LocalReducedMotion.current
+            val cashMood = if (allTimeCash.cashNet < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+            Column(Modifier.fillMaxWidth()) {
+                PhoneSectionLabel("cash on hand")
+                Spacer(Modifier.height(Space.xs))
+                BakiCoverBoard(
+                    modifier = Modifier.fillMaxWidth(),
+                    bloom = BloomKind.VAULT,
+                    mood = cashMood,
+                ) {
+                    HeroAmount(
+                        cents = allTimeCash.cashNet,
+                        reducedMotion = reduceMotion,
+                        fontFamily = archivoVariableFontFamily(800, 75f),
+                        currencyFontFamily = archivoVariableFontFamily(350, 112f),
+                        decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                        ink = board.ink,
+                        decimalInk = board.ink.copy(alpha = 0.94f),
+                        largeText = largeText,
+                        height = if (largeText) null else 204.dp,
+                        description = "Cash on hand RM ${rm(allTimeCash.cashNet)}",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+                }
+                Spacer(Modifier.height(Space.s))
+                val monthSign = if (t.net >= 0L) "+" else "−"
+                val monthCaption = "this month ${monthSign}RM ${rm(kotlin.math.abs(t.net))}"
+                val settledCaption = if (allTimeCash.unpaid > 0L) "RM ${rm(allTimeCash.unpaid)} unpaid" else "all settled"
+                val settledColor = if (allTimeCash.unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant
+                if (largeText) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            monthCaption,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                        Text(
+                            settledCaption,
+                            color = settledColor,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            monthCaption,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                        Text(
+                            "· $settledCaption",
+                            color = settledColor,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Space.m))
+            }
+        }
         item { MonthHeader(month, onMonth, subtitle = "the month at a glance") }
         item {
             ReceiptCard(reduceMotion = LocalReducedMotion.current) {

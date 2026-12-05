@@ -19,8 +19,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Five bloom plates cut from the same ink: day horizon, spend outflow, shift diagonal, live shift, and foil strip. */
-enum class BloomKind { TODAY, SPEND, SHIFTS, LIVE, STRIP }
+/** Six bloom plates cut from the same ink: day horizon, spend outflow, shift diagonal, live shift, foil strip, and multicolor vault. */
+enum class BloomKind { TODAY, SPEND, SHIFTS, LIVE, STRIP, VAULT }
 
 /** Emotional / state tint for the Botanical Prism shader without breaking rest-state legibility. */
 enum class BloomMood { NORMAL, TARGET_HIT, NEGATIVE, PAUSED }
@@ -140,6 +140,21 @@ fun CanvasBloom(kind: BloomKind, phase: Float, board: BakiBoardColors, modifier:
                     radius = size.width * 0.36f,
                     bloom = bloom,
                     intensity = 0.85f,
+                )
+            }
+            BloomKind.VAULT -> {
+                // Multicolor opposing diagonal ribbons for Cash on Hand
+                softRibbonGlow(
+                    center = Offset(size.width * 0.18f + dx, size.height * 0.20f + dy),
+                    radius = size.maxDimension * 0.58f,
+                    bloom = bloom,
+                    intensity = 0.90f,
+                )
+                softRibbonGlow(
+                    center = Offset(size.width * 0.84f - dx, size.height * 0.84f - dy),
+                    radius = size.maxDimension * 0.58f,
+                    bloom = bloom,
+                    intensity = 0.94f,
                 )
             }
         }
