@@ -139,9 +139,7 @@ fun SummaryScreen(
             }
         }
         item {
-            Box(Modifier.fillMaxWidth(0.88f)) {
-                WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
-            }
+            WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
         }
         // Paper first: documents stay together, then analysis opens with a deliberate breath.
         item { Spacer(Modifier.height(Space.l)) }
@@ -231,8 +229,8 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
     var pickerOpen by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxWidth()) {
-        ReceiptCard(reduceMotion = reduceMotion, delayMillis = 80) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        ReceiptCard(modifier = Modifier.fillMaxWidth(), reduceMotion = reduceMotion, delayMillis = 80) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     PhoneSectionLabel(
                         "week close",
@@ -274,7 +272,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                     }
                 }
             } else {
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
                         Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
