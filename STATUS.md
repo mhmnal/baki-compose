@@ -1,6 +1,28 @@
 # Baki — current status
 
+## Release — 0.101.1 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.101.1** |
+| versionCode | **313** |
+| APK | `dist/baki-compose-0.101.1.apk` · R8 · 17.00 MB (`17,823,637` bytes) |
+| SHA-256 | `2ff000fec58d69f5fc0ef8f75dc7354744382e0bf93b967244ce7576a471826a` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.101.1.apk`) |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.101.1 R8 installed** (code 313); AGSL active; cash hero checked |
+| Desktop | **0.101.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Integrated the separate A4 launcher icon branch.
+- Integrated the 0.101 design-craft branch: Week Close alignment, Spend/Shifts spacing, waterfall colors, tile icon.
+- Cash on Hand Vault Prism cover from 0.101.0 retained.
+- Summary goldens regenerated from the composite tree.
+
 ## Release — 0.101.0 (2026-12-06)
+
 
 | | |
 |---|---|
