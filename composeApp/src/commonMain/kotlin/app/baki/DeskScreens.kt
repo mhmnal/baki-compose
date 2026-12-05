@@ -1015,7 +1015,7 @@ internal fun DeskShifts(
                             verticalAlignment = Alignment.Bottom,
                         ) {
                             Text(
-                                "WEEK OF ${prettyDate(week)} →",
+                                "WEEK OF ${prettyDateShort(week).uppercase()} →",
                                 color = scheme.primary,
                                 fontFamily = LocalBakiMono.current,
                                 letterSpacing = 1.1.sp,
@@ -1108,8 +1108,8 @@ private fun DeskShiftDetail(repo: BakiRepo, shift: Shift, nav: DeskNavigator, mo
             if (totalGrossRm > 0.01) {
                 val denom = totalGrossRm.coerceAtLeast(0.01)
                 val segments = listOf(
-                    (metrics.net.coerceAtLeast(0.0) / denom).toFloat() to scheme.tertiary,
-                    (metrics.fuel.coerceAtLeast(0.0) / denom).toFloat() to scheme.primary,
+                    (metrics.net.coerceAtLeast(0.0) / denom).toFloat() to scheme.primary,
+                    (metrics.fuel.coerceAtLeast(0.0) / denom).toFloat() to scheme.tertiary,
                     (metrics.wear.coerceAtLeast(0.0) / denom).toFloat() to scheme.secondary,
                     ((metrics.grabFee + metrics.extraCost + overhead).coerceAtLeast(0.0) / denom).toFloat() to scheme.outline,
                 )

@@ -1795,7 +1795,7 @@ private fun SpendingScreen(
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
-                            modifier = Modifier.bakiPressSquish(chipInter).heightIn(min = Control.primary).widthIn(min = 72.dp),
+                            modifier = Modifier.bakiPressSquish(chipInter).heightIn(min = Control.primary).widthIn(min = 52.dp),
                         )
                     }
                 }
@@ -1809,7 +1809,7 @@ private fun SpendingScreen(
                 if (repeats.isNotEmpty()) {
                     Text("Repeat last", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(Space.xs))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         repeats.forEach { entry ->
                             val label = (entry.note.ifBlank { categoryLabel(repo.store, entry.cat) }) + " · RM " + rm(entry.amount)
                             val repInter = remember { MutableInteractionSource() }
@@ -2051,7 +2051,7 @@ private fun ShiftWeekReceipt(
             val sh = row.first
             val m = row.second
             val truth = payoutTruth(sh)
-            val hrStr = m.netHr?.let { " · RM ${rm(it)}/hr" } ?: ""
+            val hrStr = m.netHr?.let { "\nRM\u00A0${rm(it)}/hr" } ?: ""
             key(sh.id) {
                 ReceiptLine(index, reduceMotion, linesIn, onDelete = { onDeleteShift(sh) }) { requestDelete ->
                     RowCard(
