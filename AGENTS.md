@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 5 December 2026
 
 ```text
-Version       0.100.1
-Code          311
+Version       0.101.0
+Code          312
 Tests         274 green
-R8 APK        dist/baki-compose-0.100.1.apk (17,766,125 bytes, signed, published on /dl)
-Phone         0.100.1 R8 installed (code 311); AGSL active
-Desktop       0.100.1 installed at ~/.local/opt/baki
+R8 APK        dist/baki-compose-0.101.0.apk (17,766,125 bytes, signed, published on /dl)
+Phone         0.100.1 installed; 0.101.0 pending (43709 unreachable)
+Desktop       0.101.0 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -236,4 +236,5 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 1. Keep `master` and `handoff/0.94-seal` aligned; no unreleased source.
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
-4. No known release-blocking issue in 0.100.1.
+4. Install 0.101.0 on the phone when 43709 is reachable.
+5. Decide whether to merge the separate A4-icon and 0.101-polish branches.

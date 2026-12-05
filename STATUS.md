@@ -1,6 +1,33 @@
 # Baki — current status
 
+## Release — 0.101.0 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.101.0** |
+| versionCode | **312** |
+| APK | `dist/baki-compose-0.101.0.apk` · R8 · 16.94 MB (`17,766,125` bytes) |
+| SHA-256 | `17bbfeb487fb3be49cf960a4f259dee005bed9670538acdca9705fc85d6ae750` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.101.0.apk`) |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.100.1 installed; 0.101.0 install pending** — `192.168.1.25:43709` unreachable |
+| Desktop | **0.101.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Cash on Hand promoted to a multicolor Vault Prism cover on Stats and Overview.
+- Vault shader variants for Android and desktop; golden baselines updated.
+
+### Not included
+
+- `feat/app-icon-a4` — new A4 launcher icon, separate branch
+- `polish/0.101-craft` — Week Close/Spend/Shifts polish, separate branch
+
+Both are based on `ef3fe51` and were not merged into this release.
+
 ## Release — 0.100.1 (2026-12-05)
+
 
 | | |
 |---|---|
