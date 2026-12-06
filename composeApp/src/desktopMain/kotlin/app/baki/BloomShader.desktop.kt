@@ -72,6 +72,14 @@ half4 main(float2 fc) {
         float3 brightInk = mix(cGold, float3(0.973, 0.961, 0.925), petalMask * 0.65);
         float3 deepInk = mix(float3(0.071, 0.086, 0.227), foil, 0.72);
         col = (n < density) ? mix(foil, brightInk, 0.78) : deepInk;
+    } else if (uKind >= 3.5 && uKind < 4.5) {
+        // STRIP: Quiet stipple wave so white mono banner text stays crisp on 40dp height
+        float3 baseCol = float3(0.063, 0.204, 0.133);
+        float3 midCol = float3(0.149, 0.424, 0.259);
+        float3 stippleCol = float3(0.878, 0.941, 0.510);
+        float3 bgGrad = mix(baseCol, midCol, clamp(0.2 + 0.6 * uv.x, 0.0, 1.0));
+        float density = 0.10 + 0.08 * sin(uv.x * 14.0);
+        col = (n < density) ? stippleCol : bgGrad;
     } else {
         float3 baseCol;
         float3 midCol;
