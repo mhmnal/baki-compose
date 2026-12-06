@@ -255,8 +255,9 @@ private fun LiquidGlassNavBar(
                     saturation = 1.25f,
                 )
                 lens(
-                    refractionHeight = 20.dp.toPx(),
-                    refractionAmount = 42.dp.toPx(),
+                    refractionHeight = 28.dp.toPx(),
+                    refractionAmount = 46.dp.toPx(),
+                    depthEffect = true,
                     chromaticAberration = true,
                 )
             },
@@ -332,8 +333,9 @@ private fun LiquidGlassNavBar(
                             saturation = 1.35f,
                         )
                         lens(
-                            refractionHeight = 16.dp.toPx(),
-                            refractionAmount = 38.dp.toPx(),
+                            refractionHeight = 24.dp.toPx(),
+                            refractionAmount = 42.dp.toPx(),
+                            depthEffect = true,
                             chromaticAberration = true,
                         )
                     },
