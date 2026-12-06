@@ -162,13 +162,6 @@ fun SummaryScreen(
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.s))
-                val monthSign = if (t.net >= 0L) "+" else "−"
-                Text(
-                    "this month ${monthSign}RM ${rm(kotlin.math.abs(t.net))}",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                )
-                Spacer(Modifier.height(Space.s))
                 CashTruthBridge(allTimeCash, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.m))
             }
