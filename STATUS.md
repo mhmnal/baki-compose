@@ -1,6 +1,40 @@
 # Baki — current status
 
+## Release — 0.105.0 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.105.0** |
+| versionCode | **316** |
+| APK | `dist/baki-compose-0.105.0.apk` · R8 · **8.06 MB** (`8,057,825` bytes) |
+| SHA-256 | `06b40cffcb3f894c0486b187f384fcc5703b85fc7eb54b72e8eb8ffa9a20df7d` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.105.0 R8 installed** (code 316); `BakiBloom: AGSL active` |
+| Desktop | **0.105.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Replaced continuous 20-second cover shader animation and UI-rate accelerometer tilt
+  with static 1px stochastic stippled Botanical / Vault Prism shaders.
+- Compressed Today cover/header spacing and added desktop Shift Yield vs Floor strip.
+- Applied Archivo variable-width hierarchy on desktop money metrics.
+- Release APK trimmed to arm64 and excludes unused BouncyCastle PQC resources.
+
+### Performance verification
+
+| Metric | Before | 0.105.0 |
+|---|---|---|
+| Today idle | 352 frames / 4 s, ~70% CPU | **0 frames / 4 s, ~0–4% CPU** |
+| More idle | 0 frames | **0 frames** |
+| Tab-switch p50 | 18 ms | **14 ms** |
+| Tab-switch GPU p50 | 12 ms | **8 ms** |
+| APK | 17.8 MB | **8.06 MB** |
+
+Tab-switch jank remains around 6.4% during animated navigation; idle/rendering regression is fixed.
+
 ## Release — 0.103.0 (2026-12-06)
+
 
 | | |
 |---|---|
