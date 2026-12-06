@@ -88,6 +88,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = providers.gradleProperty("baki.versionCode").get().toInt()
         versionName = providers.gradleProperty("baki.version").get()
+        // Personal release target: the phone is arm64-only. Do not ship x86/armeabi
+        // SQLCipher natives in the universal APK.
+        ndk { abiFilters += "arm64-v8a" }
         // opt-in: build the same app under a separate package id purely to verify an
         // R8-minified build on a device without touching the real installation's data
         if (providers.gradleProperty("bakiVerify").orNull == "true") applicationIdSuffix = ".verify"
@@ -120,6 +123,8 @@ android {
             "/META-INF/{AL2.0,LGPL2.1}",
             "META-INF/DEPENDENCIES",
             "META-INF/INDEX.LIST",
+            // BouncyCastle post-quantum tables are not used by Baki or SQLCipher.
+            "org/bouncycastle/pqc/**",
         )
         // align uncompressed native libs to 16 KB pages (Play requirement)
         jniLibs.useLegacyPackaging = false
