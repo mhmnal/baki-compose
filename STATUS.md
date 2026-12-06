@@ -1,6 +1,30 @@
 # Baki — current status
 
+## Release — 0.112.0 (2026-12-07)
+
+| | |
+|---|---|
+| Version | **0.112.0** |
+| versionCode | **320** |
+| APK | `dist/baki-compose-0.112.0.apk` · R8 · **8.06 MB** (`8,057,825` bytes) |
+| SHA-256 | `cebdf8a72c34878b2cf179d809ddb6c4c7924d3beb734bea9b33eef3934a28d9` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.112.0 R8 installed** (code 320); AGSL active; settled idle checked |
+| Desktop | **0.112.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- M3E connected keycap dock with sliding selected pill and morphing squircle FAB.
+- Unified Reserves & Caps model; compacted envelopes to warning pills.
+- M3E motion springs for phone tab transitions.
+- Archivo variable-width statement and shift-pay totals.
+- M3E shapes, connected buttons, segmented Settings/Audit lists.
+- Removed concave FAB shadowElevation to prevent a Skia crash.
+- Corrected the stale nav geometry contract test for the FAB beside the dock.
+
 ## Release — 0.107.0 (2026-12-06)
+
 
 | | |
 |---|---|
