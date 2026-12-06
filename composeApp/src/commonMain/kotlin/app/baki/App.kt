@@ -493,45 +493,78 @@ private fun AppContent(repo: BakiRepo) {
         }
     }
 
-    // Baki floating nav pill + detached scroll-collapsing Extended FAB on compact screens.
+    // Baki floating nav pill + detached morphing squircle FAB on compact screens.
+    val stackFab = LocalDensity.current.fontScale >= 1.3f
     if (!wide && !sheetOpen) {
-        BakiBottomNavigation(
-            labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
-            icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
-            selected = tab,
-            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
-            action = null,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { navHeightPx = it.height }
-                .testTag("bottom-navigation"),
-        )
-        if (!repo.readOnly && repo.live == null) {
-            val fabLabel = when (tab) {
-                1 -> "Expense"
-                2 -> "Shift"
-                else -> "Log"
-            }
-            BakiExtendedFab(
-                label = fabLabel,
-                expanded = fabExpanded,
-                open = addMenuOpen,
-                onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
+        val showFab = !repo.readOnly && repo.live == null
+        val fabLabel = when (tab) {
+            1 -> "Expense"
+            2 -> "Shift"
+            else -> "Log"
+        }
+        if (!stackFab) {
+            Row(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = Space.l, bottom = measuredNavHeight + 12.dp),
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = Space.m)
+                    .onSizeChanged { navHeightPx = it.height },
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BakiBottomNavigation(
+                    labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
+                    icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
+                    selected = tab,
+                    onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
+                    action = null,
+                    compactDock = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bottom-navigation"),
+                )
+                if (showFab) {
+                    BakiMorphFab(
+                        label = fabLabel,
+                        open = addMenuOpen,
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
+                    )
+                }
+            }
+        } else {
+            BakiBottomNavigation(
+                labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
+                icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
+                selected = tab,
+                onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
+                action = null,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { navHeightPx = it.height }
+                    .testTag("bottom-navigation"),
             )
+            if (showFab) {
+                BakiMorphFab(
+                    label = fabLabel,
+                    open = addMenuOpen,
+                    onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = Space.l, bottom = measuredNavHeight + 12.dp),
+                )
+            }
         }
     }
 
-    // M3 Expressive quick-action menu, blooming above the detached Extended FAB.
+    // M3 Expressive quick-action menu, blooming above the detached FAB.
     val menuMotion = MaterialTheme.motionScheme
     val menuEnter = if (reduceMotion) snap<Float>() else menuMotion.defaultSpatialSpec<Float>()
     val menuSlide = if (reduceMotion) snap<IntOffset>() else menuMotion.defaultSpatialSpec<IntOffset>()
     if (!wide) {
         Box(
             modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = measuredNavHeight + 76.dp),
+                .padding(end = 16.dp, bottom = if (stackFab) measuredNavHeight + 76.dp else measuredNavHeight + 12.dp),
             contentAlignment = Alignment.BottomEnd,
         ) {
             AnimatedVisibility(

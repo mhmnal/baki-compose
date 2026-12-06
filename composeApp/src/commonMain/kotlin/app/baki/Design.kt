@@ -33,7 +33,11 @@ import androidx.compose.ui.text.TextStyle
 import baki_compose.composeapp.generated.resources.Res
 import baki_compose.composeapp.generated.resources.archivo_variable
 import org.jetbrains.compose.resources.Font
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -94,6 +98,20 @@ fun m3eSegmentShape(index: Int, count: Int, selected: Boolean): RoundedCornerSha
     index == 0 -> RoundedCornerShape(topStart = Space.ml, bottomStart = Space.ml, topEnd = Space.xs, bottomEnd = Space.xs)
     index == count - 1 -> RoundedCornerShape(topStart = Space.xs, bottomStart = Space.xs, topEnd = Space.ml, bottomEnd = Space.ml)
     else -> RoundedCornerShape(Space.xs)
+}
+
+/** M3 Expressive morphing FAB shape: squircle (18dp) at rest -> circle (28dp) when open. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun rememberM3eFabShape(open: Boolean): androidx.compose.ui.graphics.Shape {
+    val reduced = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val corner by animateDpAsState(
+        targetValue = if (open) 28.dp else 18.dp,
+        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
+        label = "m3eFabShape",
+    )
+    return RoundedCornerShape(corner)
 }
 
 /** Soft instrument surface: distinct from paper, quieter than a Material card. */

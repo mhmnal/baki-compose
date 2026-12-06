@@ -77,12 +77,14 @@ fun BakiBottomNavigation(
     selected: Int,
     onSelect: (Int) -> Unit,
     action: (@Composable () -> Unit)? = null,
+    compactDock: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val hasAction = action != null
     val isDark = scheme.surface.luminance() < 0.5f
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)) {
+    val boxMod = if (compactDock) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
+    Box(boxMod) {
         // Solid dock pill with a machined recessed socket around the docked action tab.
         Box(
             Modifier.matchParentSize()
@@ -127,7 +129,11 @@ fun BakiBottomNavigation(
                     if (hasAction) detectTapGestures { }
                 },
         )
-        val barHeight = if (hasAction) 78.dp else 68.dp
+        val barHeight = when {
+            hasAction -> 78.dp
+            compactDock -> 64.dp
+            else -> 68.dp
+        }
         Row(
             Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
@@ -222,6 +228,62 @@ fun BakiExtendedFab(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * M3 Expressive detached squircle FAB that morphs into a rotated primary circle when open.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BakiMorphFab(
+    label: String,
+    open: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val rotation by animateFloatAsState(
+        targetValue = if (open) 45f else 0f,
+        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
+        label = "morphFabRotation",
+    )
+    val containerColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (open) scheme.primary else scheme.primaryContainer,
+        animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+        label = "morphFabBg",
+    )
+    val contentColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (open) scheme.onPrimary else scheme.onPrimaryContainer,
+        animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+        label = "morphFabFg",
+    )
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = rememberM3eFabShape(open),
+        color = containerColor,
+        contentColor = contentColor,
+        shadowElevation = 6.dp,
+        tonalElevation = 2.dp,
+        modifier = modifier
+            .size(56.dp)
+            .bakiPressSquish(interactionSource)
+            .testTag("fab-add")
+            .semantics {
+                contentDescription = if (open) "Close quick actions" else label
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                BakiIcons.Add,
+                contentDescription = null,
+                modifier = Modifier.size(IconSize.bar).graphicsLayer { rotationZ = rotation },
+            )
         }
     }
 }
