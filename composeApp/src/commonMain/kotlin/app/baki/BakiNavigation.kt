@@ -85,11 +85,95 @@ fun BakiBottomNavigation(
     val motion = MaterialTheme.motionScheme
     val hasAction = action != null
     val isDark = scheme.surface.luminance() < 0.5f
-    val indicatorPos by animateFloatAsState(
-        targetValue = selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0)).toFloat(),
-        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
-        label = "navIndicatorSlide",
-    )
+
+    if (!hasAction) {
+        val rowMod = if (compactDock) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
+        }
+        Row(
+            rowMod,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            labels.forEachIndexed { i, label ->
+                val isSelected = selected == i
+                val interactionSource = remember { MutableInteractionSource() }
+                val weight by animateFloatAsState(
+                    targetValue = if (isSelected) 2.15f else 1f,
+                    animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
+                    label = "keycapWeight-$i",
+                )
+                val containerColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (isSelected) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                    animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+                    label = "keycapBg-$i",
+                )
+                val contentColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+                    label = "keycapFg-$i",
+                )
+                Surface(
+                    onClick = { onSelect(i) },
+                    interactionSource = interactionSource,
+                    shape = m3eSegmentShape(i, labels.size, selected = isSelected),
+                    color = containerColor,
+                    contentColor = contentColor,
+                    shadowElevation = 4.dp,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
+                    ),
+                    modifier = Modifier
+                        .weight(weight)
+                        .height(54.dp)
+                        .bakiPressSquish(interactionSource)
+                        .testTag("nav-$label")
+                        .semantics {
+                            role = Role.Tab
+                            this.selected = isSelected
+                            contentDescription = label
+                        },
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = Space.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            icons[i],
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        AnimatedVisibility(
+                            visible = isSelected,
+                            enter = if (reduced) androidx.compose.animation.EnterTransition.None else {
+                                fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
+                            },
+                            exit = if (reduced) androidx.compose.animation.ExitTransition.None else {
+                                fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec())
+                            },
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(Space.xs))
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
         listOf(
             androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
@@ -149,30 +233,7 @@ fun BakiBottomNavigation(
             else -> 68.dp
         }
         Row(
-            Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs)
-                .drawBehind {
-                    if (!hasAction && labels.isNotEmpty()) {
-                        val slotW = size.width / labels.size
-                        val pillW = kotlin.math.min(slotW - 8.dp.toPx(), 54.dp.toPx())
-                        val pillH = 30.dp.toPx()
-                        val left = slotW * indicatorPos + (slotW - pillW) / 2f
-                        val top = (size.height - 48.dp.toPx()) / 2f
-                        val r = pillH / 2f
-                        drawRoundRect(
-                            color = scheme.primaryContainer,
-                            topLeft = Offset(left, top),
-                            size = Size(pillW, pillH),
-                            cornerRadius = CornerRadius(r, r),
-                        )
-                        drawRoundRect(
-                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDark) 0.12f else 0.55f),
-                            topLeft = Offset(left, top),
-                            size = Size(pillW, pillH),
-                            cornerRadius = CornerRadius(r, r),
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
-                    }
-                },
+            Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -182,7 +243,7 @@ fun BakiBottomNavigation(
                     icon = icons[i],
                     selected = selected == i,
                     onClick = { onSelect(i) },
-                    drawOwnPill = hasAction,
+                    drawOwnPill = true,
                     modifier = Modifier.weight(1f),
                 )
             }
