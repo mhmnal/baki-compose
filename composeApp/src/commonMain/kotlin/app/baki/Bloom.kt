@@ -1,19 +1,14 @@
 package app.baki
 
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalInspectionMode
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -35,24 +30,10 @@ fun CoverBloom(
 ) {
     val board = LocalBakiBoard.current
     val reduced = LocalReducedMotion.current
-    val inspection = LocalInspectionMode.current
-    var phase by remember { mutableFloatStateOf(0.32f) }
-    val frozen = reduced || inspection || mood == BloomMood.PAUSED
-    LaunchedEffect(frozen) {
-        if (frozen) {
-            phase = 0.32f
-        } else {
-            while (true) {
-                withInfiniteAnimationFrameNanos { nanos ->
-                    phase = ((nanos / 1_000_000_000.0) % 20.0 / 20.0).toFloat()
-                }
-            }
-        }
-    }
-    val platformTilt = rememberPlatformTilt(enabled = interactiveTilt && !frozen)
-    val tilt = if (platformTilt != Offset.Zero) platformTilt else if (interactiveTilt && !frozen) hoverTilt else Offset.Zero
+    val frozen = reduced || mood == BloomMood.PAUSED
+    val tilt = if (interactiveTilt && !frozen) hoverTilt else Offset.Zero
     val semanticBoard = boardFor(kind, mood).copy(ink = board.ink)
-    PlatformBloom(kind, phase, semanticBoard, modifier, tilt = tilt, mood = mood)
+    PlatformBloom(kind, 0.32f, semanticBoard, modifier, tilt = tilt, mood = mood)
 }
 
 /**

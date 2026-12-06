@@ -1,16 +1,10 @@
 package app.baki
 
-import android.content.Context
 import android.graphics.RuntimeShader
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.os.Build
 import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.platform.LocalContext
 
 private const val AGSL = """
 uniform float2 uRes;
@@ -243,45 +236,7 @@ half4 main(float2 fc) {
 """
 
 @Composable
-actual fun rememberPlatformTilt(enabled: Boolean): Offset {
-    if (!enabled) return Offset.Zero
-    val context = LocalContext.current
-    var tilt by remember { mutableStateOf(Offset.Zero) }
-    DisposableEffect(context, enabled) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (manager == null || sensor == null) {
-            onDispose {}
-        } else {
-            var baseX: Float? = null
-            var baseY: Float? = null
-            var smoothX = 0f
-            var smoothY = 0f
-            val listener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    val ax = event.values[0]
-                    val ay = event.values[1]
-                    if (baseX == null) {
-                        baseX = ax
-                        baseY = ay
-                    } else {
-                        baseX = baseX!! * 0.992f + ax * 0.008f
-                        baseY = baseY!! * 0.992f + ay * 0.008f
-                    }
-                    val targetX = ((ax - baseX!!) / 4.0f).coerceIn(-1f, 1f)
-                    val targetY = ((ay - baseY!!) / 4.0f).coerceIn(-1f, 1f)
-                    smoothX = smoothX * 0.86f + targetX * 0.14f
-                    smoothY = smoothY * 0.86f + targetY * 0.14f
-                    tilt = Offset(smoothX, smoothY)
-                }
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            }
-            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-            onDispose { manager.unregisterListener(listener) }
-        }
-    }
-    return tilt
-}
+actual fun rememberPlatformTilt(enabled: Boolean): Offset = Offset.Zero
 
 @Composable
 actual fun PlatformBloom(
