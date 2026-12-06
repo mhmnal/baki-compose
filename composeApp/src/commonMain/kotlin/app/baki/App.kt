@@ -1717,7 +1717,6 @@ private fun SpendingScreen(
     ) {
         item {
             Column {
-                Spacer(Modifier.height(Space.m))
                 MonthHeader(month, onMonth)
                 Spacer(Modifier.height(Space.s))
                 Hero(shownLabel, shown, BloomKind.SPEND)
@@ -1729,7 +1728,7 @@ private fun SpendingScreen(
                     }),
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 )
-                Spacer(Modifier.height(Space.m))
+                Spacer(Modifier.height(Space.s))
                 TextField(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("Search note, category, amount") },
@@ -1783,7 +1782,12 @@ private fun SpendingScreen(
                                 catFilter = id
                             },
                             interactionSource = chipInter,
-                            label = { Text(label) },
+                            label = {
+                                Text(
+                                    label,
+                                    modifier = if (id == "all") Modifier.padding(horizontal = Space.xs) else Modifier,
+                                )
+                            },
                             leadingIcon = if (id != "all") {
                                 { Icon(categoryIcon(id), contentDescription = null, modifier = Modifier.size(IconSize.inline)) }
                             } else null,
@@ -1799,7 +1803,7 @@ private fun SpendingScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(Space.m))
+                Spacer(Modifier.height(Space.s))
                 val repeats = remember(all) {
                     all.filter { it.type == "expense" }
                         .distinctBy { it.cat to (it.note.trim().lowercase() to it.amount) }
@@ -1832,7 +1836,7 @@ private fun SpendingScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(Space.m))
+                Spacer(Modifier.height(Space.s))
             }
         }
 
