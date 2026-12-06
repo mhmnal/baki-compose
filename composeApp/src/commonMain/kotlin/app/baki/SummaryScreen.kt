@@ -166,7 +166,7 @@ fun SummaryScreen(
                 Spacer(Modifier.height(Space.m))
             }
         }
-        item { MonthHeader(month, onMonth, subtitle = "the month at a glance") }
+        item { MonthHeader(month, onMonth) }
         item {
             ReceiptCard(reduceMotion = LocalReducedMotion.current) {
                 StatementCover(month = month, t = t, days = days, cost = cost, prevNet = prevNet)

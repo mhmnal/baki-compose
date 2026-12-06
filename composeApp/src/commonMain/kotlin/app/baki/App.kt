@@ -1633,7 +1633,7 @@ private fun LiveMetric(label: String, value: String, tint: Color) {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun MonthHeader(month: String, onChange: (String) -> Unit, subtitle: String = "spending, monthly") {
+internal fun MonthHeader(month: String, onChange: (String) -> Unit, subtitle: String? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(vertical = Space.s),
@@ -1664,7 +1664,9 @@ internal fun MonthHeader(month: String, onChange: (String) -> Unit, subtitle: St
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
-            Text(subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
         }
         ShapeNavButton(
             label = "›",

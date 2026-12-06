@@ -549,11 +549,13 @@ private fun DayPill(day: String, today: String, onChange: (String) -> Unit) {
                 style = (if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
                     .copy(fontWeight = FontWeight.Bold),
             )
-            Text(
-                if (isToday) "a day in the life" else "tap to jump to today",
-                color = if (isToday) scheme.onSurfaceVariant else scheme.primary,
-                style = MaterialTheme.typography.labelSmall,
-            )
+            if (!isToday) {
+                Text(
+                    "tap to jump to today",
+                    color = scheme.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
         ShapeNavButton(
             label = "›", enabled = day < today, onClick = { onChange(addDays(day, 1)) },
