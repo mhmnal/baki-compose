@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.material3.FilledTonalButton
@@ -248,10 +249,14 @@ private fun LiquidGlassNavBar(
             backdrop = backdrop,
             shape = { CircleShape },
             effects = {
-                vibrancy()
+                colorControls(
+                    brightness = if (isDark) 0.03f else 0.02f,
+                    contrast = 1.04f,
+                    saturation = 1.25f,
+                )
                 lens(
                     refractionHeight = 20.dp.toPx(),
-                    refractionAmount = 40.dp.toPx(),
+                    refractionAmount = 42.dp.toPx(),
                     chromaticAberration = true,
                 )
             },
@@ -265,13 +270,6 @@ private fun LiquidGlassNavBar(
             .background(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.85f))
     }
 
-    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.30f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.08f else 0.26f),
-        ),
-    )
-
     Box(
         outerBase
             .height(60.dp)
@@ -279,8 +277,15 @@ private fun LiquidGlassNavBar(
             .then(glassMod)
             .then(
                 Modifier.drawBehind {
+                    val causticRim = androidx.compose.ui.graphics.Brush.linearGradient(
+                        0f to Color.White.copy(alpha = if (isDark) 0.45f else 0.92f),
+                        0.45f to Color.White.copy(alpha = if (isDark) 0.06f else 0.14f),
+                        1f to Color.White.copy(alpha = if (isDark) 0.24f else 0.55f),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    )
                     drawRoundRect(
-                        brush = rimBrush,
+                        brush = causticRim,
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                         style = Stroke(width = 1.dp.toPx()),
                     )
@@ -321,10 +326,14 @@ private fun LiquidGlassNavBar(
                     backdrop = backdrop,
                     shape = { CircleShape },
                     effects = {
-                        vibrancy()
+                        colorControls(
+                            brightness = if (isDark) 0.07f else 0.05f,
+                            contrast = 1.06f,
+                            saturation = 1.35f,
+                        )
                         lens(
                             refractionHeight = 16.dp.toPx(),
-                            refractionAmount = 34.dp.toPx(),
+                            refractionAmount = 38.dp.toPx(),
                             chromaticAberration = true,
                         )
                     },
@@ -337,12 +346,6 @@ private fun LiquidGlassNavBar(
                     .clip(CircleShape)
                     .background(if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f))
             }
-            val lensRim = androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDark) 0.42f else 0.92f),
-                    Color.White.copy(alpha = if (isDark) 0.10f else 0.20f),
-                ),
-            )
             Box(
                 Modifier
                     .offset(x = slotW * lensPos)
@@ -354,10 +357,17 @@ private fun LiquidGlassNavBar(
                     }
                     .then(lensGlass)
                     .drawBehind {
+                        val causticLensRim = androidx.compose.ui.graphics.Brush.linearGradient(
+                            0f to Color.White.copy(alpha = if (isDark) 0.60f else 0.98f),
+                            0.45f to Color.White.copy(alpha = if (isDark) 0.08f else 0.16f),
+                            1f to Color.White.copy(alpha = if (isDark) 0.32f else 0.65f),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height),
+                        )
                         drawRoundRect(
-                            brush = lensRim,
+                            brush = causticLensRim,
                             cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                            style = Stroke(width = 1.dp.toPx()),
+                            style = Stroke(width = 1.2.dp.toPx()),
                         )
                     },
             )
