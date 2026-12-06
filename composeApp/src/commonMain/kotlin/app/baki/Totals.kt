@@ -516,6 +516,38 @@ fun budgetUsage(store: Store, month: String): List<BudgetUse> {
         .sortedByDescending { it.fraction }
 }
 
+enum class BucketKind { RESERVE, CAP }
+
+data class MoneyBucket(
+    val id: String,
+    val label: String,
+    val kind: BucketKind,
+    val balanceCents: Long,
+    val limitCents: Long? = null,
+    val warning: Boolean = false,
+)
+
+/** Unified read-only view of auto-accrued reserves and monthly category caps. */
+fun reservesAndCaps(store: Store, month: String): List<MoneyBucket> {
+    val funds = fundStats(store, month)
+    val reserves = listOf(
+        MoneyBucket("fuel", "Fuel reserve", BucketKind.RESERVE, (funds.fuel.balance * 100.0).roundToLong(), warning = funds.fuel.balance < 0.0),
+        MoneyBucket("wear", "Wear reserve", BucketKind.RESERVE, (funds.wear.balance * 100.0).roundToLong(), warning = funds.wear.balance < 0.0),
+    )
+    val caps = budgetUsage(store, month).map { b ->
+        val name = store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
+        MoneyBucket(
+            id = "cap-${b.cat}",
+            label = name,
+            kind = BucketKind.CAP,
+            balanceCents = ((b.limit - b.spent) * 100.0).roundToLong(),
+            limitCents = (b.limit * 100.0).roundToLong(),
+            warning = b.over || b.fraction >= 0.8,
+        )
+    }
+    return reserves + caps
+}
+
 /**
  * Consecutive days whose shift earnings beat the target rate, counting back from today.
  * A day with no shift yet does not break the streak (it is still "alive" until midnight).
