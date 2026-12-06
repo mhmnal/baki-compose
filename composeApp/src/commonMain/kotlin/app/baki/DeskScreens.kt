@@ -143,7 +143,15 @@ internal fun DeskMetric(label: String, value: String, tint: Color = MaterialThem
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.height(2.dp))
-        Text(value, color = tint, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+        Text(
+            value,
+            color = tint,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = archivoVariableFontFamily(700, 90f),
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Bold,
+            ),
+        )
     }
 }
 
@@ -153,7 +161,16 @@ internal fun DeskMoney(
     color: Color = MaterialTheme.colorScheme.onSurface,
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.displayMedium,
 ) {
-    Text(text, color = color, style = style.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Black), maxLines = 1)
+    Text(
+        text,
+        color = color,
+        style = style.copy(
+            fontFamily = archivoVariableFontFamily(850, 82f),
+            fontFeatureSettings = "tnum",
+            fontWeight = FontWeight.Black,
+        ),
+        maxLines = 1,
+    )
 }
 
 @Composable
