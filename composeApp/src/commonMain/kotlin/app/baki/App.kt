@@ -320,6 +320,7 @@ private fun AppContent(repo: BakiRepo) {
                 FirstRunCard(onOpenMore = { tab = 4 })
             }
             val reduceMotion = LocalReducedMotion.current
+            val motion = MaterialTheme.motionScheme
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
@@ -327,8 +328,8 @@ private fun AppContent(repo: BakiRepo) {
                         androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
                     } else {
                         val dir = if (targetState >= initialState) 1 else -1
-                        val fade = BakiMotion.tweenSpec<Float>(BakiMotion.TabFadeMs)
-                        val slide = BakiMotion.tweenSpec<IntOffset>(BakiMotion.TabFadeMs)
+                        val fade = motion.fastEffectsSpec<Float>()
+                        val slide = motion.defaultSpatialSpec<IntOffset>()
                         (fadeIn(fade) + slideInHorizontally(slide) { dir * (it / 24) })
                             .togetherWith(fadeOut(fade) + slideOutHorizontally(slide) { -dir * (it / 24) })
                     }
