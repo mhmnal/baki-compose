@@ -143,7 +143,15 @@ internal fun DeskMetric(label: String, value: String, tint: Color = MaterialThem
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.height(2.dp))
-        Text(value, color = tint, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+        Text(
+            value,
+            color = tint,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = archivoVariableFontFamily(700, 90f),
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Bold,
+            ),
+        )
     }
 }
 
@@ -153,7 +161,16 @@ internal fun DeskMoney(
     color: Color = MaterialTheme.colorScheme.onSurface,
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.displayMedium,
 ) {
-    Text(text, color = color, style = style.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Black), maxLines = 1)
+    Text(
+        text,
+        color = color,
+        style = style.copy(
+            fontFamily = archivoVariableFontFamily(850, 82f),
+            fontFeatureSettings = "tnum",
+            fontWeight = FontWeight.Black,
+        ),
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -1000,6 +1017,15 @@ internal fun DeskShifts(
             }
             Spacer(Modifier.height(Space.s))
             Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
+            Spacer(Modifier.height(Space.s))
+            val floorRate = store.settings.profit.targetRate
+            val chronoShifts = remember(shifts) { shifts.asReversed() }
+            DeskShiftYieldStrip(
+                store = store,
+                shifts = chronoShifts,
+                selectedId = selected?.id,
+                floorRate = floorRate,
+            )
             Spacer(Modifier.height(Space.xs))
             LazyColumn(Modifier.fillMaxSize()) {
                 val weeks = shifts.groupBy { weekStartOf(it.date) }.toList().sortedByDescending { it.first }
@@ -1059,6 +1085,62 @@ internal fun DeskShifts(
                 label = "desk-shift-detail",
             ) { sh ->
                 DeskShiftDetail(repo, sh, nav, Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeskShiftYieldStrip(
+    store: Store,
+    shifts: List<Shift>,
+    selectedId: String?,
+    floorRate: Double,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val rates = remember(store, shifts) {
+        shifts.map { sh -> sh.id to (operatingMetrics(store, sh).netHr ?: 0.0) }
+    }
+    val belowCount = rates.count { it.second < floorRate }
+    val maxRate = maxOf(floorRate * 1.25, rates.maxOfOrNull { it.second } ?: floorRate, 1.0)
+    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "YIELD VS FLOOR",
+                    color = scheme.onSurfaceVariant,
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Text(
+                    "Floor RM ${"%.0f".format(floorRate)}/hr · ${if (belowCount == 0) "all above" else "$belowCount below"}",
+                    color = if (belowCount > 0) scheme.secondary else scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+                val count = rates.size.coerceAtLeast(1)
+                val slotW = size.width / count
+                val barW = (slotW * 0.52f).coerceAtMost(28.dp.toPx())
+                val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                val topPad = 4.dp.toPx()
+                val baseY = size.height - 4.dp.toPx()
+                val span = (baseY - topPad).coerceAtLeast(1f)
+                val floorY = baseY - ((floorRate / maxRate).toFloat().coerceIn(0f, 1f) * span)
+                drawLine(scheme.secondary.copy(alpha = 0.55f), Offset(0f, floorY), Offset(size.width, floorY), 1.dp.toPx())
+                rates.forEachIndexed { i, (id, rate) ->
+                    val frac = (rate / maxRate).toFloat().coerceIn(0.05f, 1f)
+                    val h = (frac * span).coerceAtLeast(3.dp.toPx())
+                    val x = i * slotW + (slotW - barW) / 2f
+                    val baseColor = if (rate >= floorRate) scheme.primary else scheme.secondary
+                    val color = if (id == selectedId) baseColor else baseColor.copy(alpha = 0.72f)
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(x, baseY - h),
+                        size = Size(barW, h),
+                        cornerRadius = radius,
+                    )
+                }
             }
         }
     }

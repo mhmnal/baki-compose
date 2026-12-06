@@ -757,13 +757,12 @@ private fun TodayCover(
                 decimalFontFamily = archivoVariableFontFamily(550, 92f),
                 ink = board.ink,
                 decimalInk = board.ink.copy(alpha = 0.94f), largeText = largeText,
-                height = if (largeText) null else 180.dp,
+                height = if (largeText) null else 156.dp,
                 description = description,
                 modifier = Modifier.fillMaxWidth(),
             )
             BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m), live = live, stampKey = stampKey)
         }
-        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -893,7 +892,7 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
     val largeText = LocalDensity.current.fontScale >= 1.6f
     val readout: @Composable () -> Unit = {
         Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(Space.m)) {
+            Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
                 Text(
                     "Live shift",
                     color = scheme.onSurfaceVariant,
