@@ -20,219 +20,103 @@ uniform float uKind;
 uniform float2 uTilt;
 uniform float uMood;
 
-float hash(float2 p) {
-    p = fract(p * float2(0.1031, 0.1030));
-    p += dot(p, p.yx + 33.33);
-    return fract((p.x + p.y) * p.x);
+float hash2(float2 p) {
+    return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
 }
-float noise(float2 p) {
-    float2 i = floor(p);
-    float2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x),
-               mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
-}
-float fbm2(float2 p) {
-    return (noise(p) + 0.5 * noise(p * 2.03 + float2(7.1, 3.7))) / 1.5;
-}
-float3 ribbon(float2 p, float2 a, float2 b, float w0, float w1) {
-    float2 ba = b - a;
-    float h = clamp(dot(p - a, ba) / dot(ba, ba), 0.0, 1.0);
-    float2 q = a + ba * h;
-    float w = mix(w0, w1, h);
-    float2 n = normalize(float2(-ba.y, ba.x));
-    return float3(length(p - q) / w, dot(p - q, n) / w, h);
-}
-float prof(float x) {
-    float k = 1.0 / (1.0 + x * x);
-    return k * sqrt(k);
-}
-float3 ramp(float t, float kind, float mood) {
-    float3 bg;
-    float3 forest;
-    float3 emerald;
-    float3 lime;
-    float3 cream;
 
-    if (kind > 0.5 && kind < 1.5) {
-        // SPEND: Smoked Copper & Roasted Cardamom
-        bg = float3(0.082, 0.035, 0.024);
-        forest = float3(0.320, 0.105, 0.058);
-        emerald = float3(0.730, 0.285, 0.145);
-        lime = float3(0.960, 0.650, 0.340);
-        cream = float3(1.000, 0.955, 0.875);
-    } else if (kind >= 1.5 && kind < 2.5) {
-        // SHIFTS: RM 50 Night Petrol & Cerulean Foil
-        bg = float3(0.020, 0.071, 0.088);
-        forest = float3(0.045, 0.245, 0.295);
-        emerald = float3(0.125, 0.565, 0.595);
-        lime = float3(0.490, 0.930, 0.835);
-        cream = float3(0.985, 0.975, 0.910);
-    } else if (kind >= 2.5 && kind < 3.5) {
-        // LIVE: Deep Petrol Emerald + Electric Gold-Lime Spark
-        bg = float3(0.024, 0.075, 0.060);
-        forest = float3(0.040, 0.270, 0.215);
-        emerald = float3(0.130, 0.560, 0.420);
-        lime = float3(0.865, 0.955, 0.435);
-        cream = float3(1.000, 0.965, 0.865);
-    } else if (kind >= 4.5) {
-        // VAULT: Multicolor Obsidian Indigo -> Cobalt Blue -> Rose-Pink -> Iridescent Cyan-Pearl
-        bg = float3(0.032, 0.028, 0.088);
-        forest = float3(0.115, 0.245, 0.680);
-        emerald = float3(0.780, 0.220, 0.610);
-        lime = float3(0.320, 0.780, 0.940);
-        cream = float3(0.760, 0.720, 0.920);
-    } else {
-        // TODAY & STRIP: Flagship Botanical Pine -> Emerald -> Baki Lime -> Oat Cream
-        bg = float3(0.027, 0.067, 0.043);
-        forest = float3(0.043, 0.255, 0.145);
-        emerald = float3(0.145, 0.565, 0.345);
-        lime = float3(0.875, 0.961, 0.416);
-        cream = float3(1.000, 0.965, 0.863);
-    }
-
-    if (mood > 0.5 && mood < 1.5) {
-        // TARGET_HIT: warmer solar-gold lift
-        lime = mix(lime, float3(0.965, 0.920, 0.420), 0.45);
-    } else if (mood >= 1.5 && mood < 2.5) {
-        // NEGATIVE: deeper copper/terracotta undertone
-        bg = mix(bg, float3(0.082, 0.032, 0.026), 0.65);
-        emerald = mix(emerald, float3(0.480, 0.210, 0.140), 0.55);
-        lime = mix(lime, float3(0.910, 0.520, 0.360), 0.72);
-    } else if (mood >= 2.5) {
-        // PAUSED: calm warm-amber frost
-        bg = float3(0.078, 0.062, 0.035);
-        forest = float3(0.165, 0.135, 0.078);
-        emerald = float3(0.320, 0.265, 0.145);
-        lime = float3(0.840, 0.740, 0.460);
-    }
-
-    float3 c = bg * bg;
-    c = mix(c, forest * forest, smoothstep(0.04, 0.32, t));
-    c = mix(c, emerald * emerald, smoothstep(0.30, 0.56, t));
-    c = mix(c, lime * lime, smoothstep(0.54, 0.78, t));
-    c = mix(c, cream * cream, smoothstep(0.76, 0.96, t));
-    return sqrt(c);
+float flower(float2 p, float2 c, float radius, float petals, float rot) {
+    float2 d = p - c;
+    float r = length(d);
+    float a = atan(d.y, d.x) + rot;
+    float wave = 0.78 + 0.22 * cos(a * petals);
+    float outer = smoothstep(radius * wave + 0.05, radius * wave - 0.04, r);
+    float core = smoothstep(radius * 0.25, radius * 0.14, r);
+    return clamp(outer - core * 0.55, 0.0, 1.0);
 }
+
 half4 main(float2 fc) {
-    float2 uv = (fc - 0.5 * uRes) / uRes.y;
-    float asp = uRes.x / uRes.y;
-    float phase = uTime * 0.314159;
-    float s = sin(phase);
-    float c = cos(phase);
-    float2 tiltShift = uTilt * 0.065;
-    float2 q = uv * 1.1 + tiltShift * 0.5;
-    float2 w = float2(fbm2(q + 0.10 * float2(c, s)), fbm2(q + float2(5.2, 1.3) + 0.10 * float2(-s, c)));
-    float2 p = uv + 0.40 * (w - 0.5) + tiltShift;
+    float2 uv = fc / max(uRes, float2(1.0, 1.0));
+    float asp = uRes.x / max(uRes.y, 1.0);
+    float2 auv = float2((uv.x - 0.5) * asp + 0.5, uv.y);
 
-    float2 a0;
-    float2 a1;
-    float2 b0;
-    float2 b1;
-    float wa0;
-    float wa1;
-    float wb0;
-    float wb1;
-    float weightB;
+    // 1px physical stochastic grain (static, 0 fps at idle)
+    float n = hash2(floor(fc));
 
-    if (uKind < 0.5) {
-        // TODAY: top-right bloom + bottom-left horizon sweep
-        a0 = float2((0.30 - 0.5) * asp, 0.62 - 0.5);
-        a1 = float2((1.15 - 0.5) * asp, 0.20 - 0.5);
-        b0 = float2((-0.12 - 0.5) * asp, 1.18 - 0.5);
-        b1 = float2((0.72 - 0.5) * asp, 1.02 - 0.5);
-        wa0 = 0.12; wa1 = 0.26; wb0 = 0.22; wb1 = 0.16; weightB = 0.85;
-    } else if (uKind < 1.5) {
-        // SPEND: opposing top-left & bottom-right outflow currents
-        a0 = float2((-0.14 - 0.5) * asp, 0.06 - 0.5);
-        a1 = float2((0.84 - 0.5) * asp, 0.16 - 0.5);
-        b0 = float2((0.22 - 0.5) * asp, 0.94 - 0.5);
-        b1 = float2((1.18 - 0.5) * asp, 0.84 - 0.5);
-        wa0 = 0.24; wa1 = 0.13; wb0 = 0.14; wb1 = 0.25; weightB = 0.92;
-    } else if (uKind < 2.5) {
-        // SHIFTS: sweeping diagonal road ribbon + lower-right slipstream
-        a0 = float2((-0.10 - 0.5) * asp, 1.05 - 0.5);
-        a1 = float2((1.14 - 0.5) * asp, 0.06 - 0.5);
-        b0 = float2((0.50 - 0.5) * asp, 1.14 - 0.5);
-        b1 = float2((1.16 - 0.5) * asp, 0.66 - 0.5);
-        wa0 = 0.18; wa1 = 0.24; wb0 = 0.13; wb1 = 0.20; weightB = 0.78;
-    } else if (uKind < 3.5) {
-        // LIVE: active shift engine-running prism
-        a0 = float2((-0.18 - 0.5) * asp, 0.82 - 0.5);
-        a1 = float2((1.18 - 0.5) * asp, 0.18 - 0.5);
-        b0 = float2((0.12 - 0.5) * asp, 0.08 - 0.5);
-        b1 = float2((0.96 - 0.5) * asp, 0.92 - 0.5);
-        wa0 = 0.16; wa1 = 0.22; wb0 = 0.12; wb1 = 0.18; weightB = 0.70;
-    } else if (uKind < 4.5) {
-        // STRIP: horizontal holographic banknote foil ribbon
-        a0 = float2(-0.55 * asp, -0.10);
-        a1 = float2(0.55 * asp, 0.12);
-        b0 = float2(-0.35 * asp, 0.25);
-        b1 = float2(0.45 * asp, -0.22);
-        wa0 = 0.22; wa1 = 0.28; wb0 = 0.18; wb1 = 0.22; weightB = 0.80;
+    // Botanical rosette SDFs (Verdant / Press print language), subtle desktop hover tilt
+    float2 tiltShift = uTilt * 0.03;
+    float f1 = flower(auv, float2(0.5 - 0.42 * asp, 0.72) + tiltShift, 0.52, 9.0, 0.3);
+    float f2 = flower(auv, float2(0.5 + 0.40 * asp, 0.26) - tiltShift, 0.44, 8.0, -0.4);
+    float f3 = (uKind >= 4.5 && asp > 2.2)
+        ? flower(auv, float2(0.5 + 0.18 * asp, 0.85) + tiltShift * 0.5, 0.38, 10.0, 0.6)
+        : 0.0;
+    float petalMask = max(f1, max(f2, f3));
+
+    float3 col;
+    if (uKind >= 4.5) {
+        // VAULT: Multicolor stippled prism (main character)
+        float wave1 = 0.5 + 0.5 * sin(uv.x * 4.8 + uv.y * 2.6 + 0.4 + uTilt.x * 0.8);
+        float wave2 = 0.5 + 0.5 * cos(uv.x * 3.1 - uv.y * 4.2 + 1.2 - uTilt.y * 0.8);
+        float3 cIndigo = float3(0.102, 0.141, 0.384);
+        float3 cCyan   = float3(0.212, 0.682, 0.824);
+        float3 cCoral  = float3(0.910, 0.424, 0.400);
+        float3 cMag    = float3(0.769, 0.337, 0.659);
+        float3 cGold   = float3(0.957, 0.808, 0.463);
+
+        float3 foil = mix(cIndigo, cCyan, wave1 * 0.75);
+        foil = mix(foil, cCoral, smoothstep(0.35, 0.85, wave2) * 0.8);
+        foil = mix(foil, cMag, smoothstep(0.55, 0.95, 1.0 - wave1) * 0.65);
+
+        float density = clamp(0.18 + petalMask * 0.72 + wave1 * 0.14, 0.04, 0.92);
+        float3 brightInk = mix(cGold, float3(0.973, 0.961, 0.925), petalMask * 0.65);
+        float3 deepInk = mix(float3(0.071, 0.086, 0.227), foil, 0.72);
+        col = (n < density) ? mix(foil, brightInk, 0.78) : deepInk;
     } else {
-        // VAULT: bold opposing diagonal ribbons for Cash on Hand
-        a0 = float2((-0.18 - 0.5) * asp, 0.14 - 0.5);
-        a1 = float2((1.12 - 0.5) * asp, 0.34 - 0.5);
-        b0 = float2((-0.08 - 0.5) * asp, 0.96 - 0.5);
-        b1 = float2((1.16 - 0.5) * asp, 0.72 - 0.5);
-        wa0 = 0.20; wa1 = 0.26; wb0 = 0.24; wb1 = 0.18; weightB = 0.92;
-    }
+        float3 baseCol;
+        float3 midCol;
+        float3 stippleCol;
 
-    float3 ra = ribbon(p, a0, a1, wa0, wa1);
-    float3 rb = ribbon(p, b0, b1, wb0, wb1);
-    float fa = clamp(prof(ra.x) * (0.72 + 0.38 * sin(3.14159 * ra.z)), 0.0, 1.0);
-    float fb = clamp(weightB * prof(rb.x) * (0.80 + 0.20 * sin(3.14159 * rb.z)), 0.0, 1.0);
-    float f = 1.0 - (1.0 - fa) * (1.0 - fb);
-
-    float streak = mix(rb.y, ra.y, fa / (fa + fb + 0.001));
-    float t = f + 0.35 * sin(4.5 * streak + 3.0 * w.x + phase) * f * (1.0 - f);
-    if (uMood > 0.5 && uMood < 1.5) {
-        t = clamp(t * 1.12, 0.0, 0.98);
-    } else {
-        t = clamp(t, 0.0, 0.93);
-    }
-
-    float keepMask = 1.0;
-    if (uKind < 3.5 || uKind >= 4.5) {
-        float2 numCentre = float2(0.0, 0.02);
-        float r = length((uv - numCentre) / float2(0.44 * asp, 0.32));
-        float keep = smoothstep(0.56, 1.12, r);
-        keepMask = keep;
-        t = t * mix(0.20, 1.0, keep);
-        if (uKind > 0.5 && uKind < 2.5) {
-            t = t * 0.90;
+        if (uKind > 0.5 && uKind < 1.5) {
+            // SPEND: Terracotta + cream
+            baseCol = float3(0.290, 0.110, 0.075);
+            midCol = float3(0.580, 0.251, 0.165);
+            stippleCol = float3(0.965, 0.878, 0.776);
+        } else if (uKind >= 1.5 && uKind < 2.5) {
+            // SHIFTS: Forest + amber
+            baseCol = float3(0.094, 0.180, 0.157);
+            midCol = float3(0.243, 0.361, 0.267);
+            stippleCol = float3(0.949, 0.808, 0.447);
+        } else if (uKind >= 2.5 && uKind < 3.5) {
+            // LIVE: Deep pine + vibrant lime
+            baseCol = float3(0.055, 0.184, 0.122);
+            midCol = float3(0.137, 0.392, 0.239);
+            stippleCol = float3(0.780, 0.950, 0.540);
+        } else {
+            // TODAY & STRIP: Pine + lime
+            baseCol = float3(0.063, 0.204, 0.133);
+            midCol = float3(0.149, 0.424, 0.259);
+            stippleCol = float3(0.878, 0.941, 0.510);
         }
 
-        // Subtle pocket behind the top-right BakiSeal so its 30% outer halo always stays crisp.
-        float2 sealCentre = float2(0.40 * asp, -0.34);
-        float rs = length((uv - sealCentre) / float2(0.14 * asp, 0.20));
-        t = t * mix(0.62, 1.0, smoothstep(0.35, 1.05, rs));
-        if (uKind >= 4.5) {
-            float2 rmCentre = float2(-0.42 * asp, -0.34);
-            float rm = length((uv - rmCentre) / float2(0.18 * asp, 0.22));
-            t = t * mix(0.35, 1.0, smoothstep(0.35, 1.05, rm));
+        if (uMood > 1.5 && uMood < 2.5) {
+            // NEGATIVE mood
+            baseCol = float3(0.260, 0.100, 0.080);
+            midCol = float3(0.500, 0.220, 0.160);
+            stippleCol = float3(0.960, 0.820, 0.720);
+        } else if (uMood >= 2.5) {
+            // PAUSED mood
+            float g = dot(midCol, float3(0.333, 0.333, 0.333));
+            midCol = mix(midCol, float3(g, g, g), 0.45);
+            stippleCol = mix(stippleCol, float3(0.82, 0.82, 0.80), 0.45);
         }
-    } else {
-        t = t * 0.60;
-    }
-    t = clamp(t, 0.0, 1.0);
 
-    float3 col = float3(ramp(clamp(t + 0.014, 0.0, 1.0), uKind, uMood).r,
-                        ramp(t, uKind, uMood).g,
-                        ramp(clamp(t - 0.014, 0.0, 1.0), uKind, uMood).b);
-    // Thin-film holographic iridescence along ribbon crests & tilt, keeping the dark core ink clean.
-    float filmAngle = 5.2 * streak + 4.0 * (w.x - w.y) + 2.8 * (uTilt.x - uTilt.y) + phase * 1.4;
-    float3 spec = 0.5 + 0.5 * cos(filmAngle + float3(0.0, 2.094, 4.188));
-    float moodDamp = (uMood >= 2.5) ? 0.25 : 1.0;
-    float foilMask = smoothstep(0.28, 0.68, t) * (1.0 - smoothstep(0.76, 0.96, t)) * mix(0.20, 1.0, keepMask) * moodDamp;
-    float foilStrength = (uKind >= 4.5) ? 0.54 : 0.36;
-    col = mix(col, col * 0.74 + spec * 0.38, foilStrength * foilMask);
-    float grain = hash(floor(fc / 2.0) + 17.0) - 0.5;
-    col += grain * 0.08 * (1.0 - 0.5 * dot(col, float3(0.333)));
+        float gradT = clamp(0.25 + 0.55 * (1.0 - uv.y) + 0.25 * uv.x, 0.0, 1.0);
+        float3 bgGrad = mix(baseCol, midCol, gradT);
+        float density = clamp(0.16 + petalMask * 0.74, 0.03, 0.90);
+        col = (n < density) ? stippleCol : bgGrad;
+    }
+
     return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
-
 """
 
 @Composable
