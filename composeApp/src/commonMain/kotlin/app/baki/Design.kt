@@ -80,6 +80,22 @@ val ReceiptCorner = RoundedCornerShape(2.dp)
 /** Desktop Vault Masthead corners. */
 val MastheadShape = RoundedCornerShape(Space.ml)
 
+/** M3 Expressive grouped list item shape: 20dp outer ends, 4dp inner seams. */
+fun m3eGroupShape(index: Int, count: Int): RoundedCornerShape = when {
+    count <= 1 -> RoundedCornerShape(Space.ml)
+    index == 0 -> RoundedCornerShape(topStart = Space.ml, topEnd = Space.ml, bottomStart = Space.xs, bottomEnd = Space.xs)
+    index == count - 1 -> RoundedCornerShape(topStart = Space.xs, topEnd = Space.xs, bottomStart = Space.ml, bottomEnd = Space.ml)
+    else -> RoundedCornerShape(Space.xs)
+}
+
+/** M3 Expressive connected button segment shape: pill when selected, 20dp outer / 4dp inner when resting. */
+fun m3eSegmentShape(index: Int, count: Int, selected: Boolean): RoundedCornerShape = when {
+    selected || count <= 1 -> RoundedCornerShape(percent = 50)
+    index == 0 -> RoundedCornerShape(topStart = Space.ml, bottomStart = Space.ml, topEnd = Space.xs, bottomEnd = Space.xs)
+    index == count - 1 -> RoundedCornerShape(topStart = Space.xs, bottomStart = Space.xs, topEnd = Space.ml, bottomEnd = Space.ml)
+    else -> RoundedCornerShape(Space.xs)
+}
+
 /** Soft instrument surface: distinct from paper, quieter than a Material card. */
 val InstrumentShape = RoundedCornerShape(16.dp)
 
