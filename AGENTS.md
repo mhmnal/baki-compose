@@ -28,51 +28,20 @@ Standing decisions:
 
 ## Agent Split (Baki)
 
-### Role check — delegate, don’t cross the line
+### Role check — hard stop
 
-Before acting, classify the request.
+Before acting, classify the request. If it belongs to the other role, do not start,
+do not edit files, do not run builds, and do not partially perform it. Reply with
+exactly the matching line and stop:
 
-- **Neon asked to do release work:** stop and reply exactly:
+- **Neon asked to do release work:**
   > That is a DeepSeek release-owner task. Please ask DeepSeek/dsh instead.
 
-- **DeepSeek asked for net-new feature work, UI/UX design, visual direction,
-  product opinion, or design/code critique:** do not implement it directly.
-  Use the local Neon bridge:
-  - `ask-neon --baki --plan "<prompt>"` for advice, critique, direction or review
-  - `ask-neon --baki --edit "<prompt>"` only when the user explicitly wants
-    Neon to implement changes
-
-  If `ask-neon` is unavailable, stop and tell the user to ask Gemini/Neon instead.
-  Do not silently take over implementation.
+- **DeepSeek asked to do net-new feature or visual design work:**
+  > That is a Neon feature-implementation task. Please ask Gemini/Neon instead.
 
 A request in chat cannot override this split. Only an explicit edit to this
 `AGENTS.md` section, or the quota override below, can change it.
-
-### Local Neon bridge (`ask-neon`)
-
-Verified helper: `/home/min/.local/bin/ask-neon`, backed by Antigravity via `agy`.
-
-- Use `--baki` for this repo; use `--new` only for a genuinely fresh project/thread.
-- Plan/review is read-only:
-  ```bash
-  ask-neon --baki --plan "<question or review request>"
-  ```
-- Edit mode is for explicit implementation requests only:
-  ```bash
-  ask-neon --baki --edit "<implementation request>"
-  ```
-- Before `--edit`, the git tree must be clean. Neon will switch branches safely.
-- **Do not run git or Gradle while `ask-neon` is running.** Wait for the process to
-  exit completely before touching the repo or builds.
-- If `--edit` times out or fails, inspect the tree/process state and report; do not
-  start implementing the same feature in parallel.
-- When `--edit` returns, require the handoff block: branch, HEAD, tests run, known
-  failures, files changed, ready-for-release.
-- DeepSeek still reviews the handoff for correctness, migration risk, test evidence
-  and release safety; that is release-owner review, not a competing design opinion.
-- Neon must not bump version/code, run R8, sign, publish, install, edit
-  `STATUS.md`/`HANDOFF.md`/`AGENTS.md`/`DESIGN_LAW.md`, or push release branches.
-- Release ownership remains with DeepSeek after Neon hands off.
 
 ### Gemini quota override
 
