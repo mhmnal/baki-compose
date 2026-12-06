@@ -1,6 +1,7 @@
 package app.baki
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -236,6 +238,29 @@ fun BakiCoverBoard(
             CoverBloom(bloom, Modifier.matchParentSize(), mood = mood, hoverTilt = hoverTilt)
             content()
         }
+    }
+}
+
+/** Sleek horizontal Vault Prism masthead for desktop Overview without phone cut-corner or offset block. */
+@Composable
+fun VaultMastheadBoard(
+    modifier: Modifier = Modifier,
+    mood: BloomMood = BloomMood.NORMAL,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val board = boardFor(BloomKind.VAULT, mood)
+    val shape = RoundedCornerShape(20.dp)
+    val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(board.face)
+            .border(1.5.dp, board.edge.copy(alpha = 0.55f), shape)
+            .then(hoverMod),
+    ) {
+        CoverBloom(BloomKind.VAULT, Modifier.matchParentSize(), mood = mood, hoverTilt = hoverTilt)
+        content()
     }
 }
 

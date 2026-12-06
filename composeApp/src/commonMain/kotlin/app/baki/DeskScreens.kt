@@ -300,9 +300,8 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                 }
                 val allTimeCash = remember(store) { cashTruth(store, null) }
                 val coverMood = if (allTimeCash.cashNet < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
-                BakiCoverBoard(
+                VaultMastheadBoard(
                     modifier = Modifier.fillMaxWidth(),
-                    bloom = BloomKind.VAULT,
                     mood = coverMood,
                 ) {
                     HeroAmount(
@@ -314,7 +313,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         ink = LocalBakiBoard.current.ink,
                         decimalInk = LocalBakiBoard.current.ink.copy(alpha = 0.94f),
                         largeText = false,
-                        height = 172.dp,
+                        height = 148.dp,
                         description = "Cash on hand RM ${rm(allTimeCash.cashNet)}",
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -588,9 +587,11 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
             fun yFor(rmVal: Double): Float =
                 (topPad + ((topVal - rmVal) / spanRm * plotH).toFloat()).coerceIn(topPad, size.height - bottomPad)
             val zeroY = yFor(0.0)
-            val step = size.width / points.size.coerceAtLeast(1)
+            val rightLabelPad = 56.dp.toPx()
+            val plotW = (size.width - rightLabelPad).coerceAtLeast(1f)
+            val step = plotW / points.size.coerceAtLeast(1)
             val offsets = points.mapIndexed { i, p -> Offset((i + 0.5f) * step, yFor(p.total / 100.0)) }
-            drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
+            drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(plotW, zeroY), 1.dp.toPx())
             val area = Path().apply {
                 moveTo(0f, zeroY)
                 offsets.forEach { lineTo(it.x, it.y) }
