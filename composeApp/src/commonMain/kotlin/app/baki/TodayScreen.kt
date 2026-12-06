@@ -794,8 +794,8 @@ internal fun HeroAmount(
         }
     }
     val raw = rm(shown.value.roundToLong())
-    val negative = raw.startsWith("-")
-    val unsigned = raw.removePrefix("-")
+    val negative = raw.startsWith("\u2212") || raw.startsWith("-")
+    val unsigned = raw.removePrefix("\u2212").removePrefix("-")
     val dot = unsigned.lastIndexOf('.')
     val whole = if (dot >= 0) unsigned.substring(0, dot) else unsigned
     val decimal = if (dot >= 0) unsigned.substring(dot) else ""
