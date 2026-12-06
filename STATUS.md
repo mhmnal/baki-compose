@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.107.0 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.107.0** |
+| versionCode | **319** |
+| APK | `dist/baki-compose-0.107.0.apk` · R8 · **8.06 MB** (`8,057,825` bytes) |
+| SHA-256 | `5f14438aed6386c385ddb7b59070c0f5020c989381455ce774f4994f2e1c11e0` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.107.0 R8 installed** (code 319); AGSL active; idle 0 frames |
+| Desktop | **0.107.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Detached M3 Expressive floating nav pill.
+- New scroll-collapsing Extended "Log / Expense / Shift" FAB above the dock.
+- FAB rotates to close the quick-action menu.
+- Updated UiContractTest for the detached FAB.
+
 ## Release — 0.106.0 (2026-12-06)
+
 
 | | |
 |---|---|
