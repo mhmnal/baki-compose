@@ -249,7 +249,6 @@ private fun LiquidGlassNavBar(
             shape = { CircleShape },
             effects = {
                 vibrancy()
-                blur(5.dp.toPx())
                 lens(
                     refractionHeight = 20.dp.toPx(),
                     refractionAmount = 40.dp.toPx(),
@@ -323,7 +322,6 @@ private fun LiquidGlassNavBar(
                     shape = { CircleShape },
                     effects = {
                         vibrancy()
-                        blur(1.5.dp.toPx())
                         lens(
                             refractionHeight = 16.dp.toPx(),
                             refractionAmount = 34.dp.toPx(),
