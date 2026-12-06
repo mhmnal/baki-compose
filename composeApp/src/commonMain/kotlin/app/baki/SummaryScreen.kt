@@ -119,6 +119,7 @@ fun SummaryScreen(
     val cash = remember(store, month) { cashTruth(store, month) }
     val days = remember(store, month) { monthDays(store, month) }
     val funds = remember(store, month) { fundStats(store, month) }
+    val caps = remember(store, month) { budgetUsage(store, month) }
     val cats = remember(store, month) { expensesByCategory(store, month) }
     val cost = remember(store, month) { monthCost(store, month) }
     val prevMonth = addDays("$month-01", -1).take(7)
@@ -232,8 +233,61 @@ fun SummaryScreen(
             }
         }
         item {
-            InstrumentPlate("Funds", "rolling") {
+            InstrumentPlate("Reserves & Caps", if (caps.isEmpty()) "rolling" else "rolling + monthly") {
                 FundsSection(repo = repo, funds = funds, onManage = { managingFund = it })
+                if (caps.isNotEmpty()) {
+                    Spacer(Modifier.height(Space.m))
+                    androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+                    Spacer(Modifier.height(Space.s))
+                    PhoneSectionLabel("monthly caps")
+                    Spacer(Modifier.height(Space.xs))
+                    val stackCap = LocalDensity.current.fontScale >= 1.3f
+                    caps.forEach { b ->
+                        val name = store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
+                        val ink = when {
+                            b.over -> scheme.error
+                            b.fraction >= 0.8 -> scheme.secondary
+                            else -> scheme.tertiary
+                        }
+                        val targetFrac = b.fraction.toFloat().coerceIn(0f, 1f)
+                        val barFrac by animateFloatAsState(
+                            targetValue = targetFrac,
+                            animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                            label = "cap-bar-${b.cat}",
+                        )
+                        val amountText = "RM ${rm(b.spent)} / ${rm(b.limit)}" +
+                            if (b.over) " · RM ${rm(-b.remaining)} over" else " · RM ${rm(b.remaining)} left"
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(enabled = onOpenCategory != null) {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    onOpenCategory?.invoke(b.cat)
+                                }
+                                .padding(vertical = Space.s),
+                        ) {
+                            if (stackCap) {
+                                Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                                    Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                                }
+                            }
+                            Spacer(Modifier.height(Space.s))
+                            LinearProgressIndicator(
+                                progress = { barFrac },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                color = ink,
+                                trackColor = scheme.surfaceContainerHigh,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {},
+                            )
+                        }
+                    }
+                }
             }
         }
         item {
