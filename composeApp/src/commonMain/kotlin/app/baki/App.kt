@@ -2,6 +2,8 @@ package app.baki
 
 import androidx.compose.ui.platform.testTag
 
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 import androidx.compose.ui.layout.onSizeChanged
@@ -275,10 +277,17 @@ private fun AppContent(repo: BakiRepo) {
         val snackbarBottom = measuredNavHeight + barGap + 10.dp
         val sheetOpen = adding != 0 || payoutsTarget != null || endingShift
         LaunchedEffect(sheetOpen) { if (sheetOpen) addMenuOpen = false }
-        val quickAction: (@Composable () -> Unit)? =
-            if (!repo.readOnly && repo.live == null) {
-                { QuickActionTab(open = addMenuOpen, onClick = { addMenuOpen = !addMenuOpen }) }
-            } else null
+        var fabExpanded by remember { mutableStateOf(true) }
+        LaunchedEffect(tab) { fabExpanded = true }
+        val fabScrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                    if (available.y < -6f) fabExpanded = false
+                    else if (available.y > 6f) fabExpanded = true
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+            }
+        }
         // ---- level 1: the app itself. The modal sheet owns the standard MD3 scrim. ----
         Box(Modifier.fillMaxSize()) {
 
@@ -301,6 +310,7 @@ private fun AppContent(repo: BakiRepo) {
     ) { pad ->
         Column(
             Modifier.padding(pad).fillMaxSize()
+                .nestedScroll(fabScrollConnection)
                 .padding(start = contentStart)
                 .widthIn(max = 960.dp),
         ) {
@@ -482,29 +492,45 @@ private fun AppContent(repo: BakiRepo) {
         }
     }
 
-    // Baki floating dock on compact screens.
+    // Baki floating nav pill + detached scroll-collapsing Extended FAB on compact screens.
     if (!wide && !sheetOpen) {
         BakiBottomNavigation(
             labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
             icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
             selected = tab,
             onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
-            action = quickAction,
+            action = null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { navHeightPx = it.height }
                 .testTag("bottom-navigation"),
         )
+        if (!repo.readOnly && repo.live == null) {
+            val fabLabel = when (tab) {
+                1 -> "Expense"
+                2 -> "Shift"
+                else -> "Log"
+            }
+            BakiExtendedFab(
+                label = fabLabel,
+                expanded = fabExpanded,
+                open = addMenuOpen,
+                onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = Space.l, bottom = measuredNavHeight + 12.dp),
+            )
+        }
     }
 
-    // M3 Expressive quick-action menu, blooming from the tab's corner.
+    // M3 Expressive quick-action menu, blooming above the detached Extended FAB.
     val menuMotion = MaterialTheme.motionScheme
     val menuEnter = if (reduceMotion) snap<Float>() else menuMotion.defaultSpatialSpec<Float>()
     val menuSlide = if (reduceMotion) snap<IntOffset>() else menuMotion.defaultSpatialSpec<IntOffset>()
     if (!wide) {
         Box(
             modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = measuredNavHeight + 8.dp),
+                .padding(end = 16.dp, bottom = measuredNavHeight + 76.dp),
             contentAlignment = Alignment.BottomEnd,
         ) {
             AnimatedVisibility(
