@@ -63,6 +63,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -799,7 +800,7 @@ internal fun DeskLedger(
             TextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Filter notes or categories (/ or Ctrl+F)") },
+                placeholder = { Text("Search notes or categories (/)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Text("⌕", style = MaterialTheme.typography.titleMedium) },
                 trailingIcon = if (query.isNotEmpty()) {
                     { TextButton(onClick = { query = "" }) { Text("×", style = MaterialTheme.typography.titleMedium) } }
@@ -812,15 +813,14 @@ internal fun DeskLedger(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.widthIn(max = 320.dp).focusRequester(searchFocus),
+                modifier = Modifier.widthIn(min = 240.dp, max = 300.dp).focusRequester(searchFocus),
             )
             DeskFilter("All", kindFilter == "all") { kindFilter = "all" }
             DeskFilter("Entries", kindFilter == "entries") { kindFilter = "entries" }
             DeskFilter("Shifts", kindFilter == "shifts") { kindFilter = "shifts" }
             Spacer(Modifier.width(Space.xs))
-            DeskFilter("All flow", flowFilter == "all") { flowFilter = "all" }
-            DeskFilter("In", flowFilter == "in") { flowFilter = "in" }
-            DeskFilter("Out", flowFilter == "out") { flowFilter = "out" }
+            DeskFilter("In", flowFilter == "in") { flowFilter = if (flowFilter == "in") "all" else "in" }
+            DeskFilter("Out", flowFilter == "out") { flowFilter = if (flowFilter == "out") "all" else "out" }
             DeskFilter(if (allMonths) "All months" else monthLabel(month), allMonths) { allMonths = !allMonths }
             if (hasActiveFilter) {
                 TextButton(onClick = {
@@ -1122,6 +1122,26 @@ private fun DeskShiftDetail(repo: BakiRepo, shift: Shift, nav: DeskNavigator, mo
                         Box(Modifier.weight(w).fillMaxHeight().background(c))
                     }
                 }
+                Spacer(Modifier.height(Space.xs))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Space.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf(
+                        "Net" to scheme.primary,
+                        "Fuel" to scheme.tertiary,
+                        "Wear" to scheme.secondary,
+                        "Cover" to scheme.outline,
+                    ).forEach { (label, color) ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                            Text(label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(Space.s))
             }
             DeskAuditLine("Gross", "RM ${rm(shift.gross)}")
@@ -1329,9 +1349,10 @@ internal fun DeskRoutes(
                         Spacer(Modifier.width(Space.m))
                         DeskMetric("GPS TRACE", "%.1f km".format(routeMetres(pts) / 1000.0))
                         Spacer(Modifier.width(Space.l))
-                        DeskMetric("AVG / MAX", "${"%.0f".format(avgKmh)} / ${"%.0f".format(maxKmh)} km/h")
+                        val speedReady = maxKmh >= 0.5
+                        DeskMetric("AVG / MAX", if (speedReady) "${"%.0f".format(avgKmh)} / ${"%.0f".format(maxKmh)} km/h" else "—")
                         Spacer(Modifier.width(Space.l))
-                        DeskMetric("MOVING", "$movingPct%")
+                        DeskMetric("MOVING", if (speedReady) "$movingPct%" else "—")
                         Spacer(Modifier.width(Space.l))
                         DeskMetric("TIME", "%.1f h".format(selectedShift.hours))
                     }
@@ -1407,6 +1428,11 @@ internal fun DeskRoutes(
                         Slider(
                             value = scrubFraction ?: 0f,
                             onValueChange = { playing = false; scrubFraction = it },
+                            colors = SliderDefaults.colors(
+                                thumbColor = scheme.primary,
+                                activeTrackColor = scheme.primary,
+                                inactiveTrackColor = scheme.surfaceContainerHigh,
+                            ),
                             modifier = Modifier.weight(1f),
                         )
                         val activePt = scrubFraction?.let { frac ->
@@ -1643,18 +1669,34 @@ internal fun DeskAudit(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-                    DeskAuditPlate("Shifts", if (floor == 0) "above floor" else "$floor below floor") {
+                    DeskAuditPlate(
+                        "Shifts",
+                        if (floor == 0) "above floor" else "$floor below floor",
+                        tone = if (floor == 0) AuditBadgeTone.OK else AuditBadgeTone.WARN,
+                    ) {
                         DeskAuditLine("Hours", "${"%.1f".format(hours)}h")
                         DeskAuditLine("Distance", "${"%.0f".format(km)} km")
                         DeskAuditLine("Floor", "RM ${"%.0f".format(cfg.targetRate)}/hr")
                         DeskAuditLine("Breaches", floor.toString())
                     }
-                    DeskAuditPlate("Payouts", if (outstanding == 0L) "settled" else "RM ${rm(outstanding)} open") {
+                    DeskAuditPlate(
+                        "Payouts",
+                        if (outstanding == 0L) "settled" else "RM ${rm(outstanding)} open",
+                        tone = if (outstanding == 0L) AuditBadgeTone.OK else AuditBadgeTone.WARN,
+                    ) {
                         DeskAuditLine("Recorded", "RM ${rm(payouts.sumOf { it.recorded })}")
                         DeskAuditLine("Received", "RM ${rm(payouts.sumOf { it.received })}")
                         DeskAuditLine("Outstanding", "RM ${rm(outstanding)}")
                     }
-                    DeskAuditPlate("Statement", if (statement == null) "missing" else if (view.statementReconciled) "reconciled" else "open") {
+                    DeskAuditPlate(
+                        "Statement",
+                        if (statement == null) "missing" else if (view.statementReconciled) "reconciled" else "open",
+                        tone = when {
+                            statement == null -> AuditBadgeTone.ALERT
+                            view.statementReconciled -> AuditBadgeTone.OK
+                            else -> AuditBadgeTone.WARN
+                        },
+                    ) {
                         if (statement == null) {
                             DeskAuditLine("Weekly statement", "not imported")
                         } else {
@@ -1663,7 +1705,11 @@ internal fun DeskAudit(
                             DeskAuditLine("Insurance", "${statement.insuranceCount ?: "—"}")
                         }
                     }
-                    DeskAuditPlate("Running cost", measuredKml?.let { "%.1f km/L".format(it) } ?: "not measured") {
+                    DeskAuditPlate(
+                        "Running cost",
+                        measuredKml?.let { "%.1f km/L".format(it) } ?: "not measured",
+                        tone = if (measuredKml != null) AuditBadgeTone.OK else AuditBadgeTone.NEUTRAL,
+                    ) {
                         DeskAuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
                         DeskAuditLine("Cover", "RM ${rm(rows.sumOf { cents(it.second.grabFee) })}")
                         DeskAuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
@@ -1710,6 +1756,11 @@ internal fun DeskAudit(
                             health.hasIssues -> "${health.issueCount} to review"
                             else -> "all clear"
                         },
+                        tone = when {
+                            svc.overdue -> AuditBadgeTone.ALERT
+                            health.hasIssues -> AuditBadgeTone.WARN
+                            else -> AuditBadgeTone.OK
+                        },
                     ) {
                         DeskAuditLine("Odometer readings", store.odometerReadings.size.toString())
                         DeskAuditLine("Bills", store.bills.size.toString())
@@ -1727,18 +1778,34 @@ internal fun DeskAudit(
     }
 }
 
+private enum class AuditBadgeTone { NEUTRAL, OK, WARN, ALERT }
+
 @Composable
 private fun DeskAuditPlate(
     title: String,
     trailing: String,
+    tone: AuditBadgeTone = AuditBadgeTone.NEUTRAL,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val (badgeBg, badgeInk) = when (tone) {
+        AuditBadgeTone.OK -> scheme.primaryContainer to scheme.onPrimaryContainer
+        AuditBadgeTone.WARN -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        AuditBadgeTone.ALERT -> scheme.errorContainer to scheme.onErrorContainer
+        AuditBadgeTone.NEUTRAL -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
+    }
     Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).semantics { heading() })
-                Text(trailing, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"))
+                Surface(shape = CircleShape, color = badgeBg) {
+                    Text(
+                        trailing,
+                        color = badgeInk,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(horizontal = Space.s, vertical = 2.dp),
+                    )
+                }
             }
             HorizontalDivider(color = scheme.outlineVariant)
             content()

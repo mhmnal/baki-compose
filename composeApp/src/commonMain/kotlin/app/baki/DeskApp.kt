@@ -76,13 +76,13 @@ import androidx.compose.ui.unit.sp
 
 /** Desktop-only surfaces. The phone never reaches this enum. */
 internal enum class DeskScreen(val label: String, val subtitle: String, val icon: ImageVector) {
-    OVERVIEW("Overview", "the month at a glance", BakiIcons.Today),
-    LEDGER("Ledger", "every entry and shift", BakiIcons.Receipt),
-    SHIFTS("Shifts", "what the road paid", BakiIcons.Car),
-    ROUTES("Routes", "the drives behind the numbers", BakiIcons.Route),
-    YEAR("Year", "the long view & comparison", BakiIcons.Doc),
-    AUDIT("Audit", "the week under review", BakiIcons.Shield),
-    SETTINGS("Settings", "connection and appearance", BakiIcons.More),
+    OVERVIEW("Overview", "month & cash position", BakiIcons.Today),
+    LEDGER("Ledger", "entries & shifts", BakiIcons.Receipt),
+    SHIFTS("Shifts", "shift yield & waterfall", BakiIcons.Car),
+    ROUTES("Routes", "GPS traces & playback", BakiIcons.Route),
+    YEAR("Year", "annual & comparison", BakiIcons.Doc),
+    AUDIT("Audit", "weekly reconciliation", BakiIcons.Shield),
+    SETTINGS("Settings", "sync & appearance", BakiIcons.More),
 }
 
 internal data class DeskNavigator(
@@ -370,9 +370,13 @@ private fun DeskRail(
                     color = scheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onShortcuts),
                 ) {
-                    Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Ctrl+1–7 · Ctrl+B · Ctrl+R", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
-                        Text("? shortcuts · Alt+←/→", color = scheme.onSurfaceVariant.copy(alpha = 0.72f), fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("? Shortcuts", color = scheme.onSurface, style = MaterialTheme.typography.labelSmall)
+                        Text("Ctrl+1–7", color = scheme.onSurfaceVariant, fontFamily = LocalBakiMono.current, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
