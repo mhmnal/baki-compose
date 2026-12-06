@@ -116,8 +116,12 @@ import kotlinx.coroutines.launch
 // ---------------------------------------------------------------------------
 
 @Composable
-internal fun DeskCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = InstrumentShape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+internal fun DeskCard(
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = InstrumentShape,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(modifier, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(Space.l), content = content)
     }
 }
@@ -2486,8 +2490,9 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
         horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        DeskCard(Modifier.fillMaxWidth()) {
+        val leftColCount = if (PlatformEffects.devToolsEnabled()) 3 else 2
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(0, leftColCount)) {
             DeskLabel("CONNECTION")
             Spacer(Modifier.height(Space.s))
             OutlinedTextField(
@@ -2536,7 +2541,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        DeskCard(Modifier.fillMaxWidth()) {
+        DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(1, leftColCount)) {
             DeskLabel("ROUTES")
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2568,7 +2573,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             )) { Text("Save route settings") }
         }
         if (PlatformEffects.devToolsEnabled()) {
-            DeskCard(Modifier.fillMaxWidth()) {
+            DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(2, leftColCount)) {
                 DeskLabel("PHONE PREVIEW")
                 Spacer(Modifier.height(Space.xs))
                 Text(
@@ -2589,8 +2594,8 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             }
         }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        DeskCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(0, 3)) {
             DeskLabel("APPEARANCE")
             Spacer(Modifier.height(Space.s))
             ConnectedChoiceGroup(
@@ -2617,7 +2622,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 Switch(checked = repo.config.reducedMotion, onCheckedChange = { repo.setReducedMotion(it) })
             }
         }
-        DeskCard(Modifier.fillMaxWidth()) {
+        DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(1, 3)) {
             DeskLabel("EXPORT & BACKUP")
             Spacer(Modifier.height(Space.s))
             val tonalColors = ButtonDefaults.filledTonalButtonColors(
@@ -2685,7 +2690,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             restoreError?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium) }
         }
         val profit = repo.store.settings.profit
-        DeskCard(Modifier.fillMaxWidth()) {
+        DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(2, 3)) {
             DeskLabel("PROFIT RATES")
             Spacer(Modifier.height(Space.xs))
             DeskAuditLine("Target floor", "RM ${"%.0f".format(profit.targetRate)} / hr")
