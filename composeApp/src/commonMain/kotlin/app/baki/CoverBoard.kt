@@ -205,40 +205,34 @@ private fun rememberHoverTilt(enabled: Boolean): Pair<Modifier, Offset> {
     return mod to smoothTilt
 }
 
-/** Cut-corner pine board with one lime board edge showing at the right and bottom. */
+/** Cut-corner botanical print board with a crisp matte ink border. */
 @Composable
 fun BakiCoverBoard(
     modifier: Modifier = Modifier,
     bloom: BloomKind = BloomKind.TODAY,
     mood: BloomMood = BloomMood.NORMAL,
     cut: Dp = 26.dp,
-    edgeDp: Float = 6f,
+    @Suppress("UNUSED_PARAMETER") edgeDp: Float = 6f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(bloom, mood)
-    val reduceMotion = LocalReducedMotion.current
-    var edgeSettled by remember { mutableStateOf(reduceMotion) }
-    LaunchedEffect(reduceMotion) {
-        if (reduceMotion) {
-            edgeSettled = true
-        } else {
-            delay(30)
-            edgeSettled = true
-        }
-    }
-    val edgeOffset by animateFloatAsState(
-        targetValue = if (edgeSettled) edgeDp else 0f,
-        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.CoverEdgeMs),
-        label = "coverBoardEdge",
-    )
+    val matteEdge = when {
+        mood == BloomMood.NEGATIVE && bloom != BloomKind.VAULT -> Color(0xFFD48868)
+        bloom == BloomKind.SPEND -> Color(0xFFD48868)
+        bloom == BloomKind.SHIFTS -> Color(0xFFCEAE5E)
+        bloom == BloomKind.VAULT -> Color(0xFFBE8076)
+        else -> Color(0xFF8CB95F)
+    }.copy(alpha = 0.55f)
     val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
     Box(modifier) {
         val shape = CoverShape(cut)
         Box(
-            Modifier.matchParentSize().offset(edgeOffset.dp, edgeOffset.dp)
-                .clip(shape).background(board.edge),
-        )
-        Box(Modifier.fillMaxWidth().clip(shape).background(board.face).then(hoverMod)) {
+            Modifier.fillMaxWidth()
+                .clip(shape)
+                .background(board.face)
+                .border(1.5.dp, matteEdge, shape)
+                .then(hoverMod),
+        ) {
             CoverBloom(bloom, Modifier.matchParentSize(), mood = mood, hoverTilt = hoverTilt)
             content()
         }
