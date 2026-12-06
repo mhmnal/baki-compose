@@ -1,9 +1,15 @@
 package app.baki
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -121,8 +127,9 @@ fun BakiBottomNavigation(
                     if (hasAction) detectTapGestures { }
                 },
         )
+        val barHeight = if (hasAction) 78.dp else 68.dp
         Row(
-            Modifier.fillMaxWidth().height(78.dp).padding(horizontal = Space.xs),
+            Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -146,6 +153,78 @@ fun BakiBottomNavigation(
     }
 }
 
+/**
+ * M3 Expressive scroll-collapsing Extended FAB detached from the floating nav pill.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BakiExtendedFab(
+    label: String,
+    expanded: Boolean,
+    open: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val rotation by animateFloatAsState(
+        targetValue = if (open) 45f else 0f,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+        label = "extendedFabRotation",
+    )
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = MaterialTheme.shapes.large,
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+        shadowElevation = 6.dp,
+        tonalElevation = 2.dp,
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .bakiPressSquish(interactionSource)
+            .testTag("fab-add")
+            .semantics {
+                contentDescription = if (open) "Close quick actions" else label
+            },
+    ) {
+        Row(
+            Modifier.padding(
+                horizontal = if (expanded && !open) Space.l else Space.m,
+                vertical = Space.m,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                BakiIcons.Add,
+                contentDescription = null,
+                modifier = Modifier.size(IconSize.bar).graphicsLayer { rotationZ = rotation },
+            )
+            AnimatedVisibility(
+                visible = expanded && !open,
+                enter = if (reduced) androidx.compose.animation.EnterTransition.None else {
+                    fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
+                },
+                exit = if (reduced) androidx.compose.animation.ExitTransition.None else {
+                    fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec())
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(Space.s))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BottomItem(
@@ -158,10 +237,10 @@ private fun BottomItem(
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
     val interactionSource = remember { MutableInteractionSource() }
+    val motion = MaterialTheme.motionScheme
     val pillWidth by animateDpAsState(
-        targetValue = if (selected) 48.dp else 24.dp,
-        animationSpec = if (reduced) androidx.compose.animation.core.snap()
-        else spring(dampingRatio = 0.78f, stiffness = 520f),
+        targetValue = if (selected) 52.dp else 24.dp,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
         label = "bottomItemPillWidth",
     )
     val pillColor by androidx.compose.animation.animateColorAsState(
