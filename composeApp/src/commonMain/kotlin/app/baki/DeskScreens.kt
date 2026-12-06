@@ -830,9 +830,11 @@ internal fun DeskLedger(
                 ),
                 modifier = Modifier.widthIn(min = 240.dp, max = 300.dp).focusRequester(searchFocus),
             )
-            DeskFilter("All", kindFilter == "all") { kindFilter = "all" }
-            DeskFilter("Entries", kindFilter == "entries") { kindFilter = "entries" }
-            DeskFilter("Shifts", kindFilter == "shifts") { kindFilter = "shifts" }
+            DeskSegmentedGroup(
+                options = listOf("all" to "All", "entries" to "Entries", "shifts" to "Shifts"),
+                selectedKey = kindFilter,
+                onSelect = { kindFilter = it },
+            )
             Spacer(Modifier.width(Space.xs))
             DeskFilter("In", flowFilter == "in") { flowFilter = if (flowFilter == "in") "all" else "in" }
             DeskFilter("Out", flowFilter == "out") { flowFilter = if (flowFilter == "out") "all" else "out" }
@@ -971,6 +973,31 @@ private fun DeskFilter(label: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = Space.m, vertical = 9.dp),
     )
+}
+
+@Composable
+private fun DeskSegmentedGroup(
+    options: List<Pair<String, String>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        options.forEachIndexed { index, (key, label) ->
+            val selected = key == selectedKey
+            val shape = m3eSegmentShape(index, options.size, selected)
+            Text(
+                label,
+                color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+                    .clickable { onSelect(key) }
+                    .padding(horizontal = Space.m, vertical = 9.dp),
+            )
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1805,11 +1832,12 @@ internal fun DeskAudit(
                         }
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     DeskAuditPlate(
                         "Shifts",
                         if (floor == 0) "above floor" else "$floor below floor",
                         tone = if (floor == 0) AuditBadgeTone.OK else AuditBadgeTone.WARN,
+                        shape = m3eGroupShape(0, 6),
                     ) {
                         DeskAuditLine("Hours", "${"%.1f".format(hours)}h")
                         DeskAuditLine("Distance", "${"%.0f".format(km)} km")
@@ -1820,6 +1848,7 @@ internal fun DeskAudit(
                         "Payouts",
                         if (outstanding == 0L) "settled" else "RM ${rm(outstanding)} open",
                         tone = if (outstanding == 0L) AuditBadgeTone.OK else AuditBadgeTone.WARN,
+                        shape = m3eGroupShape(1, 6),
                     ) {
                         DeskAuditLine("Recorded", "RM ${rm(payouts.sumOf { it.recorded })}")
                         DeskAuditLine("Received", "RM ${rm(payouts.sumOf { it.received })}")
@@ -1833,6 +1862,7 @@ internal fun DeskAudit(
                             view.statementReconciled -> AuditBadgeTone.OK
                             else -> AuditBadgeTone.WARN
                         },
+                        shape = m3eGroupShape(2, 6),
                     ) {
                         if (statement == null) {
                             DeskAuditLine("Weekly statement", "not imported")
@@ -1846,13 +1876,14 @@ internal fun DeskAudit(
                         "Running cost",
                         measuredKml?.let { "%.1f km/L".format(it) } ?: "not measured",
                         tone = if (measuredKml != null) AuditBadgeTone.OK else AuditBadgeTone.NEUTRAL,
+                        shape = m3eGroupShape(3, 6),
                     ) {
                         DeskAuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
                         DeskAuditLine("Cover", "RM ${rm(rows.sumOf { cents(it.second.grabFee) })}")
                         DeskAuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
                     }
                     val statements = remember(store) { store.statements.values.sortedByDescending { it.weekStart } }
-                    DeskAuditPlate("Statements archive", "${statements.size} weeks") {
+                    DeskAuditPlate("Statements archive", "${statements.size} weeks", shape = m3eGroupShape(4, 6)) {
                         if (statements.isEmpty()) {
                             DeskAuditLine("Imported statements", "none yet")
                         } else {
@@ -1898,6 +1929,7 @@ internal fun DeskAudit(
                             health.hasIssues -> AuditBadgeTone.WARN
                             else -> AuditBadgeTone.OK
                         },
+                        shape = m3eGroupShape(5, 6),
                     ) {
                         DeskAuditLine("Odometer readings", store.odometerReadings.size.toString())
                         DeskAuditLine("Bills", store.bills.size.toString())
@@ -1922,6 +1954,7 @@ private fun DeskAuditPlate(
     title: String,
     trailing: String,
     tone: AuditBadgeTone = AuditBadgeTone.NEUTRAL,
+    shape: androidx.compose.ui.graphics.Shape = InstrumentShape,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1931,7 +1964,7 @@ private fun DeskAuditPlate(
         AuditBadgeTone.ALERT -> scheme.errorContainer to scheme.onErrorContainer
         AuditBadgeTone.NEUTRAL -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
     }
-    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = shape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).semantics { heading() })
@@ -2008,8 +2041,11 @@ internal fun DeskYear(
 
     Column(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            DeskFilter("Year", subTab == "year") { onSubTab("year") }
-            DeskFilter("Compare", subTab == "compare") { onSubTab("compare") }
+            DeskSegmentedGroup(
+                options = listOf("year" to "Year", "compare" to "Compare"),
+                selectedKey = subTab,
+                onSelect = onSubTab,
+            )
             Spacer(Modifier.weight(1f))
             if (subTab == "year") {
                 DeskArrow("‹", "Previous year") { onYear(year - 1) }
@@ -2110,9 +2146,11 @@ internal fun DeskYear(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                         DeskLabel("MONTHS")
                         Spacer(Modifier.weight(1f))
-                        DeskFilter("Recorded", barMode == "recorded") { barMode = "recorded" }
-                        DeskFilter("Operating", barMode == "operating") { barMode = "operating" }
-                        DeskFilter("Hours", barMode == "hours") { barMode = "hours" }
+                        DeskSegmentedGroup(
+                            options = listOf("recorded" to "Recorded", "operating" to "Operating", "hours" to "Hours"),
+                            selectedKey = barMode,
+                            onSelect = { barMode = it },
+                        )
                     }
                     Spacer(Modifier.height(Space.xs))
                     DeskYearSkyline(
