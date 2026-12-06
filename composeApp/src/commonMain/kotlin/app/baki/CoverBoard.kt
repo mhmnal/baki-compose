@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -12,10 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -308,5 +313,81 @@ fun FoilSecurityStrip(
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             )
         }
+    }
+}
+
+/** Accounting equation strip under Cash on Hand: earned − unpaid − spent = cash. */
+@Composable
+fun CashTruthBridge(truth: CashTruth, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val earned = truth.cashReceived + truth.unpaid
+    val unpaid = truth.unpaid
+    val spent = truth.cashSpent
+    val cash = truth.cashNet
+    val unpaidColor = if (unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant
+    val cashColor = if (cash < 0L) scheme.error else scheme.primary
+    val cashLabel = "${if (cash < 0L) "−" else ""}RM ${rm(kotlin.math.abs(cash))}"
+
+    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        if (largeText) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                listOf(
+                    Triple("Earned", "RM ${rm(earned)}", scheme.onSurface),
+                    Triple("Unpaid", "RM ${rm(unpaid)}", unpaidColor),
+                    Triple("Spent", "RM ${rm(spent)}", scheme.onSurface),
+                ).forEach { (label, value, ink) ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(value, color = ink, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                    }
+                }
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Cash", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(cashLabel, color = cashColor, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                CashTruthCell("EARNED", "RM ${rm(earned)}", scheme.onSurface, Modifier.weight(1f))
+                Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                CashTruthCell("UNPAID", "RM ${rm(unpaid)}", unpaidColor, Modifier.weight(1f))
+                Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                CashTruthCell("SPENT", "RM ${rm(spent)}", scheme.onSurface, Modifier.weight(1f))
+                Text("=", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                CashTruthCell("CASH", cashLabel, cashColor, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashTruthCell(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            label,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            value,
+            color = valueColor,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

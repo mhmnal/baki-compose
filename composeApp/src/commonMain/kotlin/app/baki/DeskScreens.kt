@@ -320,12 +320,8 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     )
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    "All-time settled cash · " + if (allTimeCash.unpaid > 0L) "RM ${rm(allTimeCash.unpaid)} unpaid" else "all settled",
-                    color = if (allTimeCash.unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                )
+                Spacer(Modifier.height(Space.s))
+                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.m))
                 ReceiptCard(
                     reduceMotion = LocalReducedMotion.current,

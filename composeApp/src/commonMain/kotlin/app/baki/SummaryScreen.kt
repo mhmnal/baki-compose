@@ -163,40 +163,13 @@ fun SummaryScreen(
                 }
                 Spacer(Modifier.height(Space.s))
                 val monthSign = if (t.net >= 0L) "+" else "−"
-                val monthCaption = "this month ${monthSign}RM ${rm(kotlin.math.abs(t.net))}"
-                val settledCaption = if (allTimeCash.unpaid > 0L) "RM ${rm(allTimeCash.unpaid)} unpaid" else "all settled"
-                val settledColor = if (allTimeCash.unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant
-                if (largeText) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            monthCaption,
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                        Text(
-                            settledCaption,
-                            color = settledColor,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                } else {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            monthCaption,
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                        Text(
-                            "· $settledCaption",
-                            color = settledColor,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                }
+                Text(
+                    "this month ${monthSign}RM ${rm(kotlin.math.abs(t.net))}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
+                Spacer(Modifier.height(Space.s))
+                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.m))
             }
         }
