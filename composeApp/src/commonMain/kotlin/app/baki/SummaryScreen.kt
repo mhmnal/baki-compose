@@ -287,11 +287,16 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
             }
             Spacer(Modifier.height(Space.s))
             val stackClose = LocalDensity.current.fontScale >= 1.3f
+            val recordedNetStyle = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = archivoVariableFontFamily(850, 82f),
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Bold,
+            )
             if (stackClose) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Column {
                         Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = recordedNetStyle)
                     }
                     Column {
                         Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
@@ -309,7 +314,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
                         Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = recordedNetStyle)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)

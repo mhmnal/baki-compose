@@ -257,12 +257,17 @@ fun TodayScreen(
                             animationSpec = BakiMotion.tweenOrSnap(200),
                             label = "shiftPayExpandRot",
                         )
+                        val shiftPayStyle = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = archivoVariableFontFamily(850, 82f),
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold,
+                        )
                         if (largeText) {
                             Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             Text(
                                 "RM ${rm(totalNet)}",
                                 color = scheme.onSurface,
-                                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                style = shiftPayStyle,
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                                 blendedHr?.let {
@@ -282,7 +287,7 @@ fun TodayScreen(
                                     Text(titleLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     RollingMoneyText(
                                         cents = cents(totalNet),
-                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        style = shiftPayStyle,
                                         color = scheme.onSurface,
                                         prefix = "RM ",
                                     )
