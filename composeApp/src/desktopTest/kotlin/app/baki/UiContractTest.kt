@@ -34,7 +34,7 @@ class UiContractTest {
     }
 
     @Test
-    fun extendedFabFloatsAboveTheNavigation() = runSkikoComposeUiTest(
+    fun morphFabSitsBesideTheNavigation() = runSkikoComposeUiTest(
         size = Size(720f, 1600f), density = Density(2f),
     ) {
         PhonePreview.active = true
@@ -44,10 +44,13 @@ class UiContractTest {
             val fab = onNodeWithTag("fab-add").getUnclippedBoundsInRoot()
             val nav = onNodeWithTag("bottom-navigation").getUnclippedBoundsInRoot()
             assertTrue(
-                fab.bottom.value <= nav.top.value + 1f,
-                "extended FAB ${fab.top.value}..${fab.bottom.value} overlapped nav ${nav.top.value}..${nav.bottom.value}",
+                fab.left.value >= nav.right.value - 1f,
+                "morph FAB ${fab.left.value}..${fab.right.value} should sit to the right of nav ${nav.left.value}..${nav.right.value}",
             )
-            assertTrue(fab.right.value <= nav.right.value + 1f, "extended FAB escaped the dock's right edge")
+            assertTrue(
+                fab.top.value >= nav.top.value - 1f && fab.bottom.value <= nav.bottom.value + 1f,
+                "morph FAB ${fab.top.value}..${fab.bottom.value} should stay inside the dock's vertical band ${nav.top.value}..${nav.bottom.value}",
+            )
             onNodeWithTag("fab-add").assertWidthIsAtLeast(48.dp)
             onNodeWithTag("fab-add").assertHeightIsAtLeast(48.dp)
         } finally {
