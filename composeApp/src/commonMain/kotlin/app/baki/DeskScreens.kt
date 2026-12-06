@@ -28,6 +28,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1025,6 +1026,7 @@ internal fun DeskShifts(
                 shifts = chronoShifts,
                 selectedId = selected?.id,
                 floorRate = floorRate,
+                onSelect = { selectedId = it },
             )
             Spacer(Modifier.height(Space.xs))
             LazyColumn(Modifier.fillMaxSize()) {
@@ -1096,6 +1098,7 @@ private fun DeskShiftYieldStrip(
     shifts: List<Shift>,
     selectedId: String?,
     floorRate: Double,
+    onSelect: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val rates = remember(store, shifts) {
@@ -1118,7 +1121,18 @@ private fun DeskShiftYieldStrip(
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
-            Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+            Canvas(
+                Modifier.fillMaxWidth()
+                    .height(56.dp)
+                    .pointerInput(rates) {
+                        detectTapGestures { offset ->
+                            if (rates.isNotEmpty() && size.width > 0) {
+                                val idx = ((offset.x / size.width) * rates.size).toInt().coerceIn(0, rates.lastIndex)
+                                onSelect(rates[idx].first)
+                            }
+                        }
+                    },
+            ) {
                 val count = rates.size.coerceAtLeast(1)
                 val slotW = size.width / count
                 val barW = (slotW * 0.52f).coerceAtMost(28.dp.toPx())
