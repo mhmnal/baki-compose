@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.106.0 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.106.0** |
+| versionCode | **318** |
+| APK | `dist/baki-compose-0.106.0.apk` · R8 · **8.06 MB** (`8,057,825` bytes) |
+| SHA-256 | `f8c71b00ad1f46334b3dc39429e71cd682760e5202f4b1fc57f4c1b8aebccb73` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.106.0 R8 installed** (code 318); AGSL active; settled idle 0 frames |
+| Desktop | **0.106.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Removed the redundant monthly net caption above CashTruthBridge on Phone Stats.
+- Desktop Shift Yield vs Floor bars are now tappable to select a shift.
+- Refreshed summary goldens.
+
 ## Release — 0.105.1 (2026-12-06)
+
 
 | | |
 |---|---|
