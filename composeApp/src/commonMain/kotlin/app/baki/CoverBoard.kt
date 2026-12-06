@@ -355,15 +355,15 @@ fun CashTruthBridge(truth: CashTruth, modifier: Modifier = Modifier) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                CashTruthCell("EARNED", "RM ${rm(earned)}", scheme.onSurface, Modifier.weight(1f))
+                CashTruthCell("EARNED", "RM ${rm(earned)}", scheme.onSurface)
                 Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                CashTruthCell("UNPAID", "RM ${rm(unpaid)}", unpaidColor, Modifier.weight(1f))
+                CashTruthCell("UNPAID", "RM ${rm(unpaid)}", unpaidColor)
                 Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                CashTruthCell("SPENT", "RM ${rm(spent)}", scheme.onSurface, Modifier.weight(1f))
+                CashTruthCell("SPENT", "RM ${rm(spent)}", scheme.onSurface)
                 Text("=", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                CashTruthCell("CASH", cashLabel, cashColor, Modifier.weight(1f))
+                CashTruthCell("CASH", cashLabel, cashColor)
             }
         }
     }
