@@ -12,22 +12,34 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +90,7 @@ fun BakiBottomNavigation(
     onSelect: (Int) -> Unit,
     action: (@Composable () -> Unit)? = null,
     compactDock: Boolean = false,
+    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -87,90 +100,17 @@ fun BakiBottomNavigation(
     val isDark = scheme.surface.luminance() < 0.5f
 
     if (!hasAction) {
-        val rowMod = if (compactDock) {
-            modifier.fillMaxWidth()
-        } else {
-            modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
-        }
-        Row(
-            rowMod,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            labels.forEachIndexed { i, label ->
-                val isSelected = selected == i
-                val interactionSource = remember { MutableInteractionSource() }
-                val weight by animateFloatAsState(
-                    targetValue = if (isSelected) 2.15f else 1f,
-                    animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
-                    label = "keycapWeight-$i",
-                )
-                val containerColor by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) scheme.primaryContainer else scheme.surfaceContainerHigh,
-                    animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
-                    label = "keycapBg-$i",
-                )
-                val contentColor by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                    animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
-                    label = "keycapFg-$i",
-                )
-                Surface(
-                    onClick = { onSelect(i) },
-                    interactionSource = interactionSource,
-                    shape = m3eSegmentShape(i, labels.size, selected = isSelected),
-                    color = containerColor,
-                    contentColor = contentColor,
-                    shadowElevation = 4.dp,
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
-                    ),
-                    modifier = Modifier
-                        .weight(weight)
-                        .height(54.dp)
-                        .bakiPressSquish(interactionSource)
-                        .testTag("nav-$label")
-                        .semantics {
-                            role = Role.Tab
-                            this.selected = isSelected
-                            contentDescription = label
-                        },
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = Space.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            icons[i],
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        AnimatedVisibility(
-                            visible = isSelected,
-                            enter = if (reduced) androidx.compose.animation.EnterTransition.None else {
-                                fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
-                            },
-                            exit = if (reduced) androidx.compose.animation.ExitTransition.None else {
-                                fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec())
-                            },
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(Space.xs))
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        LiquidGlassNavBar(
+            labels = labels,
+            icons = icons,
+            selected = selected,
+            onSelect = onSelect,
+            compactDock = compactDock,
+            backdrop = backdrop,
+            isDark = isDark,
+            reduced = reduced,
+            modifier = modifier,
+        )
         return
     }
 
@@ -253,6 +193,226 @@ fun BakiBottomNavigation(
                     Modifier.width(60.dp).fillMaxHeight().padding(end = Space.s),
                     contentAlignment = Alignment.Center,
                 ) { action() }
+            }
+        }
+    }
+}
+
+/**
+ * Real Apple-style Liquid Glass floating nav bar with optical refraction, specular rim,
+ * drag-to-scrub, and a sliding refractive liquid lens.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LiquidGlassNavBar(
+    labels: List<String>,
+    icons: List<ImageVector>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    compactDock: Boolean,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    reduced: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val count = labels.size.coerceAtLeast(1)
+    var barWidthPx by remember { mutableStateOf(0f) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var lastDragIdx by remember { mutableStateOf(selected) }
+
+    val lensPos by animateFloatAsState(
+        targetValue = dragFraction ?: selected.coerceIn(0, count - 1).toFloat(),
+        animationSpec = if (reduced || dragFraction != null) snap() else motion.defaultSpatialSpec(),
+        label = "liquidLensPos",
+    )
+    val lensStretchX by animateFloatAsState(
+        targetValue = if (dragFraction != null) 1.07f else 1f,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+        label = "liquidLensStretchX",
+    )
+    val lensStretchY by animateFloatAsState(
+        targetValue = if (dragFraction != null) 1.04f else 1f,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+        label = "liquidLensStretchY",
+    )
+
+    val outerBase = if (compactDock) {
+        modifier.fillMaxWidth()
+    } else {
+        modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
+    }
+    val glassMod = if (backdrop != null) {
+        Modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = { CircleShape },
+            effects = {
+                vibrancy()
+                blur(12.dp.toPx())
+                lens(
+                    refractionHeight = 14.dp.toPx(),
+                    refractionAmount = 24.dp.toPx(),
+                    chromaticAberration = true,
+                )
+            },
+            onDrawSurface = {
+                drawRect(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.44f))
+            },
+        )
+    } else {
+        Modifier
+            .clip(CircleShape)
+            .background(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.85f))
+    }
+
+    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.24f else 0.78f),
+            Color.White.copy(alpha = if (isDark) 0.06f else 0.22f),
+        ),
+    )
+
+    Box(
+        outerBase
+            .height(60.dp)
+            .onSizeChanged { barWidthPx = it.width.toFloat() }
+            .then(glassMod)
+            .then(
+                Modifier.drawBehind {
+                    drawRoundRect(
+                        brush = rimBrush,
+                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                },
+            )
+            .pointerInput(labels.size) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        if (barWidthPx > 0f && labels.isNotEmpty()) {
+                            val idx = ((offset.x / barWidthPx) * labels.size).toInt().coerceIn(0, labels.lastIndex)
+                            lastDragIdx = idx
+                            dragFraction = ((offset.x / barWidthPx) * labels.size - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
+                            if (idx != selected) onSelect(idx)
+                        }
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        if (barWidthPx > 0f && labels.isNotEmpty()) {
+                            val x = change.position.x.coerceIn(0f, barWidthPx)
+                            val idx = ((x / barWidthPx) * labels.size).toInt().coerceIn(0, labels.lastIndex)
+                            dragFraction = ((x / barWidthPx) * labels.size - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
+                            if (idx != lastDragIdx) {
+                                lastDragIdx = idx
+                                onSelect(idx)
+                            }
+                        }
+                    },
+                    onDragEnd = { dragFraction = null },
+                    onDragCancel = { dragFraction = null },
+                )
+            },
+    ) {
+        // Sliding refractive liquid lens
+        BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
+            val slotW = maxWidth / count
+            val lensGlass = if (backdrop != null) {
+                Modifier.drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { CircleShape },
+                    effects = {
+                        vibrancy()
+                        blur(4.dp.toPx())
+                        lens(
+                            refractionHeight = 10.dp.toPx(),
+                            refractionAmount = 20.dp.toPx(),
+                            chromaticAberration = true,
+                        )
+                    },
+                    onDrawSurface = {
+                        drawRect(if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.56f))
+                    },
+                )
+            } else {
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f))
+            }
+            val lensRim = androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark) 0.30f else 0.85f),
+                    Color.White.copy(alpha = 0.06f),
+                ),
+            )
+            Box(
+                Modifier
+                    .offset(x = slotW * lensPos)
+                    .width(slotW)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleX = lensStretchX
+                        scaleY = lensStretchY
+                    }
+                    .then(lensGlass)
+                    .drawBehind {
+                        drawRoundRect(
+                            brush = lensRim,
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    },
+            )
+        }
+
+        // Fixed-slot tabs above the liquid lens
+        val fontScale = LocalDensity.current.fontScale
+        Row(Modifier.fillMaxSize().padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            labels.forEachIndexed { i, label ->
+                val isSelected = selected == i
+                val interactionSource = remember { MutableInteractionSource() }
+                val iconScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.08f else 1f,
+                    animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+                    label = "glassIconScale-$i",
+                )
+                val tint = if (isSelected) scheme.primary else scheme.onSurface.copy(alpha = 0.72f)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(interactionSource = interactionSource, indication = null) { onSelect(i) }
+                        .testTag("nav-$label")
+                        .semantics {
+                            role = Role.Tab
+                            this.selected = isSelected
+                            contentDescription = label
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        icons[i],
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp).graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                    )
+                    Text(
+                        label,
+                        color = tint,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = if (fontScale > 1.3f) (13f / fontScale).sp else MaterialTheme.typography.labelSmall.fontSize,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            letterSpacing = 0.1.sp,
+                        ),
+                    )
+                }
             }
         }
     }

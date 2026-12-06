@@ -21,6 +21,7 @@ kotlin {
                 implementation(compose.foundation)
                 // M3 Expressive: ButtonGroup/SplitButton/FABMenu/LoadingIndicator/MaterialShapes
                 implementation("org.jetbrains.compose.material3:material3:1.12.0-alpha03")
+                implementation("io.github.kyant0:backdrop:2.0.1")
                 implementation(compose.ui)
                 implementation(compose.components.resources)
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

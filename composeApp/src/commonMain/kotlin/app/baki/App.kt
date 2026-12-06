@@ -1,5 +1,7 @@
 package app.baki
 
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.platform.testTag
 
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -289,9 +291,10 @@ private fun AppContent(repo: BakiRepo) {
             }
         }
         // ---- level 1: the app itself. The modal sheet owns the standard MD3 scrim. ----
+        val navBackdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize()) {
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().layerBackdrop(navBackdrop)) {
     Box(Modifier.fillMaxSize().background(scheme.surface)) {}
     // The system status bar is transparent under edge-to-edge. Paint its inset with the
     // same surface as the app bar so the two never split into different bands.
@@ -520,6 +523,7 @@ private fun AppContent(repo: BakiRepo) {
                     onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
                     action = null,
                     compactDock = true,
+                    backdrop = navBackdrop,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("bottom-navigation"),
@@ -539,6 +543,7 @@ private fun AppContent(repo: BakiRepo) {
                 selected = tab,
                 onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
                 action = null,
+                backdrop = navBackdrop,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { navHeightPx = it.height }
