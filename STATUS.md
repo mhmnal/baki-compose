@@ -1,6 +1,28 @@
 # Baki — current status
 
+## Release — 0.103.0 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.103.0** |
+| versionCode | **315** |
+| APK | `dist/baki-compose-0.103.0.apk` · R8 · 17.00 MB (`17,823,637` bytes) |
+| SHA-256 | `2a4b2fa5be724938d72738ae1a66601af9024d42db4e3750acdf02717ba4d0c3` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.103.0.apk`) |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.103.0 R8 installed** (code 315); AGSL active; Cash Truth Bridge checked |
+| Desktop | **0.103.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Added Cash Truth Bridge: earned − unpaid − spent = cash on Phone Stats and Desktop Overview.
+- Added desktop Year 12-month skyline and Compare verdict/spend-delta bars.
+- Compressed Spend header spacing and balanced the All chip padding.
+- Updated summary goldens.
+
 ## Release — 0.102.0 (2026-12-06)
+
 
 | | |
 |---|---|

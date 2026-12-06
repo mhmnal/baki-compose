@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.102.0 · **Updated:** 2026-12-06
+**Canon version:** 0.103.0 · **Updated:** 2026-12-06
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
