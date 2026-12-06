@@ -81,11 +81,25 @@ fun BakiBottomNavigation(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
     val hasAction = action != null
     val isDark = scheme.surface.luminance() < 0.5f
-    val boxMod = if (compactDock) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
+    val indicatorPos by animateFloatAsState(
+        targetValue = selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0)).toFloat(),
+        animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
+        label = "navIndicatorSlide",
+    )
+    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(
+            androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
+            scheme.outlineVariant.copy(alpha = if (isDark) 0.45f else 0.30f),
+        ),
+    )
+    val boxMod = (if (compactDock) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m))
+        .then(Modifier.graphicsLayer { shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = false })
     Box(boxMod) {
-        // Solid dock pill with a machined recessed socket around the docked action tab.
+        // Solid dock pill with a machined specular rim and optional recessed action socket.
         Box(
             Modifier.matchParentSize()
                 .drawBehind {
@@ -94,7 +108,7 @@ fun BakiBottomNavigation(
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                     )
                     drawRoundRect(
-                        color = scheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f),
+                        brush = rimBrush,
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                         style = Stroke(width = 1.dp.toPx()),
                     )
@@ -135,7 +149,30 @@ fun BakiBottomNavigation(
             else -> 68.dp
         }
         Row(
-            Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs),
+            Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs)
+                .drawBehind {
+                    if (!hasAction && labels.isNotEmpty()) {
+                        val slotW = size.width / labels.size
+                        val pillW = kotlin.math.min(slotW - 8.dp.toPx(), 54.dp.toPx())
+                        val pillH = 30.dp.toPx()
+                        val left = slotW * indicatorPos + (slotW - pillW) / 2f
+                        val top = (size.height - 48.dp.toPx()) / 2f
+                        val r = pillH / 2f
+                        drawRoundRect(
+                            color = scheme.primaryContainer,
+                            topLeft = Offset(left, top),
+                            size = Size(pillW, pillH),
+                            cornerRadius = CornerRadius(r, r),
+                        )
+                        drawRoundRect(
+                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDark) 0.12f else 0.55f),
+                            topLeft = Offset(left, top),
+                            size = Size(pillW, pillH),
+                            cornerRadius = CornerRadius(r, r),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    }
+                },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -145,6 +182,7 @@ fun BakiBottomNavigation(
                     icon = icons[i],
                     selected = selected == i,
                     onClick = { onSelect(i) },
+                    drawOwnPill = hasAction,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -253,12 +291,12 @@ fun BakiMorphFab(
         label = "morphFabRotation",
     )
     val containerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.primary else scheme.primaryContainer,
+        targetValue = if (open) scheme.surfaceContainerHighest else scheme.primary,
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabBg",
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.onPrimary else scheme.onPrimaryContainer,
+        targetValue = if (open) scheme.onSurface else scheme.onPrimary,
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
     )
@@ -268,7 +306,7 @@ fun BakiMorphFab(
         shape = rememberM3eFabShape(open),
         color = containerColor,
         contentColor = contentColor,
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
         tonalElevation = 2.dp,
         modifier = modifier
             .size(56.dp)
@@ -295,6 +333,7 @@ private fun BottomItem(
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
+    drawOwnPill: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -307,9 +346,14 @@ private fun BottomItem(
         label = "bottomItemPillWidth",
     )
     val pillColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) scheme.primaryContainer else ColorTransparent,
+        targetValue = if (selected && drawOwnPill) scheme.primaryContainer else ColorTransparent,
         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs),
         label = "bottomItemPillColor",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+        label = "bottomItemIconScale",
     )
     val iconTint by androidx.compose.animation.animateColorAsState(
         targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
@@ -344,7 +388,10 @@ private fun BottomItem(
                 icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(21.dp).graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
             )
         }
         Spacer(Modifier.height(2.dp))

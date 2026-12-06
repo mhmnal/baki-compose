@@ -34,10 +34,17 @@ import baki_compose.composeapp.generated.resources.Res
 import baki_compose.composeapp.generated.resources.archivo_variable
 import org.jetbrains.compose.resources.Font
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -100,18 +107,34 @@ fun m3eSegmentShape(index: Int, count: Int, selected: Boolean): RoundedCornerSha
     else -> RoundedCornerShape(Space.xs)
 }
 
-/** M3 Expressive morphing FAB shape: squircle (18dp) at rest -> circle (28dp) when open. */
+/** Parametric 10-lobe Baki seal morphing smoothly to a circle at sealAmount = 0f. */
+fun bakiSealMorphShape(sealAmount: Float): androidx.compose.ui.graphics.Shape = GenericShape { size, _ ->
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val baseR = min(size.width, size.height) * 0.475f
+    val steps = 96
+    for (i in 0 until steps) {
+        val theta = 2.0 * PI * i / steps
+        val r = baseR * (1f + 0.052f * sealAmount * cos(10.0 * theta).toFloat())
+        val x = cx + r * cos(theta).toFloat()
+        val y = cy + r * sin(theta).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+/** M3 Expressive morphing FAB shape: Baki seal at rest -> circle when open. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun rememberM3eFabShape(open: Boolean): androidx.compose.ui.graphics.Shape {
     val reduced = LocalReducedMotion.current
     val motion = MaterialTheme.motionScheme
-    val corner by animateDpAsState(
-        targetValue = if (open) 28.dp else 18.dp,
+    val sealAmount by animateFloatAsState(
+        targetValue = if (open) 0f else 1f,
         animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
         label = "m3eFabShape",
     )
-    return RoundedCornerShape(corner)
+    return remember(sealAmount) { bakiSealMorphShape(sealAmount) }
 }
 
 /** Soft instrument surface: distinct from paper, quieter than a Material card. */
