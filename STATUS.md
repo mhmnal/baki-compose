@@ -1,6 +1,32 @@
 # Baki — current status
 
+## Release — 0.113.0 (2026-12-07)
+
+| | |
+|---|---|
+| Version | **0.113.0** |
+| versionCode | **321** |
+| APK | `dist/baki-compose-0.113.0.apk` · R8 · **8.07 MB** (`8,074,209` bytes) |
+| SHA-256 | `c73c2146a818f7ac15ce8da115006d63c027b7801435f285d3d74f18df8f3459` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.113.0 R8 installed** (code 321); AGSL active; idle effectively static |
+| Desktop | **0.113.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Added real Liquid Glass floating nav bar via Backdrop 2.0.1.
+- Optical blur/refraction lens, caustic light and specular rim.
+- Drag-to-scrub liquid lens between tabs.
+
+### Performance note
+
+- Idle: ~1 frame / 4 s.
+- Tab-switch p50: **18 ms** (was 14 ms), GPU p50 9 ms, jank 7.74%.
+- The glass material adds measurable tab-switch cost; idle rendering is still gone.
+
 ## Release — 0.112.0 (2026-12-07)
+
 
 | | |
 |---|---|

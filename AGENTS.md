@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 5 December 2026
 
 ```text
-Version       0.112.0
-Code          320
+Version       0.113.0
+Code          321
 Tests         274 green
-R8 APK        dist/baki-compose-0.112.0.apk (8,057,825 bytes, signed, published on /dl)
-Phone         0.112.0 R8 installed (code 320); AGSL active
-Desktop       0.112.0 installed at ~/.local/opt/baki
+R8 APK        dist/baki-compose-0.113.0.apk (8,074,209 bytes, signed, published on /dl)
+Phone         0.113.0 R8 installed (code 321); AGSL active
+Desktop       0.113.0 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -236,6 +236,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 1. Keep `master` and `handoff/0.94-seal` aligned; no unreleased source.
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
-4. No known release-blocking issue in 0.112.0.
+4. No known release-blocking issue in 0.113.0.
+5. Liquid Glass nav raised tab-switch p50 to 18 ms; watch on low-end phone.
 5. Tab-switch jank remains ~6.4%; investigate only if it recurs after motion polish.
 5. Keep `master` and handoff aligned.
