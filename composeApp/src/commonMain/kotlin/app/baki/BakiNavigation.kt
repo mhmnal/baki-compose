@@ -174,6 +174,7 @@ fun BakiExtendedFab(
         animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
         label = "extendedFabRotation",
     )
+    val showLabel = expanded && !open && LocalDensity.current.fontScale < 1.3f
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
@@ -192,7 +193,7 @@ fun BakiExtendedFab(
     ) {
         Row(
             Modifier.padding(
-                horizontal = if (expanded && !open) Space.l else Space.m,
+                horizontal = if (showLabel) Space.l else Space.m,
                 vertical = Space.m,
             ),
             verticalAlignment = Alignment.CenterVertically,
@@ -203,7 +204,7 @@ fun BakiExtendedFab(
                 modifier = Modifier.size(IconSize.bar).graphicsLayer { rotationZ = rotation },
             )
             AnimatedVisibility(
-                visible = expanded && !open,
+                visible = showLabel,
                 enter = if (reduced) androidx.compose.animation.EnterTransition.None else {
                     fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
                 },
