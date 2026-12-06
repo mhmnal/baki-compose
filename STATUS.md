@@ -1,6 +1,30 @@
 # Baki — current status
 
+## Release — 0.102.0 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.102.0** |
+| versionCode | **314** |
+| APK | `dist/baki-compose-0.102.0.apk` · R8 · 17.00 MB (`17,823,637` bytes) |
+| SHA-256 | `25f2c89540e0ebd89341b826483912b1b0f9c4926bafae682728e17dfda73123` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Download page | Published to `/dl` & `/apk` (`http://192.168.1.32:8787/dl` → `baki-compose-0.102.0.apk`) |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.102.0 R8 installed** (code 314); AGSL active |
+| Desktop | **0.102.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Fixed Unicode minus detection and RM geometry in the hero amount.
+- Replaced the stretched cut-corner desktop cover with a horizontal Vault masthead.
+- Trimmed desktop rail/footer copy, added a one-line shortcuts bar.
+- Cleaned desktop Ledger filters, Audit semantic badges, Shifts waterfall key,
+  Routes slider and Running Net label clearance.
+- Updated summary goldens.
+
 ## Release — 0.101.1 (2026-12-06)
+
 
 | | |
 |---|---|
