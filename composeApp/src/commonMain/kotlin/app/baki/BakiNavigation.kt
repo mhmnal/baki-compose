@@ -367,8 +367,12 @@ fun BakiMorphFab(
         shape = rememberM3eFabShape(open),
         color = containerColor,
         contentColor = contentColor,
-        shadowElevation = 8.dp,
-        tonalElevation = 2.dp,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (open) scheme.outlineVariant.copy(alpha = 0.45f) else scheme.onPrimary.copy(alpha = 0.14f),
+        ),
         modifier = modifier
             .size(56.dp)
             .bakiPressSquish(interactionSource)
