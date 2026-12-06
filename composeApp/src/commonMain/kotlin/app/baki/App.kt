@@ -1869,81 +1869,35 @@ private fun SpendingScreen(
             }
         }
 
-            if (envelopes.isNotEmpty()) {
+            val warnedEnvelopes = envelopes.filter { it.over || it.fraction >= 0.8 }
+            if (warnedEnvelopes.isNotEmpty()) {
                 item {
-                    val reduceMotion = LocalReducedMotion.current
-                    Surface(
-                        shape = InstrumentShape,
-                        color = scheme.surfaceContainerLow,
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                        verticalArrangement = Arrangement.spacedBy(Space.xs),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(Space.m)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                PhoneSectionLabel("envelopes", modifier = Modifier.weight(1f))
-                                Text("base + carry + moves", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Spacer(Modifier.height(Space.s))
-                            envelopes.forEach { b ->
-                                val name = repo.store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
-                                val ink = when {
-                                    b.over -> scheme.error
-                                    b.fraction >= 0.8 -> scheme.secondary
-                                    else -> scheme.tertiary
-                                }
-                                val targetFrac = b.fraction.toFloat().coerceIn(0f, 1f)
-                                val barFrac by animateFloatAsState(
-                                    targetValue = targetFrac,
-                                    animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
-                                    label = "env-bar-${b.cat}",
+                        warnedEnvelopes.forEach { b ->
+                            val name = repo.store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
+                            Surface(
+                                shape = CircleShape,
+                                color = if (b.over) scheme.errorContainer else scheme.secondaryContainer,
+                                contentColor = if (b.over) scheme.onErrorContainer else scheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        catFilter = if (catFilter == b.cat) "all" else b.cat
+                                    },
+                            ) {
+                                Text(
+                                    "$name · ${if (b.over) "RM ${rm(-b.remaining)} over" else "${(b.fraction * 100).toInt()}%"}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs),
                                 )
-                                val stackEnv = LocalDensity.current.fontScale >= 1.3f
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable {
-                                            PlatformEffects.haptic(Haptic.Tick)
-                                            catFilter = if (catFilter == b.cat) "all" else b.cat
-                                        }
-                                        .padding(vertical = Space.s),
-                                ) {
-                                    if (stackEnv) {
-                                        Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                        Text(
-                                            "RM ${rm(b.spent)} / ${rm(b.limit)}" +
-                                                if (b.over) " · RM ${rm(-b.remaining)} over"
-                                                else " · RM ${rm(b.remaining)} left",
-                                            color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                        )
-                                    } else {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                                            Text(
-                                                "RM ${rm(b.spent)} / ${rm(b.limit)}" +
-                                                    if (b.over) " · RM ${rm(-b.remaining)} over"
-                                                    else " · RM ${rm(b.remaining)} left",
-                                                color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                            )
-                                        }
-                                    }
-                                    if (b.carried != 0.0 || b.moved != 0.0) {
-                                        Text(
-                                            "base RM ${rm(b.base)}" +
-                                                (if (b.carried != 0.0) " · carry +RM ${rm(b.carried)}" else "") +
-                                                (if (b.moved != 0.0) " · move ${if (b.moved > 0) "+" else "−"}RM ${rm(kotlin.math.abs(b.moved))}" else ""),
-                                            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    }
-                                    Spacer(Modifier.height(Space.s))
-                                    LinearProgressIndicator(
-                                        progress = { barFrac },
-                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                                        color = ink,
-                                        trackColor = scheme.surfaceContainerHigh,
-                                        gapSize = 0.dp,
-                                        drawStopIndicator = {},
-                                    )
-                                }
                             }
                         }
                     }
