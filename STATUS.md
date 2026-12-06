@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.105.1 (2026-12-06)
+
+| | |
+|---|---|
+| Version | **0.105.1** |
+| versionCode | **317** |
+| APK | `dist/baki-compose-0.105.1.apk` · R8 · **8.06 MB** (`8,057,825` bytes) |
+| SHA-256 | `9883d174557b31ca73661470b4c9226ee3136e04aa03fb98c279870b01927021` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.105.1 R8 installed** (code 317); AGSL active; idle 0 frames |
+| Desktop | **0.105.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Replaced the offset neon edge block with a 1.5 dp matte ink border.
+- Quieted FoilSecurityStrip stipple density so mono banner text stays crisp.
+- Refreshed Today and Summary goldens.
+
 ## Release — 0.105.0 (2026-12-06)
+
 
 | | |
 |---|---|
