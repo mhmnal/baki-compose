@@ -34,22 +34,22 @@ class UiContractTest {
     }
 
     @Test
-    fun actionTabIsDockedInsideTheNavigation() = runSkikoComposeUiTest(
+    fun extendedFabFloatsAboveTheNavigation() = runSkikoComposeUiTest(
         size = Size(720f, 1600f), density = Density(2f),
     ) {
         PhonePreview.active = true
         try {
             setContent { BakiTheme("light") { App(app()) } }
             waitForIdle()
-            val tab = onNodeWithContentDescription("Open quick actions").getUnclippedBoundsInRoot()
+            val fab = onNodeWithTag("fab-add").getUnclippedBoundsInRoot()
             val nav = onNodeWithTag("bottom-navigation").getUnclippedBoundsInRoot()
             assertTrue(
-                tab.top.value >= nav.top.value - 1f && tab.bottom.value <= nav.bottom.value + 1f,
-                "action tab ${tab.top.value}..${tab.bottom.value} escaped nav ${nav.top.value}..${nav.bottom.value}",
+                fab.bottom.value <= nav.top.value + 1f,
+                "extended FAB ${fab.top.value}..${fab.bottom.value} overlapped nav ${nav.top.value}..${nav.bottom.value}",
             )
-            assertTrue(tab.right.value <= nav.right.value + 1f, "action tab escaped the dock's right edge")
-            onNodeWithContentDescription("Open quick actions").assertWidthIsAtLeast(48.dp)
-            onNodeWithContentDescription("Open quick actions").assertHeightIsAtLeast(48.dp)
+            assertTrue(fab.right.value <= nav.right.value + 1f, "extended FAB escaped the dock's right edge")
+            onNodeWithTag("fab-add").assertWidthIsAtLeast(48.dp)
+            onNodeWithTag("fab-add").assertHeightIsAtLeast(48.dp)
         } finally {
             PhonePreview.active = false
         }
@@ -63,8 +63,8 @@ class UiContractTest {
         try {
             setContent { BakiTheme("light") { App(app()) } }
             waitForIdle()
-            val nav = onNodeWithTag("bottom-navigation").getUnclippedBoundsInRoot()
-            onNodeWithContentDescription("Open quick actions").performClick()
+            val fab = onNodeWithTag("fab-add").getUnclippedBoundsInRoot()
+            onNodeWithTag("fab-add").performClick()
             waitForIdle()
             onNodeWithContentDescription("Close quick actions").assertExists()
             onNodeWithText("Add spending").assertExists()
@@ -73,8 +73,8 @@ class UiContractTest {
                 useUnmergedTree = true,
             ).getUnclippedBoundsInRoot()
             assertTrue(
-                item.bottom.value <= nav.top.value + 1f,
-                "menu item bottom ${item.bottom.value} was not above the dock ${nav.top.value}",
+                item.bottom.value <= fab.top.value + 1f,
+                "menu item bottom ${item.bottom.value} was not above the FAB ${fab.top.value}",
             )
             onNode(
                 hasAnyDescendant(hasText("Add spending")) and hasClickAction(),
