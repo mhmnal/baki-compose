@@ -2093,7 +2093,7 @@ internal fun DeskYear(
 
 @Composable
 private fun DeskYearSkyline(
-    months: List<Triple<String, MonthTotals, Pair<Long, Double>>>,
+    months: List<Triple<String, Totals, Pair<Long, Double>>>,
     barMode: String,
     peakValue: Float,
     selectedMonth: String,
