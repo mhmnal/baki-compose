@@ -228,12 +228,12 @@ private fun LiquidGlassNavBar(
         label = "liquidLensPos",
     )
     val lensStretchX by animateFloatAsState(
-        targetValue = if (dragFraction != null) 1.07f else 1f,
+        targetValue = if (dragFraction != null) 1.12f else 1f,
         animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
         label = "liquidLensStretchX",
     )
     val lensStretchY by animateFloatAsState(
-        targetValue = if (dragFraction != null) 1.04f else 1f,
+        targetValue = if (dragFraction != null) 1.08f else 1f,
         animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
         label = "liquidLensStretchY",
     )
@@ -249,15 +249,15 @@ private fun LiquidGlassNavBar(
             shape = { CircleShape },
             effects = {
                 vibrancy()
-                blur(12.dp.toPx())
+                blur(5.dp.toPx())
                 lens(
-                    refractionHeight = 14.dp.toPx(),
-                    refractionAmount = 24.dp.toPx(),
+                    refractionHeight = 20.dp.toPx(),
+                    refractionAmount = 40.dp.toPx(),
                     chromaticAberration = true,
                 )
             },
             onDrawSurface = {
-                drawRect(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.44f))
+                drawRect(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.26f))
             },
         )
     } else {
@@ -268,8 +268,8 @@ private fun LiquidGlassNavBar(
 
     val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
         listOf(
-            Color.White.copy(alpha = if (isDark) 0.24f else 0.78f),
-            Color.White.copy(alpha = if (isDark) 0.06f else 0.22f),
+            Color.White.copy(alpha = if (isDark) 0.30f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.08f else 0.26f),
         ),
     )
 
@@ -323,15 +323,15 @@ private fun LiquidGlassNavBar(
                     shape = { CircleShape },
                     effects = {
                         vibrancy()
-                        blur(4.dp.toPx())
+                        blur(1.5.dp.toPx())
                         lens(
-                            refractionHeight = 10.dp.toPx(),
-                            refractionAmount = 20.dp.toPx(),
+                            refractionHeight = 16.dp.toPx(),
+                            refractionAmount = 34.dp.toPx(),
                             chromaticAberration = true,
                         )
                     },
                     onDrawSurface = {
-                        drawRect(if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.56f))
+                        drawRect(if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.28f))
                     },
                 )
             } else {
@@ -341,8 +341,8 @@ private fun LiquidGlassNavBar(
             }
             val lensRim = androidx.compose.ui.graphics.Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (isDark) 0.30f else 0.85f),
-                    Color.White.copy(alpha = 0.06f),
+                    Color.White.copy(alpha = if (isDark) 0.42f else 0.92f),
+                    Color.White.copy(alpha = if (isDark) 0.10f else 0.20f),
                 ),
             )
             Box(
