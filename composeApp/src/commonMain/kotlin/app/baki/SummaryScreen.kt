@@ -815,7 +815,15 @@ private fun StatementCover(
             style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
         )
         Spacer(Modifier.height(Space.xs))
-        EasedMoney(t.net, scheme.onSurface, MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"))
+        EasedMoney(
+            t.net,
+            scheme.onSurface,
+            MaterialTheme.typography.displayMedium.copy(
+                fontFamily = archivoVariableFontFamily(850, 82f),
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum",
+            ),
+        )
         val board = LocalBakiBoard.current
         Surface(
             color = if (delta >= 0) board.edge else scheme.errorContainer,
