@@ -454,14 +454,29 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     }
                 }
                 DeskCard(Modifier.weight(1f)) {
-                    DeskLabel("RESERVES")
+                    DeskLabel("RESERVES & CAPS")
                     Spacer(Modifier.height(Space.s))
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
                         DeskMetric("FUEL", "RM ${rm(funds.fuel.balance)}")
                         DeskMetric("WEAR", "RM ${rm(funds.wear.balance)}")
                     }
                     Spacer(Modifier.height(Space.s))
-                    Text("rolling provisions", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    val caps = remember(store, month) { budgetUsage(store, month).take(3) }
+                    if (caps.isEmpty()) {
+                        Text("rolling provisions", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        caps.forEach { b ->
+                            val capColor = when {
+                                b.over -> scheme.error
+                                b.fraction >= 0.8 -> scheme.secondary
+                                else -> scheme.onSurfaceVariant
+                            }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                Text(categoryLabel(store, b.cat), color = scheme.onSurface, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("RM ${rm(b.spent)} / ${rm(b.limit)}", color = capColor, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                            }
+                        }
+                    }
                 }
                 DeskCard(Modifier.weight(1f)) {
                     DeskLabel("SPEND BY CATEGORY")
@@ -550,10 +565,11 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
         )
     }
     Spacer(Modifier.height(Space.xs))
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-        DeskFilter("Month", !allTime) { allTime = false }
-        DeskFilter("All time", allTime) { allTime = true }
-    }
+    DeskSegmentedGroup(
+        options = listOf("month" to "Month", "all" to "All time"),
+        selectedKey = if (allTime) "all" else "month",
+        onSelect = { allTime = it == "all" },
+    )
     Spacer(Modifier.height(Space.s))
     if (showTotal) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -1542,9 +1558,11 @@ internal fun DeskRoutes(
                             playing = !playing
                             if (playing && scrubFraction == null) scrubFraction = 0f
                         }
-                        listOf(1, 4, 16).forEach { spd ->
-                            DeskFilter("${spd}x", replaySpeed == spd) { replaySpeed = spd }
-                        }
+                        DeskSegmentedGroup(
+                            options = listOf("1" to "1x", "4" to "4x", "16" to "16x"),
+                            selectedKey = replaySpeed.toString(),
+                            onSelect = { replaySpeed = it.toInt() },
+                        )
                         Slider(
                             value = scrubFraction ?: 0f,
                             onValueChange = { playing = false; scrubFraction = it },
@@ -1611,11 +1629,12 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
                 Spacer(Modifier.weight(1f))
-                DeskFilter("MoM", b == addDays("$a-01", -1).take(7)) {
-                    b = addDays("$a-01", -1).take(7)
-                }
                 val yoyMonth = (a.take(4).toIntOrNull()?.minus(1)?.toString() ?: a.take(4)) + a.drop(4)
-                DeskFilter("YoY", b == yoyMonth) { b = yoyMonth }
+                DeskSegmentedGroup(
+                    options = listOf("mom" to "MoM", "yoy" to "YoY"),
+                    selectedKey = if (b == yoyMonth) "yoy" else "mom",
+                    onSelect = { b = if (it == "yoy") yoyMonth else addDays("$a-01", -1).take(7) },
+                )
                 TextButton(onClick = { val tmp = a; a = b; b = tmp }) {
                     Text("Swap A ↔ B", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
