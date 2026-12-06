@@ -83,6 +83,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -1458,6 +1459,12 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
     var a by remember(month) { mutableStateOf(month) }
     var b by remember(month) { mutableStateOf(addDays("$month-01", -1).take(7)) }
     val rows = remember(store, a, b) { compareMonths(store, a, b) }
+    val totalsA = remember(store, a) { monthTotals(store, a) }
+    val totalsB = remember(store, b) { monthTotals(store, b) }
+    val opA = remember(store, a) { store.shifts.filter { it.date.startsWith(a) }.sumOf { cents(operatingMetrics(store, it).net) } }
+    val opB = remember(store, b) { store.shifts.filter { it.date.startsWith(b) }.sumOf { cents(operatingMetrics(store, it).net) } }
+    val netDelta = totalsA.net - totalsB.net
+    val opDelta = opA - opB
     val catDeltas = remember(store, a, b) {
         val mapA = expensesByCategory(store, a).toMap()
         val mapB = expensesByCategory(store, b).toMap()
@@ -1505,6 +1512,30 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
                 }
             }
             Spacer(Modifier.height(Space.m))
+            Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.m),
+                ) {
+                    BakiStamp(
+                        when {
+                            netDelta > 0L -> "AHEAD"
+                            netDelta < 0L -> "BEHIND"
+                            else -> "EVEN"
+                        },
+                        tone = if (netDelta > 0L) StampTone.Lime else StampTone.Outline,
+                    )
+                    val netSign = if (netDelta >= 0L) "+" else "−"
+                    val opSign = if (opDelta >= 0L) "+" else "−"
+                    Text(
+                        "${monthLabel(a)} vs ${monthLabel(b)}: ${netSign}RM ${rm(kotlin.math.abs(netDelta))} recorded · ${opSign}RM ${rm(kotlin.math.abs(opDelta))} operating",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+            Spacer(Modifier.height(Space.m))
             Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
             val colA = monthLabel(a).uppercase()
             val colB = monthLabel(b).uppercase()
@@ -1533,6 +1564,7 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
                         Spacer(Modifier.height(Space.xs))
                         DeskTableHead("CATEGORY" to 1.2f, colA to 1f, colB to 1f, "DELTA" to 0.8f, rightAlignedCols = setOf(colA, colB, "DELTA"))
                     }
+                    val maxCat = catDeltas.maxOfOrNull { kotlin.math.max(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
                     items(catDeltas, key = { "cat-${it.first}" }) { (label, ca, cb) ->
                         val diff = ca - cb
                         val deltaStr = when {
@@ -1548,6 +1580,19 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
                             ),
                             alignments = listOf(TextAlign.Start, TextAlign.End, TextAlign.End, TextAlign.End),
                         )
+                        val fracA = (ca.toFloat() / maxCat).coerceIn(0f, 1f)
+                        val fracB = (cb.toFloat() / maxCat).coerceIn(0f, 1f)
+                        Column(
+                            Modifier.fillMaxWidth(0.55f).padding(bottom = Space.xs),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)) {
+                                if (fracA > 0f) Box(Modifier.fillMaxWidth(fracA).fillMaxHeight().clip(CircleShape).background(scheme.primary))
+                            }
+                            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)) {
+                                if (fracB > 0f) Box(Modifier.fillMaxWidth(fracB).fillMaxHeight().clip(CircleShape).background(scheme.outline.copy(alpha = 0.45f)))
+                            }
+                        }
                     }
                 }
             }
@@ -1974,6 +2019,14 @@ internal fun DeskYear(
                         DeskFilter("Hours", barMode == "hours") { barMode = "hours" }
                     }
                     Spacer(Modifier.height(Space.xs))
+                    DeskYearSkyline(
+                        months = months,
+                        barMode = barMode,
+                        peakValue = peakValue,
+                        selectedMonth = month,
+                        onOpenMonth = onOpenMonth,
+                    )
+                    Spacer(Modifier.height(Space.s))
                     Row(
                         Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(Space.xl),
@@ -2032,6 +2085,89 @@ internal fun DeskYear(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeskYearSkyline(
+    months: List<Triple<String, MonthTotals, Pair<Long, Double>>>,
+    barMode: String,
+    peakValue: Float,
+    selectedMonth: String,
+    onOpenMonth: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shortNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    val hasNeg = months.any { (_, t, extra) ->
+        (barMode == "recorded" && t.net < 0L) || (barMode == "operating" && extra.first < 0L)
+    }
+    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+                val count = months.size.coerceAtLeast(1)
+                val slotW = size.width / count
+                val barW = (slotW * 0.5f).coerceAtMost(26.dp.toPx())
+                val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                val baseY = if (hasNeg) size.height * 0.62f else size.height - 4.dp.toPx()
+                val topPad = 4.dp.toPx()
+                val upSpan = (baseY - topPad).coerceAtLeast(1f)
+                val downSpan = (size.height - baseY - 4.dp.toPx()).coerceAtLeast(1f)
+                drawLine(scheme.outlineVariant, Offset(0f, baseY), Offset(size.width, baseY), 1.dp.toPx())
+                months.forEachIndexed { i, (label, t, extra) ->
+                    val (opNet, hrs) = extra
+                    val signedVal = when (barMode) {
+                        "operating" -> opNet.toFloat()
+                        "hours" -> hrs.toFloat()
+                        else -> t.net.toFloat()
+                    }
+                    val x = i * slotW + (slotW - barW) / 2f
+                    if (kotlin.math.abs(signedVal) < 0.001f) {
+                        val tickH = 2.dp.toPx()
+                        drawRoundRect(
+                            color = scheme.surfaceContainerHigh,
+                            topLeft = Offset(x, baseY - tickH / 2f),
+                            size = Size(barW, tickH),
+                            cornerRadius = radius,
+                        )
+                    } else if (signedVal > 0f) {
+                        val h = ((signedVal / peakValue).coerceIn(0.05f, 1f) * upSpan).coerceAtLeast(3.dp.toPx())
+                        val color = if (label == selectedMonth) scheme.primary else scheme.primary.copy(alpha = 0.78f)
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(x, baseY - h),
+                            size = Size(barW, h),
+                            cornerRadius = radius,
+                        )
+                    } else {
+                        val h = ((kotlin.math.abs(signedVal) / peakValue).coerceIn(0.05f, 1f) * downSpan).coerceAtLeast(3.dp.toPx())
+                        drawRoundRect(
+                            color = scheme.secondary,
+                            topLeft = Offset(x, baseY),
+                            size = Size(barW, h),
+                            cornerRadius = radius,
+                        )
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth()) {
+                months.forEachIndexed { i, (label, _, _) ->
+                    val isSelected = label == selectedMonth
+                    Text(
+                        shortNames.getOrElse(i) { label.takeLast(2) },
+                        color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { onOpenMonth(label) }
+                            .padding(vertical = 2.dp),
+                    )
                 }
             }
         }
