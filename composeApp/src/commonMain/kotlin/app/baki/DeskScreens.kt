@@ -503,6 +503,48 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                 }
             }
         }
+        item {
+            val allTimeCash = remember(store) { cashTruth(store, null) }
+            val unpaidCents = remember(store, month) { Bills.unpaid(store, month).sumOf { it.amount } }
+            val goals = store.settings.goals
+            val goalsSaved = remember(goals) { goals.sumOf { it.savedCents } }
+            val safeCents = allTimeCash.cashNet - unpaidCents - goalsSaved
+            DeskCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DeskLabel("SAFE TO SPEND & GOALS")
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "cash RM ${rm(allTimeCash.cashNet)} − bills RM ${rm(unpaidCents)} − goals RM ${rm(goalsSaved)}",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+                Spacer(Modifier.height(Space.s))
+                DeskMoney(
+                    "RM ${rm(safeCents)}",
+                    if (safeCents < 0L) scheme.error else scheme.primary,
+                    MaterialTheme.typography.headlineMedium,
+                )
+                if (goals.isNotEmpty()) {
+                    Spacer(Modifier.height(Space.m))
+                    goals.forEach { g ->
+                        val rem = (g.targetCents - g.savedCents).coerceAtLeast(0L)
+                        val shiftsLeft = if (rem > 0L && g.perShiftCents > 0L) kotlin.math.ceil(rem.toDouble() / g.perShiftCents.toDouble()).toInt() else 0
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(g.name, color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                            Text(
+                                "RM ${rm(g.savedCents)} / ${rm(g.targetCents)}" + if (shiftsLeft > 0) " · ~$shiftsLeft shifts left" else " · reached",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.height(Space.xs))
+                    Text("No savings goals set on phone yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
 
