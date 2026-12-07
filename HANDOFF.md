@@ -23,7 +23,7 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 - APK: `dist/baki-compose-0.119.0.apk`, published to `/dl`, installed on phone
 - Desktop: **0.119.0 installed**
 - Phone: **0.101.1 installed**; AGSL active
-- Phone: **0.118.0 installed**; 0.119.0 install pending
+- Phone: **0.119.0 installed**; AGSL active
 - No known release-blocking issue
 
 ## First task

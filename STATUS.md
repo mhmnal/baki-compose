@@ -10,7 +10,7 @@
 | SHA-256 | `a8a8f2f6d8c2cb0e1da8b87d0e3c9dddb4cdf9828ff49e8c5e2076a3f2dd5db9` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
 | Tests | **279 tests, 0 failures** |
-| Phone | **0.118.0 installed; 0.119.0 install pending — no ADB device** |
+| Phone | **0.119.0 R8 installed** (code 325); `BakiBloom: AGSL active` |
 | Desktop | **0.119.0 installed** at `~/.local/opt/baki` |
 
 ### Changed
