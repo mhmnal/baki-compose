@@ -231,7 +231,35 @@ fun PlanScreen(
                     Spacer(Modifier.height(Space.xs))
                 }
                 if (!repo.readOnly) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    val activeGoals = goals.filter { it.savedCents < it.targetCents && it.perShiftCents > 0L }
+                    val splitTotal = activeGoals.sumOf { (it.targetCents - it.savedCents).coerceAtMost(it.perShiftCents) }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (activeGoals.isNotEmpty() && splitTotal > 0L) {
+                            FilledTonalButton(
+                                onClick = {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    val updated = goals.map { g ->
+                                        if (g.savedCents < g.targetCents && g.perShiftCents > 0L) {
+                                            g.copy(savedCents = (g.savedCents + g.perShiftCents).coerceAtMost(g.targetCents))
+                                        } else g
+                                    }
+                                    scope.launch { repo.saveGoals(updated) }
+                                },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = scheme.primaryContainer,
+                                    contentColor = scheme.onPrimaryContainer,
+                                ),
+                            ) {
+                                Text(
+                                    "Split shift · +RM ${rm(splitTotal)}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                )
+                            }
+                        }
                         TextButton(onClick = { addingGoal = true }) {
                             Text("+ Add goal", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }

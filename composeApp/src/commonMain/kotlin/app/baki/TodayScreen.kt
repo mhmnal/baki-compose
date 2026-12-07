@@ -114,6 +114,7 @@ fun TodayScreen(
     onAdd: () -> Unit,
     onPrefillEntry: (String, Long) -> Unit = { _, _ -> },
     onEndShift: () -> Unit = {},
+    onOpenPlan: (() -> Unit)? = null,
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -193,6 +194,49 @@ fun TodayScreen(
                     onClick = { if (!repo.readOnly) onPreset("food") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (day == today) {
+                    val todayDom = today.drop(8).take(2).toIntOrNull()
+                    val thisMonth = today.take(7)
+                    val dueSoon = remember(store, thisMonth, todayDom) {
+                        if (todayDom == null) null
+                        else store.bills.mapNotNull { b ->
+                            val d = b.dueDay ?: return@mapNotNull null
+                            val diff = d - todayDom
+                            if (diff in 0..5 && !Bills.isCovered(store, b, Bills.periodOf(b, thisMonth))) b to diff else null
+                        }.minByOrNull { it.second }
+                    }
+                    dueSoon?.let { (bill, daysLeft) ->
+                        Spacer(Modifier.height(Space.xs))
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = scheme.secondaryContainer.copy(alpha = 0.72f),
+                            contentColor = scheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.medium)
+                                .clickable(enabled = onOpenPlan != null) {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    onOpenPlan?.invoke()
+                                },
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${bill.name} · RM ${rm(bill.amount)} · ${if (daysLeft == 0) "due today" else "due in ${daysLeft}d"}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    "Plan",
+                                    color = scheme.primary,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

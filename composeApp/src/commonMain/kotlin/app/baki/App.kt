@@ -389,6 +389,7 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                     onSeeAll = { tab = 1 },
+                    onOpenPlan = { settingsOpen = false; tab = 4 },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 1 -> SpendingScreen(
