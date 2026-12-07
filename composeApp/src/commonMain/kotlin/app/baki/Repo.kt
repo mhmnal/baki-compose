@@ -78,8 +78,21 @@ class BakiRepo(
     }
 
     /** Database I/O must not hold the UI dispatcher; the in-memory Store is already current. */
-    private suspend fun persistLocal(store: Store, recordOutbox: Boolean = true) =
-        withContext(Dispatchers.Default) { storage.save(store, recordOutbox = recordOutbox) }
+    private suspend fun persistLocal(
+        store: Store = this.store,
+        markDirty: Boolean = true,
+        recordOutbox: Boolean = markDirty,
+    ) = withContext(Dispatchers.Default) {
+        storage.save(store, markDirty = markDirty, recordOutbox = recordOutbox)
+    }
+
+    private fun pushInBackground(ids: List<String> = emptyList()) {
+        scope.launch {
+            mutex.withLock {
+                pushWithTombs(ids)
+            }
+        }
+    }
 
     private fun blocked(): Boolean {
         if (config.allowWrites) return false
@@ -224,7 +237,7 @@ class BakiRepo(
                     val merged = mergeStores(store, remote, keepLocalSettings = pendingPush)
                     if (merged != store) {
                         store = merged
-                        storage.save(store, markDirty = false)
+                        persistLocal(store, markDirty = false)
                     }
                 }
                 if (config.allowWrites && pendingPush) {
@@ -265,7 +278,7 @@ class BakiRepo(
                     if (pendingPlan.undelete.isNotEmpty()) {
                         store = store.copy(tomb = store.tomb.copy(ids = store.tomb.ids - pendingPlan.undelete.toSet()))
                     }
-                    storage.save(store, markDirty = false)
+                    persistLocal(store, markDirty = false)
                     // A local add during the push keeps its outbox entry; the next pass uploads it.
                     if (unchangedSinceSnapshot) {
                         operationLog.acknowledgeAll()
@@ -320,7 +333,7 @@ class BakiRepo(
                 ),
                 mergedStatement,
             )
-            storage.save(store)
+            persistLocal(store)
             true
         }
         if (shouldPush) runCatching { pushWithTombs(emptyList()) }
@@ -345,8 +358,8 @@ class BakiRepo(
             bills = store.bills.filterNot { it.id == id } + clean,
             updatedAt = nowIso(),
         )
-        storage.save(store)
-        runCatching { pushWithTombs(emptyList()) }
+        persistLocal(store)
+        pushInBackground()
         true
     }
 
@@ -364,8 +377,8 @@ class BakiRepo(
             },
             updatedAt = stamp,
         )
-        storage.save(store)
-        runCatching { pushWithTombs(emptyList()) }
+        persistLocal(store)
+        pushInBackground()
         true
     }
 
@@ -383,30 +396,17 @@ class BakiRepo(
             },
             updatedAt = nowIso(),
         )
-        storage.save(store)
-        runCatching { pushWithTombs(emptyList()) }
+        persistLocal(store)
+        pushInBackground()
         true
     }
 
     /** Pays one bill for a period: an expense entry dated today plus the link that marks it covered. */
-    suspend fun payBill(billId: String, period: String, date: String = todayIso(), note: String = ""): Boolean =
-        mutex.withLock {
-            val ok = payBillLocked(billId, period, date, note)
-            if (ok) {
-                // payBillLocked only writes local state. Without this push the next sync would
-                // replace the payment with the server's still-uncovered copy.
-                try {
-                    pushWithTombs(emptyList())
-                    storage.save(store, markDirty = false)
-                    pendingPush = false
-                    status = "synced"
-                } catch (e: Exception) {
-                    status = "cached"
-                    lastError = e.message
-                }
-            }
-            ok
-        }
+    suspend fun payBill(billId: String, period: String, date: String = todayIso(), note: String = ""): Boolean {
+        val ok = mutex.withLock { payBillLocked(billId, period, date, note) }
+        if (ok) pushInBackground()
+        return ok
+    }
 
     /** Undo a bill payment. Auto-created expenses are removed; manually linked ones stay. */
     /** Close a Monday–Sunday week with the payout actually received. Never locks shifts. */
@@ -421,7 +421,7 @@ class BakiRepo(
             updated = stamp,
         )
         store = store.copy(weekCloses = store.weekCloses + (weekStart to close), updatedAt = stamp)
-        storage.save(store)
+        persistLocal(store)
         // The close is the natural recovery checkpoint; verify a local encrypted copy before upload.
         RecoverySnapshot.save(store)
         pushWithTombs(emptyList())
@@ -440,7 +440,7 @@ class BakiRepo(
         val added = after.zip(before).count { (a, b) -> a.payouts.size != b.payouts.size }
         if (added == 0) return@withLock 0
         store = store.copy(shifts = after, updatedAt = nowIso())
-        storage.save(store)
+        persistLocal(store)
         added
     }
 
@@ -480,7 +480,7 @@ class BakiRepo(
             store.copy(statements = store.statements + (weekStart to updated), updatedAt = nowIso()),
             updated,
         )
-        storage.save(store)
+        persistLocal(store)
         try { pushWithTombs(emptyList()) } catch (_: Exception) { }
         true
     }
@@ -492,8 +492,8 @@ class BakiRepo(
         for (st in store.statements.values) next = postStatementIncome(next, st)
         if (next.entries == store.entries) return@withLock false
         store = next.copy(updatedAt = nowIso())
-        storage.save(store)
-        runCatching { pushWithTombs(emptyList()) }
+        persistLocal(store)
+        pushInBackground()
         true
     }
 
@@ -506,7 +506,7 @@ class BakiRepo(
             weekCloses = store.weekCloses + (weekStart to existing.copy(closedAt = "", updated = stamp)),
             updatedAt = stamp,
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         true
     }
@@ -526,12 +526,12 @@ class BakiRepo(
             tomb = nextTomb,
             updatedAt = nowIso(),
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(if (removeEntry) listOf(entryId) else emptyList())
         true
     }
 
-    private fun payBillLocked(billId: String, period: String, date: String, note: String): Boolean {
+    private suspend fun payBillLocked(billId: String, period: String, date: String, note: String): Boolean {
         if (config.allowWrites.not()) return false
         val bill = store.bills.firstOrNull { it.id == billId } ?: return false
         // Only an ACTIVE link blocks a new payment. An unlinked/undone row stays in the store
@@ -552,7 +552,7 @@ class BakiRepo(
             } else store.billPayments + payment,
             updatedAt = now,
         )
-        storage.save(store)
+        persistLocal(store)
         return true
     }
 
@@ -574,8 +574,8 @@ class BakiRepo(
             } else store.billPayments + link,
             updatedAt = now,
         )
-        storage.save(store)
-        runCatching { pushWithTombs(emptyList()) }
+        persistLocal(store)
+        pushInBackground()
         true
     }
 
@@ -610,7 +610,7 @@ class BakiRepo(
             )
             store = store.copy(entries = store.entries + entry, updatedAt = stamp)
             val opSeq = recordEntry(entry, "upsert")
-            storage.save(store, recordOutbox = false)  // entry op was appended above
+            persistLocal(store, recordOutbox = false)  // entry op was appended above
             markEntrySnapshot(opSeq)
             entry.id
         }
@@ -643,7 +643,7 @@ class BakiRepo(
         // recompute over the whole timeline so earlier shifts stay correct
         val withShift = store.copy(shifts = store.shifts + shift, updatedAt = nowIso())
         store = recomputeCover(withShift).first
-        storage.save(store)
+        persistLocal(store)
     }
     // Local write is committed; never hold the state lock waiting for the server.
     scope.launch { runCatching { sync(showProgress = false) } }
@@ -792,7 +792,7 @@ class BakiRepo(
         store = recomputeCover(
             store.copy(shifts = store.shifts.map { if (it.id == shift.id) edited else it }, updatedAt = nowIso()),
         ).first
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
     }
 
@@ -831,7 +831,7 @@ class BakiRepo(
                 live = null
                 saveLive(null)
                 clearLiveCover(current.id)
-                storage.save(store)
+                persistLocal(store)
                 PlatformEffects.liveChanged(null, 0)
                 PlatformEffects.haptic(Haptic.Confirm)
                 return@withLock null
@@ -854,7 +854,7 @@ class BakiRepo(
             )
             store = recomputeCover(store.copy(shifts = store.shifts + shift, updatedAt = nowIso())).first
             clearLiveCover(current.id)
-            storage.save(store)
+            persistLocal(store)
             runCatching {
                 RouteStore.rename(routeKey, shiftId)
                 RouteStore.finalize(shiftId)
@@ -907,7 +907,7 @@ class BakiRepo(
                 updatedAt = opStamp,
             )
             val opSeq = recordEntry(edited, "upsert")
-            storage.save(store, recordOutbox = false)
+            persistLocal(store, recordOutbox = false)
             markEntrySnapshot(opSeq)
             PlatformEffects.haptic(Haptic.Confirm)
             true
@@ -935,7 +935,7 @@ class BakiRepo(
                 updatedAt = stamp,
             )
             val opSeq = recordEntry(revived, "upsert")
-            storage.save(store, recordOutbox = false)
+            persistLocal(store, recordOutbox = false)
             markEntrySnapshot(opSeq)
             PlatformEffects.haptic(Haptic.Confirm)
             true
@@ -956,7 +956,7 @@ class BakiRepo(
                 updatedAt = stamp,
             )
             store = recomputeCover(next).first
-            storage.save(store)
+            persistLocal(store)
             if (route != null) {
                 runCatching { RouteStore.put(route) }
                 pushedRouteIds.remove(revived.id)
@@ -976,7 +976,7 @@ class BakiRepo(
             dayNotes = store.dayNotes + (date to DayNote(clean, stamp)),
             updatedAt = stamp,
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         true
     }
@@ -989,7 +989,7 @@ class BakiRepo(
             dayCloses = store.dayCloses + (date to DayClose(closed, stamp)),
             updatedAt = stamp,
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         true
     }
@@ -1003,7 +1003,7 @@ class BakiRepo(
             statementMarks = store.statementMarks + (weekStart to StatementMark(reconciled, stamp)),
             updatedAt = stamp,
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         true
     }
@@ -1020,7 +1020,7 @@ class BakiRepo(
             },
             updatedAt = stamp,
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         true
     }
@@ -1054,7 +1054,7 @@ class BakiRepo(
                 updatedAt = nowIso(),
             )
             store = recomputeCover(store).first
-            storage.save(store)
+            persistLocal(store)
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
@@ -1070,7 +1070,7 @@ class BakiRepo(
                 updatedAt = nowIso(),
             )
             store = recomputeCover(store).first
-            storage.save(store)
+            persistLocal(store)
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
@@ -1091,7 +1091,7 @@ class BakiRepo(
                 updatedAt = nowIso(),
             )
             store = recomputeCover(next).first
-            storage.save(store)
+            persistLocal(store)
             runCatching { RouteStore.delete(id) }
             Triple(true, route, fId)
         }
@@ -1115,7 +1115,7 @@ class BakiRepo(
         )
         store = next
         val opSeq = operationLog.append("entry", id, "delete", updated = stamp)
-        storage.save(store, recordOutbox = false)
+        persistLocal(store, recordOutbox = false)
         markEntrySnapshot(opSeq)
         // Local deletion is immediate; the tombstone/outbox upload happens on the sync loop.
         true
@@ -1167,7 +1167,7 @@ class BakiRepo(
     private suspend fun pushWithTombs(ids: List<String>) {
         try {
             pushWithAllTombs(ids)
-            storage.save(store, markDirty = false)
+            persistLocal(store, markDirty = false)
             operationLog.acknowledgeAll()
             status = "synced"
             pendingPush = false
@@ -1187,9 +1187,9 @@ class BakiRepo(
         if (store.settings.cats.catsOut.any { it.id == id }) return@withLock
         val cat = Cat(id = id, name = name.trim(), icon = "🏷️")
         store = store.copy(settings = store.settings.copy(cats = store.settings.cats.copy(catsOut = store.settings.cats.catsOut + cat)))
-        storage.save(store)
+        persistLocal(store)
         runCatching { pushWithAllTombs() }.onSuccess {
-            storage.save(store, markDirty = false)
+            persistLocal(store, markDirty = false)
             pendingPush = false
         }
     }
@@ -1207,7 +1207,7 @@ class BakiRepo(
             settings = store.settings.copy(cats = Cats(inn, out)),
             updatedAt = nowIso(),
         )
-        storage.save(store)
+        persistLocal(store)
         runCatching { pushWithTombs(emptyList()) }
     }
 
@@ -1222,7 +1222,7 @@ class BakiRepo(
                 tomb = store.tomb.copy(cats = (store.tomb.cats + id).distinct()),
                 updatedAt = nowIso(),
             )
-            storage.save(store)
+            persistLocal(store)
             true
         }
         if (shouldPush) pushWithTombs(emptyList())
@@ -1255,7 +1255,7 @@ class BakiRepo(
         }
         val before = store.entries.size + store.shifts.size
         store = mergeStores(store, incoming)
-        storage.save(store)
+        persistLocal(store)
         val added = (store.entries.size + store.shifts.size) - before
         bundle?.config?.let { saved ->
             // A restore must never silently turn writes on. The user re-enables explicitly.
@@ -1282,7 +1282,7 @@ class BakiRepo(
     suspend fun resetLocal() {
         mutex.withLock {
             store = Store()
-            storage.save(store, markDirty = false)
+            persistLocal(store, markDirty = false)
             pendingPush = false
         }
         sync()
@@ -1296,7 +1296,7 @@ class BakiRepo(
             settings = store.settings.copy(gpsCorrection = factor),
             updatedAt = nowIso(),
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
     }
 
@@ -1315,7 +1315,7 @@ class BakiRepo(
             ),
             updatedAt = nowIso(),
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         PlatformEffects.tapFeedback()
         ActionFeedback.show(if (km != null) "Service baseline set" else "Service baseline cleared")
@@ -1327,7 +1327,7 @@ class BakiRepo(
         val stamp = nowIso()
         val reading = OdometerReading(id = newId("odo"), date = date, km = km, note = note.trim().take(80), updated = stamp)
         store = store.copy(odometerReadings = store.odometerReadings + reading, updatedAt = stamp)
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
         true
     }
@@ -1341,19 +1341,24 @@ class BakiRepo(
             settings = store.settings.copy(budgets = next),
             updatedAt = nowIso(),
         )
-        storage.save(store)
+        persistLocal(store)
         pushWithTombs(emptyList())
     }
 
-    suspend fun setBudgets(all: Map<String, Double>) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(budgets = all.filterValues { it > 0.0 }),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
-        ActionFeedback.show("Budgets saved")
+    suspend fun setBudgets(all: Map<String, Double>) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(budgets = all.filterValues { it > 0.0 }),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show("Budgets saved")
+            pushInBackground()
+        }
     }
 
     suspend fun setEnvelopeCarry(on: Boolean) {
@@ -1363,61 +1368,73 @@ class BakiRepo(
                 settings = store.settings.copy(envelopeCarry = on),
                 updatedAt = nowIso(),
             )
-            storage.save(store)
+            persistLocal(store)
             true
         }
-        if (shouldPush) pushWithTombs(emptyList())
+        if (shouldPush) pushInBackground()
     }
 
     /** Move envelope money within one month without changing the base allocation. */
-    suspend fun moveEnvelope(month: String, from: String, to: String, amount: Double): Boolean = mutex.withLock {
-        if (blocked()) return@withLock false
-        if (from == to || amount <= 0.0) return@withLock false
-        val current = store.envelopeMoves[month].orEmpty()
-        val updated = current + (from to (current[from] ?: 0.0) - amount) + (to to (current[to] ?: 0.0) + amount)
-        store = store.copy(
-            envelopeMoves = store.envelopeMoves + (month to updated),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
-        true
+    suspend fun moveEnvelope(month: String, from: String, to: String, amount: Double): Boolean {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (from == to || amount <= 0.0) return@withLock false
+            val current = store.envelopeMoves[month].orEmpty()
+            val updated = current + (from to (current[from] ?: 0.0) - amount) + (to to (current[to] ?: 0.0) + amount)
+            store = store.copy(
+                envelopeMoves = store.envelopeMoves + (month to updated),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
     }
 
-    suspend fun setReserveTarget(fund: String, target: Double) = mutex.withLock {
-        if (blocked()) return@withLock
-        if (fund !in setOf("fuel", "wear")) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(
-                reserveTargets = if (target > 0.0) store.settings.reserveTargets + (fund to target)
-                else store.settings.reserveTargets - fund,
-            ),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
+    suspend fun setReserveTarget(fund: String, target: Double) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (fund !in setOf("fuel", "wear")) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(
+                    reserveTargets = if (target > 0.0) store.settings.reserveTargets + (fund to target)
+                    else store.settings.reserveTargets - fund,
+                ),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
     }
 
     /** Store the planning-only set-aside percentage for weekly payouts. */
-    suspend fun setSetAsidePercent(percent: Int): Boolean = mutex.withLock {
-        if (blocked()) return@withLock false
-        val clean = percent.coerceIn(0, 50)
-        store = store.copy(settings = store.settings.copy(setAsidePercent = clean), updatedAt = nowIso())
-        storage.save(store)
-        pushWithTombs(emptyList())
-        true
+    suspend fun setSetAsidePercent(percent: Int): Boolean {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            val clean = percent.coerceIn(0, 50)
+            store = store.copy(settings = store.settings.copy(setAsidePercent = clean), updatedAt = nowIso())
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
     }
 
     /** Positive amount adds to the virtual reserve; negative withdraws from it. */
-    suspend fun addReserveTxn(fund: String, amountCents: Long, note: String = "", date: String = todayIso()): Boolean = mutex.withLock {
-        if (blocked()) return@withLock false
-        if (fund !in setOf("fuel", "wear") || amountCents == 0L) return@withLock false
-        val stamp = nowIso()
-        val tx = ReserveTxn(newId("res"), fund, amountCents, date, note.trim().take(120), stamp)
-        store = store.copy(reserveTxns = store.reserveTxns + tx, updatedAt = stamp)
-        storage.save(store)
-        pushWithTombs(emptyList())
-        true
+    suspend fun addReserveTxn(fund: String, amountCents: Long, note: String = "", date: String = todayIso()): Boolean {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (fund !in setOf("fuel", "wear") || amountCents == 0L) return@withLock false
+            val stamp = nowIso()
+            val tx = ReserveTxn(newId("res"), fund, amountCents, date, note.trim().take(120), stamp)
+            store = store.copy(reserveTxns = store.reserveTxns + tx, updatedAt = stamp)
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
     }
 
     /**
@@ -1469,50 +1486,68 @@ class BakiRepo(
     }
 
     /** A device-wide daily food guardrail; null clears it. */
-    suspend fun setDailyFoodCap(cents: Long?) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(dailyFoodCapCents = cents?.takeIf { it > 0 }),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
-        ActionFeedback.show("Food cap saved")
+    suspend fun setDailyFoodCap(cents: Long?) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(dailyFoodCapCents = cents?.takeIf { it > 0 }),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show("Food cap saved")
+            pushInBackground()
+        }
     }
 
     /** Forward savings goals (car buffer, phone fund, etc.). */
-    suspend fun saveGoals(goals: List<SavingsGoal>) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(goals = goals),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
-        ActionFeedback.show("Goals saved")
+    suspend fun saveGoals(goals: List<SavingsGoal>) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(goals = goals),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show("Goals saved")
+            pushInBackground()
+        }
     }
 
     /** Optional baseline date for Fuel & Wear reserves; null clears it. */
-    suspend fun setReserveBaseline(date: String?) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(reserveBaseOn = date?.takeIf { it.isNotBlank() }),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
-        ActionFeedback.show(if (date.isNullOrBlank()) "Reserve baseline cleared" else "Reserves reset from $date")
+    suspend fun setReserveBaseline(date: String?) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(reserveBaseOn = date?.takeIf { it.isNotBlank() }),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show(if (date.isNullOrBlank()) "Reserve baseline cleared" else "Reserves reset from $date")
+            pushInBackground()
+        }
     }
 
     /** The service target is user-set; null clears it. */
-    suspend fun setServiceTarget(km: Int?, date: String?) = mutex.withLock {
-        if (blocked()) return@withLock
-        store = store.copy(
-            settings = store.settings.copy(nextServiceKm = km, nextServiceOn = date),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        pushWithTombs(emptyList())
+    suspend fun setServiceTarget(km: Int?, date: String?) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(nextServiceKm = km, nextServiceOn = date),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
     }
 
     fun setThemeMode(mode: String) {
