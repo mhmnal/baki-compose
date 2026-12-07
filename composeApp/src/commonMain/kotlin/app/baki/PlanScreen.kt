@@ -86,7 +86,6 @@ fun PlanScreen(
         contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
     ) {
         item {
-            val board = LocalBakiBoard.current
             val largeText = LocalDensity.current.fontScale >= 1.3f
             val reduceMotion = LocalReducedMotion.current
             val safeMood = if (safeToSpendCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
@@ -95,13 +94,25 @@ fun PlanScreen(
                 Spacer(Modifier.height(Space.xs))
                 BakiCoverBoard(
                     modifier = Modifier.fillMaxWidth(),
-                    bloomSeed = "plan-$month",
+                    bloom = BloomKind.VAULT,
                     mood = safeMood,
-                    reduceMotion = reduceMotion,
-                    shader = board?.forSurface(CoverSurface.STATS, safeMood),
-                    cents = safeToSpendCents,
-                    largeText = largeText,
-                )
+                ) {
+                    val board = LocalBakiBoard.current
+                    HeroAmount(
+                        cents = safeToSpendCents,
+                        reducedMotion = reduceMotion,
+                        fontFamily = archivoVariableFontFamily(800, 75f),
+                        currencyFontFamily = archivoVariableFontFamily(350, 112f),
+                        decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                        ink = board.ink,
+                        decimalInk = board.ink.copy(alpha = 0.94f),
+                        largeText = largeText,
+                        height = if (largeText) null else 204.dp,
+                        description = "Safe to spend RM ${rm(safeToSpendCents)}",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+                }
                 Spacer(Modifier.height(Space.xs))
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -136,7 +147,7 @@ fun PlanScreen(
         item {
             InstrumentPlate(
                 title = "Savings goals",
-                right = if (goals.isEmpty()) "none set" else "${goals.size} active",
+                trailing = if (goals.isEmpty()) "none set" else "${goals.size} active",
             ) {
                 if (goals.isEmpty()) {
                     Text(
@@ -233,7 +244,7 @@ fun PlanScreen(
             val perShiftBills = if (totalBillsCents > 0L) totalBillsCents / 22L else 0L
             InstrumentPlate(
                 title = "Monthly bills",
-                right = if (bills.isEmpty()) "none" else "RM ${rm(totalBillsCents)}/mo",
+                trailing = if (bills.isEmpty()) "none" else "RM ${rm(totalBillsCents)}/mo",
             ) {
                 if (bills.isEmpty()) {
                     Text("No recurring bills added yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -436,10 +447,10 @@ private fun GoalDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val tCents = parseCents(targetText) ?: return@TextButton
+                    val tCents = parseRmCents(targetText) ?: return@TextButton
                     if (name.isBlank() || tCents <= 0L) return@TextButton
-                    val sCents = (parseCents(savedText) ?: 0L).coerceIn(0L, tCents)
-                    val pCents = (parseCents(perShiftText) ?: 3000L).coerceAtLeast(0L)
+                    val sCents = (parseRmCents(savedText) ?: 0L).coerceIn(0L, tCents)
+                    val pCents = (parseRmCents(perShiftText) ?: 3000L).coerceAtLeast(0L)
                     onSave(
                         SavingsGoal(
                             id = initial?.id ?: "g-${nowMillis()}",
@@ -464,3 +475,6 @@ private fun GoalDialog(
         },
     )
 }
+
+private fun parseRmCents(raw: String): Long? =
+    raw.trim().toDoubleOrNull()?.let { kotlin.math.round(it * 100.0).toLong() }

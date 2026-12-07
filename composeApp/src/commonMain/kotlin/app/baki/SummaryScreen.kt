@@ -738,7 +738,7 @@ private fun SectionMark(tint: Color, size: androidx.compose.ui.unit.Dp = 16.dp) 
 
 
 @Composable
-private fun InstrumentPlate(
+internal fun InstrumentPlate(
     title: String,
     trailing: String,
     modifier: Modifier = Modifier,
