@@ -105,6 +105,8 @@ fun mergeStores(
                 serviceOdoBase = if (remoteIsNewer) b.settings.serviceOdoBase else (b.settings.serviceOdoBase ?: a.settings.serviceOdoBase),
                 serviceOdoBaseOn = if (remoteIsNewer) b.settings.serviceOdoBaseOn else (b.settings.serviceOdoBaseOn ?: a.settings.serviceOdoBaseOn),
                 setAsidePercent = if (remoteIsNewer) b.settings.setAsidePercent else if (b.settings.setAsidePercent > 0) b.settings.setAsidePercent else a.settings.setAsidePercent,
+                goals = if (remoteIsNewer) b.settings.goals.ifEmpty { a.settings.goals } else a.settings.goals.ifEmpty { b.settings.goals },
+                reserveBaseOn = if (remoteIsNewer) (b.settings.reserveBaseOn ?: a.settings.reserveBaseOn) else (a.settings.reserveBaseOn ?: b.settings.reserveBaseOn),
             )
         },
         // bills merge by id (newest wins); a payment is unique per bill+period

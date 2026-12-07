@@ -72,4 +72,20 @@ class PhaseThreeDataTest {
         assertEquals(900, merged.reserveTxns.single().amount)
         assertTrue(merged.settings.envelopeCarry == false)
     }
+
+    @Test
+    fun goalsAndReserveBaselineSurviveMergeEvenWhenRemoteIsNewerWithoutFields() {
+        val goal = SavingsGoal("g-1", "Car buffer", 50_000, 12_000, 3_000)
+        val local = Store(
+            updatedAt = "2026-12-07T01:00:00Z",
+            settings = Settings(goals = listOf(goal), reserveBaseOn = "2026-12-07"),
+        )
+        val remote = Store(
+            updatedAt = "2026-12-07T02:00:00Z",
+            settings = Settings(),
+        )
+        val merged = mergeStores(local, remote)
+        assertEquals(listOf(goal), merged.settings.goals)
+        assertEquals("2026-12-07", merged.settings.reserveBaseOn)
+    }
 }
