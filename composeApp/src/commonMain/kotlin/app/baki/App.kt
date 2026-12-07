@@ -295,7 +295,7 @@ private fun AppContent(repo: BakiRepo) {
         val navBackdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize()) {
 
-    Box(Modifier.fillMaxSize().layerBackdrop(navBackdrop)) {
+    Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().background(scheme.surface)) {}
     // The system status bar is transparent under edge-to-edge. Paint its inset with the
     // same surface as the app bar so the two never split into different bands.
@@ -333,6 +333,13 @@ private fun AppContent(repo: BakiRepo) {
             }
             val reduceMotion = LocalReducedMotion.current
             val motion = MaterialTheme.motionScheme
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(scheme.surface)
+                    .layerBackdrop(navBackdrop),
+            ) {
             AnimatedContent(
                 targetState = if (settingsOpen) 5 else tab,
                 transitionSpec = {
@@ -476,6 +483,7 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                 )
+            }
             }
             }
         }
