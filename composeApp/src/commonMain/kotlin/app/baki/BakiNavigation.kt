@@ -322,32 +322,9 @@ private fun LiquidGlassNavBar(
         // Sliding refractive liquid lens
         BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
             val slotW = maxWidth / count
-            val lensGlass = if (backdrop != null && !reduced) {
-                Modifier.drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { CircleShape },
-                    effects = {
-                        colorControls(
-                            brightness = if (isDark) 0.07f else 0.05f,
-                            contrast = 1.06f,
-                            saturation = 1.35f,
-                        )
-                        lens(
-                            refractionHeight = 24.dp.toPx(),
-                            refractionAmount = 42.dp.toPx(),
-                            depthEffect = true,
-                            chromaticAberration = true,
-                        )
-                    },
-                    onDrawSurface = {
-                        drawRect(if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.28f))
-                    },
-                )
-            } else {
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f))
-            }
+            val lensGlass = Modifier
+                .clip(CircleShape)
+                .background(if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.42f))
             Box(
                 Modifier
                     .offset(x = slotW * lensPos)
