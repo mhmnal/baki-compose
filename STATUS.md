@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.117.0 (2026-12-07)
+
+| | |
+|---|---|
+| Version | **0.117.0** |
+| versionCode | **323** |
+| APK | `dist/baki-compose-0.117.0.apk` · R8 · **8.09 MB** (`8,090,593` bytes) |
+| SHA-256 | `2d3bf16461b302ff562573af9d03dce48a21b04388967ccab6928ea58a27a542` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **275 tests, 0 failures** |
+| Phone | **0.117.0 R8 installed** (code 323); AGSL active; idle ~1 frame / 5 s |
+| Desktop | **0.117.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Fixed Plan bill outstanding amounts to use `Bills.due/unpaid`.
+- Preserved Savings Goals and reserve baseline through merges.
+- Sanitized RM goal input and fixed FundsSection padding/dividers.
+- Eliminated double nested Liquid Glass backdrop pass; scoped the backdrop to tab content.
+- Offloaded storage writes to `Dispatchers.Default`; coalesced background pushes and unblocked edit writes.
+- Added PhaseThreeDataTest.
+
 ## Release — 0.115.0 (2026-12-07)
+
 
 | | |
 |---|---|
