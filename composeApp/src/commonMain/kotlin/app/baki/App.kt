@@ -1521,7 +1521,7 @@ fun LiveCard(
 
     Column(Modifier.fillMaxWidth()) {
         // ---- Top Hero: Dieter Rams / Braun Matte Instrument Surface (flower-free, zero glow) ----
-        val cockpitShape = RoundedCornerShape(14.dp)
+        val cockpitShape = MaterialTheme.shapes.medium
         val cockpitBg = if (onBreak) Color(0xFF171410) else Color(0xFF11100F)
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -1550,7 +1550,7 @@ fun LiveCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = Color(0xFF1B1917),
                         border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
                     ) {
