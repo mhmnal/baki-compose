@@ -508,13 +508,14 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
             val unpaidCents = remember(store, month) { Bills.unpaid(store, month).sumOf { it.amount } }
             val goals = store.settings.goals
             val goalsSaved = remember(goals) { goals.sumOf { it.savedCents } }
-            val safeCents = allTimeCash.cashNet - unpaidCents - goalsSaved
+            val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
+            val safeCents = anchoredCash - unpaidCents - goalsSaved
             DeskCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DeskLabel("SAFE TO SPEND & GOALS")
                     Spacer(Modifier.weight(1f))
                     Text(
-                        "cash RM ${rm(allTimeCash.cashNet)} − bills RM ${rm(unpaidCents)} − goals RM ${rm(goalsSaved)}",
+                        "cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidCents)} − goals RM ${rm(goalsSaved)}",
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     )

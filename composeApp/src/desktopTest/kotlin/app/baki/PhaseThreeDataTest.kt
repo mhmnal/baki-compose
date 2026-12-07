@@ -112,9 +112,10 @@ class PhaseThreeDataTest {
         val matchCat = Entry(id = "e1", date = "2026-12-05", type = "expense", cat = "phone", amount = 8_500L)
         val otherCat = Entry(id = "e2", date = "2026-12-06", type = "expense", cat = "other", amount = 8_500L)
         val alreadyLinked = Entry(id = "e3", date = "2026-12-07", type = "expense", cat = "phone", amount = 10_000L)
+        val derivedFee = Entry(id = "fee-s1", date = "2026-12-07", type = "expense", cat = "grabfee", amount = 750L)
         val store = Store(
             bills = listOf(bill),
-            entries = listOf(otherCat, matchCat, alreadyLinked),
+            entries = listOf(otherCat, matchCat, alreadyLinked, derivedFee),
             billPayments = listOf(BillPayment(billId = "b2", period = "2026-12", amount = 10_000L, entryId = "e3", paidAt = "2026-12-07")),
         )
         val ranked = Bills.unlinkedExpensesInPeriod(store, bill, "2026-12")

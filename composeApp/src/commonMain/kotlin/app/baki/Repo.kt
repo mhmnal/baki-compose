@@ -601,23 +601,29 @@ class BakiRepo(
      * Marks a period covered using an expense that already exists (the rent you logged by hand, the
      * phone bill you entered as "Phone"). No new money is recorded.
      */
-    suspend fun linkBillPayment(billId: String, period: String, entryId: String): Boolean = mutex.withLock {
-        if (config.allowWrites.not()) return false
-        val bill = store.bills.firstOrNull { it.id == billId } ?: return false
-        if (store.billPayments.any { it.active && it.billId == billId && it.period == period }) return false
-        val entry = store.entries.firstOrNull { it.id == entryId && it.type != "income" } ?: return false
-        val now = nowIso()
-        val link = BillPayment(billId, period, entry.amount, entry.id, entry.date, now)
-        val existing = store.billPayments.any { it.billId == billId && it.period == period }
-        store = store.copy(
-            billPayments = if (existing) {
-                store.billPayments.map { if (it.billId == billId && it.period == period) link else it }
-            } else store.billPayments + link,
-            updatedAt = now,
-        )
-        persistLocal(store)
-        pushInBackground()
-        true
+    suspend fun linkBillPayment(billId: String, period: String, entryId: String): Boolean {
+        val ok = mutex.withLock {
+            if (config.allowWrites.not()) return@withLock false
+            val bill = store.bills.firstOrNull { it.id == billId } ?: return@withLock false
+            if (store.billPayments.any { it.active && it.billId == billId && it.period == period }) return@withLock false
+            val entry = store.entries.firstOrNull { it.id == entryId && it.type != "income" } ?: return@withLock false
+            val now = nowIso()
+            val link = BillPayment(billId, period, entry.amount, entry.id, entry.date, now)
+            val existing = store.billPayments.any { it.billId == billId && it.period == period }
+            store = store.copy(
+                billPayments = if (existing) {
+                    store.billPayments.map { if (it.billId == billId && it.period == period) link else it }
+                } else store.billPayments + link,
+                updatedAt = now,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show("Bill linked")
+            pushInBackground()
+        }
+        return ok
     }
 
     /** Settles every committed bill still open for [monthLabel]. Returns how many were paid. */
