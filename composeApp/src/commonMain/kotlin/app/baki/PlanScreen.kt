@@ -73,11 +73,14 @@ fun PlanScreen(
     }
     val totalBillsCents = remember(bills) { bills.sumOf { it.amount } }
     val goalsSavedCents = remember(goals) { goals.sumOf { it.savedCents } }
-    val safeToSpendCents = allTimeCash.cashNet - unpaidBillsCents - goalsSavedCents
+    val anchoredCashCents = allTimeCash.cashNet + store.settings.cashOffsetCents
+    val safeToSpendCents = anchoredCashCents - unpaidBillsCents - goalsSavedCents
 
     var managingFund by remember { mutableStateOf<String?>(null) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var addingGoal by remember { mutableStateOf(false) }
+    var editingCashAnchor by remember { mutableStateOf(false) }
+    var settlingBill by remember { mutableStateOf<Pair<Bill, String>?>(null) }
 
     LazyColumn(
         state = listState,
@@ -119,12 +122,26 @@ fun PlanScreen(
                     color = scheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    val cashLabel = if (repo.readOnly) "CASH" else "CASH ✎"
+                    val openCashAnchor = {
+                        PlatformEffects.haptic(Haptic.Tick)
+                        editingCashAnchor = true
+                    }
                     if (largeText) {
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
                             verticalArrangement = Arrangement.spacedBy(Space.xs),
                         ) {
-                            PlanStripCell("CASH", "RM ${rm(allTimeCash.cashNet)}", scheme.onSurface)
+                            PlanStripCell(
+                                cashLabel,
+                                "RM ${rm(anchoredCashCents)}",
+                                scheme.onSurface,
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(enabled = !repo.readOnly, onClick = openCashAnchor)
+                                    .padding(vertical = Space.xs),
+                            )
                             PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else scheme.tertiary)
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary)
                         }
@@ -133,7 +150,16 @@ fun PlanScreen(
                             Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            PlanStripCell("CASH", "RM ${rm(allTimeCash.cashNet)}", scheme.onSurface, Modifier.weight(1f))
+                            PlanStripCell(
+                                cashLabel,
+                                "RM ${rm(anchoredCashCents)}",
+                                scheme.onSurface,
+                                Modifier
+                                    .weight(1f)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(enabled = !repo.readOnly, onClick = openCashAnchor)
+                                    .padding(vertical = Space.xs),
+                            )
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                             PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else scheme.tertiary, Modifier.weight(1f))
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
@@ -288,7 +314,8 @@ fun PlanScreen(
                     bills.forEachIndexed { idx, bill ->
                         if (idx > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
                         val period = Bills.periodOf(bill, month)
-                        val isPaid = Bills.isCovered(store, bill, period)
+                        val payment = Bills.payment(store, bill, period)
+                        val isPaid = payment != null
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = Space.s),
                             verticalAlignment = Alignment.CenterVertically,
@@ -302,13 +329,14 @@ fun PlanScreen(
                                 )
                             }
                             if (isPaid) {
-                                Text("Paid", color = scheme.tertiary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                                val paidLabel = if (payment.amount != bill.amount) "Paid · RM ${rm(payment.amount)}" else "Paid"
+                                Text(paidLabel, color = scheme.tertiary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
                             } else {
                                 FilledTonalButton(
                                     enabled = !repo.readOnly,
                                     onClick = {
                                         PlatformEffects.haptic(Haptic.Tick)
-                                        scope.launch { repo.payBill(bill.id, period) }
+                                        settlingBill = bill to period
                                     },
                                     contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
                                     modifier = Modifier.heightIn(min = 36.dp),
@@ -420,6 +448,41 @@ fun PlanScreen(
             },
         )
     }
+
+    if (editingCashAnchor) {
+        CashAnchorDialog(
+            rawCashCents = allTimeCash.cashNet,
+            anchoredCashCents = anchoredCashCents,
+            offsetCents = store.settings.cashOffsetCents,
+            anchoredOn = store.settings.cashAnchoredOn,
+            onDismiss = { editingCashAnchor = false },
+            onSave = { actualCents ->
+                editingCashAnchor = false
+                scope.launch { repo.setCashAnchor(actualCents) }
+            },
+            onClear = {
+                editingCashAnchor = false
+                scope.launch { repo.setCashAnchor(null) }
+            },
+        )
+    }
+
+    settlingBill?.let { (bill, period) ->
+        SettleBillDialog(
+            bill = bill,
+            period = period,
+            store = store,
+            onDismiss = { settlingBill = null },
+            onPay = { amountCents ->
+                settlingBill = null
+                scope.launch { repo.payBill(bill.id, period, amountCents = amountCents) }
+            },
+            onLink = { entryId ->
+                settlingBill = null
+                scope.launch { repo.linkBillPayment(bill.id, period, entryId) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -500,6 +563,146 @@ private fun GoalDialog(
                 }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
+        },
+    )
+}
+
+@Composable
+private fun CashAnchorDialog(
+    rawCashCents: Long,
+    anchoredCashCents: Long,
+    offsetCents: Long,
+    anchoredOn: String?,
+    onDismiss: () -> Unit,
+    onSave: (Long) -> Unit,
+    onClear: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var amountText by remember(anchoredCashCents) { mutableStateOf(rm(anchoredCashCents)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sync real cash") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(
+                    "App cash flow: RM ${rm(rawCashCents)}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
+                if (anchoredOn != null) {
+                    val sign = if (offsetCents >= 0L) "+" else "−"
+                    Text(
+                        "Anchored $anchoredOn · offset ${sign}RM ${rm(kotlin.math.abs(offsetCents))}",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text("Actual cash on hand (RM)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val parsed = parseRmCents(amountText) ?: return@TextButton
+                    onSave(parsed)
+                },
+            ) { Text("Sync") }
+        },
+        dismissButton = {
+            Row {
+                if (anchoredOn != null) {
+                    TextButton(onClick = onClear) {
+                        Text("Reset", color = scheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettleBillDialog(
+    bill: Bill,
+    period: String,
+    store: Store,
+    onDismiss: () -> Unit,
+    onPay: (Long) -> Unit,
+    onLink: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var amountText by remember(bill.id, period) { mutableStateOf(rm(bill.amount)) }
+    val candidates = remember(store, bill.id, period) {
+        Bills.unlinkedExpensesInPeriod(store, bill, period).take(5)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Settle ${bill.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(
+                    "$period · default RM ${rm(bill.amount)}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text("Amount paid (RM)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+                Text(
+                    "Or link an existing expense",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                if (candidates.isEmpty()) {
+                    Text(
+                        "No unlinked expenses in $period yet.",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    candidates.forEach { entry ->
+                        TextButton(
+                            onClick = { onLink(entry.id) },
+                            contentPadding = PaddingValues(horizontal = Space.xs, vertical = Space.xs),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "${entry.date} · RM ${rm(entry.amount)} · ${entry.note.ifBlank { entry.cat }}",
+                                color = scheme.onSurface,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val parsed = parseRmCents(amountText) ?: return@TextButton
+                    if (parsed <= 0L) return@TextButton
+                    onPay(parsed)
+                },
+            ) { Text("Pay") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }
