@@ -30,7 +30,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
 /** Warm paper ink used on the dark cover board in both light and dark themes. */
-val BakiCoverInk = androidx.compose.ui.graphics.Color(0xFFF6F0E4)
+val BakiCoverInk = androidx.compose.ui.graphics.Color(0xFFF0EDE5)
+val BraunChalk = androidx.compose.ui.graphics.Color(0xFFF0EDE5)
+val BraunCarbon = androidx.compose.ui.graphics.Color(0xFF1A1A18)
+val BraunTitanium = androidx.compose.ui.graphics.Color(0xFF9A9891)
+val BraunSignalGreen = androidx.compose.ui.graphics.Color(0xFF3B823E)
+val BraunSignalGreenDark = androidx.compose.ui.graphics.Color(0xFF56B85A)
+val BraunSignalYellow = androidx.compose.ui.graphics.Color(0xFFD4B018)
+val BraunSignalVermilion = androidx.compose.ui.graphics.Color(0xFFD94E1F)
+val BraunSignalVermilionDark = androidx.compose.ui.graphics.Color(0xFFFF6B2B)
 
 private val Md3Shapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
@@ -164,17 +172,17 @@ data class BakiBoardColors(
     val edge: androidx.compose.ui.graphics.Color,
     val bloom: BakiBloom = OatBloom,
 )
-val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom) }
+val LocalBakiBoard = staticCompositionLocalOf { BakiBoardColors(hex(0xFF161614), BakiCoverInk, BraunSignalGreenDark, OatBloom) }
 
 fun boardFor(kind: BloomKind, mood: BloomMood = BloomMood.NORMAL): BakiBoardColors = when {
-    mood == BloomMood.PAUSED -> BakiBoardColors(hex(0xFF141009), BakiCoverInk, hex(0xFFEBC86E), AmberPausedBloom)
-    mood == BloomMood.NEGATIVE -> BakiBoardColors(hex(0xFF150B09), BakiCoverInk, hex(0xFFE88A6B), CopperBloom)
-    kind == BloomKind.SPEND -> BakiBoardColors(hex(0xFF150A07), BakiCoverInk, hex(0xFFF49C74), CopperBloom)
-    kind == BloomKind.SHIFTS -> BakiBoardColors(hex(0xFF051216), BakiCoverInk, hex(0xFF6AE8D5), PetrolBloom)
-    kind == BloomKind.LIVE -> BakiBoardColors(hex(0xFF0C0B0A), BakiCoverInk, hex(0xFFFF6B2B), MidnightLiveBloom)
-    kind == BloomKind.VAULT -> BakiBoardColors(hex(0xFF080716), BakiCoverInk, hex(0xFFE5B3FF), VaultBloom)
-    mood == BloomMood.TARGET_HIT -> BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFF2EA6B), OatBloom)
-    else -> BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
+    mood == BloomMood.PAUSED -> BakiBoardColors(hex(0xFF171410), BakiCoverInk, hex(0xFFEBC86E), AmberPausedBloom)
+    mood == BloomMood.NEGATIVE -> BakiBoardColors(hex(0xFF1B1210), BakiCoverInk, BraunSignalVermilionDark, CopperBloom)
+    kind == BloomKind.SPEND -> BakiBoardColors(hex(0xFF161614), BakiCoverInk, BraunSignalVermilionDark, CopperBloom)
+    kind == BloomKind.SHIFTS -> BakiBoardColors(hex(0xFF161614), BakiCoverInk, BraunSignalVermilionDark, PetrolBloom)
+    kind == BloomKind.LIVE -> BakiBoardColors(hex(0xFF11100F), BakiCoverInk, BraunSignalVermilionDark, MidnightLiveBloom)
+    kind == BloomKind.VAULT -> BakiBoardColors(hex(0xFF161614), BakiCoverInk, BraunSignalYellow, VaultBloom)
+    mood == BloomMood.TARGET_HIT -> BakiBoardColors(hex(0xFF161614), BakiCoverInk, BraunSignalYellow, OatBloom)
+    else -> BakiBoardColors(hex(0xFF161614), BakiCoverInk, BraunSignalGreenDark, OatBloom)
 }
 
 private fun hex(v: Long) = androidx.compose.ui.graphics.Color(v)
@@ -228,84 +236,84 @@ fun BakiTheme(
     }
 }
 
-/** Baki's fixed Oat & Pine light palette. */
+/** Baki's Braun T3 / SK4 Chalk light palette. */
 val BakiLightColors = lightColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFF0B331E),
-    onPrimary = androidx.compose.ui.graphics.Color(0xFFF7F1E4),
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFFCBEAD5),
-    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF0B331E),
-    inversePrimary = androidx.compose.ui.graphics.Color(0xFFA7E8BD),
-    secondary = androidx.compose.ui.graphics.Color(0xFFB8432A),
+    primary = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    onPrimary = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    primaryContainer = androidx.compose.ui.graphics.Color(0xFFE5E2DA),
+    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    inversePrimary = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    secondary = androidx.compose.ui.graphics.Color(0xFFD94E1F),
     onSecondary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-    secondaryContainer = androidx.compose.ui.graphics.Color(0xFFFBD9CF),
-    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFF3B0D02),
-    tertiary = androidx.compose.ui.graphics.Color(0xFF7A5100),
+    secondaryContainer = androidx.compose.ui.graphics.Color(0xFFF6DDD3),
+    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFF4A1707),
+    tertiary = androidx.compose.ui.graphics.Color(0xFF3B823E),
     onTertiary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-    tertiaryContainer = androidx.compose.ui.graphics.Color(0xFFFBE0B0),
-    onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFF2A1C00),
-    background = androidx.compose.ui.graphics.Color(0xFFF4EFE6),
-    onBackground = androidx.compose.ui.graphics.Color(0xFF1B1712),
-    surface = androidx.compose.ui.graphics.Color(0xFFFFFCF5),
-    onSurface = androidx.compose.ui.graphics.Color(0xFF1B1712),
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE8E0D4),
-    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF51483D),
-    surfaceTint = androidx.compose.ui.graphics.Color(0xFF0B331E),
-    inverseSurface = androidx.compose.ui.graphics.Color(0xFF332E27),
-    inverseOnSurface = androidx.compose.ui.graphics.Color(0xFFF7F1E4),
+    tertiaryContainer = androidx.compose.ui.graphics.Color(0xFFD8EBD9),
+    onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFF123314),
+    background = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    onBackground = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    surface = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    onSurface = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE5E2DA),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF6B6963),
+    surfaceTint = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    inverseSurface = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    inverseOnSurface = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
     error = androidx.compose.ui.graphics.Color(0xFFB3261E),
     onError = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-    errorContainer = androidx.compose.ui.graphics.Color(0xFFF9DEDC),
+    errorContainer = androidx.compose.ui.graphics.Color(0xFFF5DAD7),
     onErrorContainer = androidx.compose.ui.graphics.Color(0xFF410E0B),
-    outline = androidx.compose.ui.graphics.Color(0xFF776C60),
-    outlineVariant = androidx.compose.ui.graphics.Color(0xFFD4C9BA),
+    outline = androidx.compose.ui.graphics.Color(0xFF8A8780),
+    outlineVariant = androidx.compose.ui.graphics.Color(0xFFC5C3BE),
     scrim = androidx.compose.ui.graphics.Color(0xFF000000),
-    surfaceBright = androidx.compose.ui.graphics.Color(0xFFFFFDF8),
-    surfaceDim = androidx.compose.ui.graphics.Color(0xFFE7DED1),
-    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFFF7F0E4),
-    surfaceContainer = androidx.compose.ui.graphics.Color(0xFFF5EEE3),
-    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFFEFE6D9),
-    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFFE8DED1),
+    surfaceBright = androidx.compose.ui.graphics.Color(0xFFFAF9F6),
+    surfaceDim = androidx.compose.ui.graphics.Color(0xFFE5E2DA),
+    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFFFAF9F6),
+    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFFF8F6F1),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFFEFECE4),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFFE5E2DA),
+    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFFDCD8CE),
 )
 
-/** Baki's fixed Roast & Pine dark palette. */
+/** Baki's Braun ET66 Carbon dark palette. */
 val BakiDarkColors = darkColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFFA7E8BD),
-    onPrimary = androidx.compose.ui.graphics.Color(0xFF1B110B),
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFF2B4A36),
-    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFD7F7E2),
-    inversePrimary = androidx.compose.ui.graphics.Color(0xFF0B331E),
-    secondary = androidx.compose.ui.graphics.Color(0xFFFFB4A0),
-    onSecondary = androidx.compose.ui.graphics.Color(0xFF5A1808),
-    secondaryContainer = androidx.compose.ui.graphics.Color(0xFF7A2D18),
-    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFFFFDAD0),
-    tertiary = androidx.compose.ui.graphics.Color(0xFFF2C66D),
-    onTertiary = androidx.compose.ui.graphics.Color(0xFF3A2900),
-    tertiaryContainer = androidx.compose.ui.graphics.Color(0xFF564000),
-    onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFFFFE2A6),
-    background = androidx.compose.ui.graphics.Color(0xFF161210),
-    onBackground = androidx.compose.ui.graphics.Color(0xFFF2ECE4),
-    surface = androidx.compose.ui.graphics.Color(0xFF161210),
-    onSurface = androidx.compose.ui.graphics.Color(0xFFF2ECE4),
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF4B443B),
-    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD6CCC0),
-    surfaceTint = androidx.compose.ui.graphics.Color(0xFFA7E8BD),
-    inverseSurface = androidx.compose.ui.graphics.Color(0xFFF2ECE4),
-    inverseOnSurface = androidx.compose.ui.graphics.Color(0xFF332E27),
-    error = androidx.compose.ui.graphics.Color(0xFFFFB4AB),
+    primary = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    onPrimary = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    primaryContainer = androidx.compose.ui.graphics.Color(0xFF2A2A27),
+    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    inversePrimary = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    secondary = androidx.compose.ui.graphics.Color(0xFFFF6B2B),
+    onSecondary = androidx.compose.ui.graphics.Color(0xFF1A0A04),
+    secondaryContainer = androidx.compose.ui.graphics.Color(0xFF4A2111),
+    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFFFFD6C4),
+    tertiary = androidx.compose.ui.graphics.Color(0xFF56B85A),
+    onTertiary = androidx.compose.ui.graphics.Color(0xFF0A240C),
+    tertiaryContainer = androidx.compose.ui.graphics.Color(0xFF1E3A20),
+    onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFFCBEED0),
+    background = androidx.compose.ui.graphics.Color(0xFF0E0E0D),
+    onBackground = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    surface = androidx.compose.ui.graphics.Color(0xFF0E0E0D),
+    onSurface = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF2A2A27),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF9A9891),
+    surfaceTint = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    inverseSurface = androidx.compose.ui.graphics.Color(0xFFF0EDE5),
+    inverseOnSurface = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    error = androidx.compose.ui.graphics.Color(0xFFFF8A7A),
     onError = androidx.compose.ui.graphics.Color(0xFF690005),
-    errorContainer = androidx.compose.ui.graphics.Color(0xFF93000A),
+    errorContainer = androidx.compose.ui.graphics.Color(0xFF5C1A14),
     onErrorContainer = androidx.compose.ui.graphics.Color(0xFFFFDAD6),
-    outline = androidx.compose.ui.graphics.Color(0xFFA79A8B),
-    outlineVariant = androidx.compose.ui.graphics.Color(0xFF554D43),
+    outline = androidx.compose.ui.graphics.Color(0xFF6B6963),
+    outlineVariant = androidx.compose.ui.graphics.Color(0xFF3A3A38),
     scrim = androidx.compose.ui.graphics.Color(0xFF000000),
-    surfaceBright = androidx.compose.ui.graphics.Color(0xFF3E342B),
-    surfaceDim = androidx.compose.ui.graphics.Color(0xFF161210),
-    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFF0F0C09),
-    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF211B16),
-    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF26201A),
-    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF2A231D),
-    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFF352B23),
+    surfaceBright = androidx.compose.ui.graphics.Color(0xFF343430),
+    surfaceDim = androidx.compose.ui.graphics.Color(0xFF0E0E0D),
+    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFF090908),
+    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF1A1A18),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF21211E),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF2A2A27),
+    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFF343430),
 )
 
 /** High-contrast Oat & Pine variants. */

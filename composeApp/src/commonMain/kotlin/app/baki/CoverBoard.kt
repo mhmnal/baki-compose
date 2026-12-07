@@ -1,7 +1,10 @@
 package app.baki
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,29 +148,28 @@ fun BakiSeal(
             stampAlpha.animateTo(1f, BakiMotion.tweenSpec(BakiMotion.SealDelayMs))
         }
     }
-    val burstShape = MaterialShapes.SoftBurst.toShape()
-    Spacer(
-        modifier.size(28.dp).drawWithCache {
-            val inset = 3.dp.toPx()
-            val outerOutline = burstShape.createOutline(size, layoutDirection, this)
-            val innerSize = Size(
-                (size.width - inset * 2f).coerceAtLeast(0f),
-                (size.height - inset * 2f).coerceAtLeast(0f),
-            )
-            val innerOutline = burstShape.createOutline(innerSize, layoutDirection, this)
-            onDrawBehind {
+    // Braun physical signal LED inside a matte recessed ring; keeps M3E entrance & live breath physics.
+    Box(
+        modifier
+            .size(22.dp)
+            .graphicsLayer {
                 val s = sealScale.value * breath.value * stampScale.value
-                val a = (sealAlpha.value * stampAlpha.value).coerceIn(0f, 1f)
-                if (a <= 0f || s <= 0f) return@onDrawBehind
-                scale(scaleX = s, scaleY = s, pivot = center) {
-                    drawOutline(outerOutline, color = board.ink.copy(alpha = 0.30f * a))
-                    translate(left = inset, top = inset) {
-                        drawOutline(innerOutline, color = board.ink.copy(alpha = 0.90f * a))
-                    }
-                }
+                scaleX = s
+                scaleY = s
+                alpha = (sealAlpha.value * stampAlpha.value).coerceIn(0f, 1f)
             }
-        },
-    )
+            .clip(CircleShape)
+            .background(Color(0xFF1F1F1C))
+            .border(1.dp, Color(0xFF3A3A38), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(board.edge),
+        )
+    }
 }
 
 @Composable
@@ -205,41 +207,32 @@ private fun rememberHoverTilt(enabled: Boolean): Pair<Modifier, Offset> {
     return mod to smoothTilt
 }
 
-/** Cut-corner botanical print board with a crisp matte ink border. */
+/** Dieter Rams / Braun matte hardware chassis with calibrated bottom tick rail and single signal key. */
 @Composable
 fun BakiCoverBoard(
     modifier: Modifier = Modifier,
     bloom: BloomKind = BloomKind.TODAY,
     mood: BloomMood = BloomMood.NORMAL,
-    cut: Dp = 26.dp,
+    @Suppress("UNUSED_PARAMETER") cut: Dp = 26.dp,
     @Suppress("UNUSED_PARAMETER") edgeDp: Float = 6f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(bloom, mood)
-    val matteEdge = when {
-        mood == BloomMood.NEGATIVE && bloom != BloomKind.VAULT -> Color(0xFFD48868)
-        bloom == BloomKind.SPEND -> Color(0xFFD48868)
-        bloom == BloomKind.SHIFTS -> Color(0xFFCEAE5E)
-        bloom == BloomKind.VAULT -> Color(0xFFBE8076)
-        else -> Color(0xFF8CB95F)
-    }.copy(alpha = 0.55f)
-    val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
+    val shape = MaterialTheme.shapes.medium
     Box(modifier) {
-        val shape = CoverShape(cut)
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
                 .background(board.face)
-                .border(1.5.dp, matteEdge, shape)
-                .then(hoverMod),
+                .border(1.dp, Color(0xFF3A3A38), shape),
         ) {
-            CoverBloom(bloom, Modifier.matchParentSize(), mood = mood, hoverTilt = hoverTilt)
+            BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
             content()
         }
     }
 }
 
-/** Sleek horizontal Vault Prism masthead for desktop Overview without phone cut-corner or offset block. */
+/** Sleek horizontal Braun hardware masthead for desktop Overview. */
 @Composable
 fun VaultMastheadBoard(
     modifier: Modifier = Modifier,
@@ -247,18 +240,46 @@ fun VaultMastheadBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(BloomKind.VAULT, mood)
-    val shape = MastheadShape
-    val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
+    val shape = MaterialTheme.shapes.medium
     Box(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(board.face)
-            .border(1.5.dp, board.edge.copy(alpha = 0.55f), shape)
-            .then(hoverMod),
+            .border(1.dp, Color(0xFF3A3A38), shape),
     ) {
-        CoverBloom(BloomKind.VAULT, Modifier.matchParentSize(), mood = mood, hoverTilt = hoverTilt)
+        BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
         content()
+    }
+}
+
+@Composable
+private fun BraunScaleOverlay(signal: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val barW = 24.dp.toPx()
+        val barH = 3.dp.toPx()
+        val pad = 16.dp.toPx()
+        drawRect(
+            color = signal,
+            topLeft = Offset(pad, pad),
+            size = Size(barW, barH),
+        )
+        val step = 8.dp.toPx()
+        val baseY = size.height
+        var x = pad
+        var idx = 0
+        while (x < size.width - pad) {
+            val major = (idx % 4) == 0
+            val len = if (major) 6.dp.toPx() else 3.dp.toPx()
+            drawLine(
+                color = BraunTitanium.copy(alpha = if (major) 0.34f else 0.18f),
+                start = Offset(x, baseY - len),
+                end = Offset(x, baseY),
+                strokeWidth = 1.dp.toPx(),
+            )
+            x += step
+            idx++
+        }
     }
 }
 

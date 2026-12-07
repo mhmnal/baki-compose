@@ -1,5 +1,7 @@
 package app.baki
 
+import androidx.compose.foundation.border
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -244,54 +246,15 @@ private fun LiquidGlassNavBar(
     } else {
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
     }
-    val glassMod = if (backdrop != null && !reduced) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { CircleShape },
-            effects = {
-                colorControls(
-                    brightness = if (isDark) 0.03f else 0.02f,
-                    contrast = 1.04f,
-                    saturation = 1.25f,
-                )
-                lens(
-                    refractionHeight = 28.dp.toPx(),
-                    refractionAmount = 46.dp.toPx(),
-                    depthEffect = true,
-                    chromaticAberration = true,
-                )
-            },
-            onDrawSurface = {
-                drawRect(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.26f))
-            },
-        )
-    } else {
-        Modifier
-            .clip(CircleShape)
-            .background(if (isDark) scheme.surfaceContainerHigh.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.85f))
-    }
 
+    // Matte Braun hardware floating dock with M3E spring-driven sliding keycap
     Box(
         outerBase
             .height(60.dp)
             .onSizeChanged { barWidthPx = it.width.toFloat() }
-            .then(glassMod)
-            .then(
-                Modifier.drawBehind {
-                    val causticRim = androidx.compose.ui.graphics.Brush.linearGradient(
-                        0f to Color.White.copy(alpha = if (isDark) 0.45f else 0.92f),
-                        0.45f to Color.White.copy(alpha = if (isDark) 0.06f else 0.14f),
-                        1f to Color.White.copy(alpha = if (isDark) 0.24f else 0.55f),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    )
-                    drawRoundRect(
-                        brush = causticRim,
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                },
-            )
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant, CircleShape)
             .pointerInput(labels.size) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
@@ -319,12 +282,9 @@ private fun LiquidGlassNavBar(
                 )
             },
     ) {
-        // Sliding refractive liquid lens
+        // Sliding M3E spring-driven recessed Braun keycap
         BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
             val slotW = maxWidth / count
-            val lensGlass = Modifier
-                .clip(CircleShape)
-                .background(if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.42f))
             Box(
                 Modifier
                     .offset(x = slotW * lensPos)
@@ -334,36 +294,30 @@ private fun LiquidGlassNavBar(
                         scaleX = lensStretchX
                         scaleY = lensStretchY
                     }
-                    .then(lensGlass)
-                    .drawBehind {
-                        val causticLensRim = androidx.compose.ui.graphics.Brush.linearGradient(
-                            0f to Color.White.copy(alpha = if (isDark) 0.60f else 0.98f),
-                            0.45f to Color.White.copy(alpha = if (isDark) 0.08f else 0.16f),
-                            1f to Color.White.copy(alpha = if (isDark) 0.32f else 0.65f),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height),
-                        )
-                        drawRoundRect(
-                            brush = causticLensRim,
-                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                            style = Stroke(width = 1.2.dp.toPx()),
-                        )
-                    },
+                    .clip(CircleShape)
+                    .background(scheme.surfaceContainerHigh)
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), CircleShape),
             )
         }
 
-        // Fixed-slot tabs above the liquid lens
+        // Fixed-slot tabs above the recessed keycap
         val fontScale = LocalDensity.current.fontScale
         Row(Modifier.fillMaxSize().padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             labels.forEachIndexed { i, label ->
                 val isSelected = selected == i
                 val interactionSource = remember { MutableInteractionSource() }
                 val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.08f else 1f,
+                    targetValue = if (isSelected) 1.06f else 1f,
                     animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
                     label = "glassIconScale-$i",
                 )
-                val tint = if (isSelected) scheme.primary else scheme.onSurface.copy(alpha = 0.72f)
+                val tint = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant
+                val signalDot = when (i) {
+                    0 -> if (isDark) BraunSignalGreenDark else BraunSignalGreen
+                    1, 2 -> if (isDark) BraunSignalVermilionDark else BraunSignalVermilion
+                    4 -> BraunSignalYellow
+                    else -> scheme.onSurface
+                }
                 Column(
                     Modifier
                         .weight(1f)
@@ -382,7 +336,7 @@ private fun LiquidGlassNavBar(
                         icons[i],
                         contentDescription = null,
                         tint = tint,
-                        modifier = Modifier.size(20.dp).graphicsLayer {
+                        modifier = Modifier.size(19.dp).graphicsLayer {
                             scaleX = iconScale
                             scaleY = iconScale
                         },
@@ -399,6 +353,10 @@ private fun LiquidGlassNavBar(
                             letterSpacing = 0.1.sp,
                         ),
                     )
+                    if (isSelected) {
+                        Spacer(Modifier.height(2.dp))
+                        Box(Modifier.size(4.dp).clip(CircleShape).background(signalDot))
+                    }
                 }
             }
         }
@@ -499,26 +457,26 @@ fun BakiMorphFab(
         label = "morphFabRotation",
     )
     val containerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.surfaceContainerHighest else scheme.primary,
+        targetValue = if (open) scheme.surfaceContainerHighest else BraunSignalYellow,
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabBg",
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.onSurface else scheme.onPrimary,
+        targetValue = if (open) scheme.onSurface else BraunCarbon,
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
     )
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = rememberM3eFabShape(open),
+        shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (open) scheme.outlineVariant.copy(alpha = 0.45f) else scheme.onPrimary.copy(alpha = 0.14f),
+            if (open) scheme.outlineVariant else BraunCarbon.copy(alpha = 0.24f),
         ),
         modifier = modifier
             .size(56.dp)
