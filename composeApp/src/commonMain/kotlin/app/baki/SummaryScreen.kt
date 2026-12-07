@@ -1218,13 +1218,14 @@ private fun WhereItWent(
 @Composable
 internal fun FundsSection(repo: BakiRepo, funds: Funds, onManage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+    Column(Modifier.fillMaxWidth()) {
         FundRow("Fuel", "fuel", funds.fuel, repo.store.settings.reserveTargets["fuel"] ?: 0.0, scheme) { onManage("fuel") }
-        Spacer(Modifier.height(Space.s))
+        Spacer(Modifier.height(Space.m))
+        androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+        Spacer(Modifier.height(Space.m))
         FundRow("Wear & tear", "wear", funds.wear, repo.store.settings.reserveTargets["wear"] ?: 0.0, scheme) { onManage("wear") }
-        Spacer(Modifier.height(Space.xs))
-        Text("rolling reserve · top-ups are virtual allocations from cash", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(Space.xs))
+        Spacer(Modifier.height(Space.s))
+        Text("rolling reserve · top-ups are virtual allocations from cash", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -1245,7 +1246,11 @@ private fun FundRow(
         if (stack) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = scheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = Space.xs)) {
+                TextButton(
+                    onClick = onManage,
+                    contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 36.dp),
+                ) {
                     Text("Manage", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 }
             }
@@ -1255,7 +1260,11 @@ private fun FundRow(
                 Text(label, color = scheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                 Text("RM ${rm(fund.balance)}", color = if (fund.balance >= 0) scheme.onSurface else scheme.error, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 Spacer(Modifier.width(Space.xs))
-                TextButton(onClick = onManage, contentPadding = PaddingValues(horizontal = Space.xs)) {
+                TextButton(
+                    onClick = onManage,
+                    contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 36.dp),
+                ) {
                     Text("Manage", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 }
             }
