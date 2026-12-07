@@ -81,6 +81,21 @@ object Bills {
             .sortedByDescending { it.date }
     }
 
+    /**
+     * All unlinked expenses in [period], with category/amount matches ranked first so variable bills
+     * (e.g. a phone bill lower than its default) can still be linked cleanly.
+     */
+    fun unlinkedExpensesInPeriod(store: Store, bill: Bill, period: String): List<Entry> {
+        val linked = store.billPayments.filter { it.active }.map { it.entryId }.toSet()
+        val month = if (bill.cadence == "annual") period.take(4) else period.take(7)
+        return store.entries
+            .filter { it.type != "income" && it.id !in linked && it.date.startsWith(month) }
+            .sortedWith(
+                compareByDescending<Entry> { it.amount == bill.amount || it.cat == bill.category }
+                    .thenByDescending { it.date },
+            )
+    }
+
     /** One payment, resolved against its bill and expense, newest first, for the history list. */
     data class PaymentView(
         val billId: String,

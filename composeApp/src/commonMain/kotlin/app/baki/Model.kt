@@ -194,6 +194,10 @@ data class Settings(
     val goals: List<SavingsGoal> = emptyList(),
     /** Optional ISO date baseline for Fuel & Wear reserves; ignores older history. */
     val reserveBaseOn: String? = null,
+    /** Optional offset in cents so Plan's Safe to Spend aligns with real-world cash on hand. */
+    val cashOffsetCents: Long = 0L,
+    /** ISO date when cashOffsetCents was last anchored, or null when unanchored. */
+    val cashAnchoredOn: String? = null,
 )
 
 @Serializable

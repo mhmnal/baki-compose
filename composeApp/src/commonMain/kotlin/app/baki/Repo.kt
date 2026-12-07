@@ -424,9 +424,18 @@ class BakiRepo(
     }
 
     /** Pays one bill for a period: an expense entry dated today plus the link that marks it covered. */
-    suspend fun payBill(billId: String, period: String, date: String = todayIso(), note: String = ""): Boolean {
-        val ok = mutex.withLock { payBillLocked(billId, period, date, note) }
-        if (ok) pushInBackground()
+    suspend fun payBill(
+        billId: String,
+        period: String,
+        date: String = todayIso(),
+        note: String = "",
+        amountCents: Long? = null,
+    ): Boolean {
+        val ok = mutex.withLock { payBillLocked(billId, period, date, note, amountCents) }
+        if (ok) {
+            ActionFeedback.show("Bill marked paid")
+            pushInBackground()
+        }
         return ok
     }
 
@@ -556,19 +565,26 @@ class BakiRepo(
         true
     }
 
-    private suspend fun payBillLocked(billId: String, period: String, date: String, note: String): Boolean {
+    private suspend fun payBillLocked(
+        billId: String,
+        period: String,
+        date: String,
+        note: String,
+        amountCents: Long? = null,
+    ): Boolean {
         if (config.allowWrites.not()) return false
         val bill = store.bills.firstOrNull { it.id == billId } ?: return false
         // Only an ACTIVE link blocks a new payment. An unlinked/undone row stays in the store
         // as a sync tombstone; it must not make the bill permanently unpayable.
         if (store.billPayments.any { it.active && it.billId == billId && it.period == period }) return false
+        val actualAmount = amountCents?.takeIf { it > 0L } ?: bill.amount
         val now = nowIso()
         val entry = Entry(
             id = newId("e"), date = date, type = "expense", cat = bill.category,
-            amount = bill.amount, note = note.ifBlank { "${bill.name} · $period" },
+            amount = actualAmount, note = note.ifBlank { "${bill.name} · $period" },
             updated = now, loggedAt = now,
         )
-        val payment = BillPayment(billId, period, bill.amount, entry.id, date, now)
+        val payment = BillPayment(billId, period, actualAmount, entry.id, date, now)
         val existing = store.billPayments.any { it.billId == billId && it.period == period }
         store = store.copy(
             entries = store.entries + entry,
@@ -1557,6 +1573,32 @@ class BakiRepo(
         }
         if (ok) {
             ActionFeedback.show(if (date.isNullOrBlank()) "Reserve baseline cleared" else "Reserves reset from $date")
+            pushInBackground()
+        }
+    }
+
+    /** Align Plan's Safe to Spend with real-world cash on hand without creating fake ledger entries. */
+    suspend fun setCashAnchor(actualCashCents: Long?, date: String = todayIso()) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            val (offset, anchoredOn) = if (actualCashCents == null) {
+                0L to null
+            } else {
+                val rawCash = cashTruth(store, null).cashNet
+                (actualCashCents - rawCash) to date
+            }
+            store = store.copy(
+                settings = store.settings.copy(
+                    cashOffsetCents = offset,
+                    cashAnchoredOn = anchoredOn,
+                ),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show(if (actualCashCents == null) "Cash anchor cleared" else "Cash synced to RM ${rm(actualCashCents)}")
             pushInBackground()
         }
     }

@@ -107,6 +107,16 @@ fun mergeStores(
                 setAsidePercent = if (remoteIsNewer) b.settings.setAsidePercent else if (b.settings.setAsidePercent > 0) b.settings.setAsidePercent else a.settings.setAsidePercent,
                 goals = if (remoteIsNewer) b.settings.goals.ifEmpty { a.settings.goals } else a.settings.goals.ifEmpty { b.settings.goals },
                 reserveBaseOn = if (remoteIsNewer) (b.settings.reserveBaseOn ?: a.settings.reserveBaseOn) else (a.settings.reserveBaseOn ?: b.settings.reserveBaseOn),
+                cashOffsetCents = if (remoteIsNewer) {
+                    if (b.settings.cashAnchoredOn != null) b.settings.cashOffsetCents else a.settings.cashOffsetCents
+                } else {
+                    if (a.settings.cashAnchoredOn != null) a.settings.cashOffsetCents else b.settings.cashOffsetCents
+                },
+                cashAnchoredOn = if (remoteIsNewer) {
+                    b.settings.cashAnchoredOn ?: a.settings.cashAnchoredOn
+                } else {
+                    a.settings.cashAnchoredOn ?: b.settings.cashAnchoredOn
+                },
             )
         },
         // bills merge by id (newest wins); a payment is unique per bill+period
