@@ -94,10 +94,10 @@ half4 main(float2 fc) {
             midCol = float3(0.243, 0.361, 0.267);
             stippleCol = float3(0.949, 0.808, 0.447);
         } else if (uKind >= 2.5 && uKind < 3.5) {
-            // LIVE: Deep pine + vibrant lime
-            baseCol = float3(0.055, 0.184, 0.122);
-            midCol = float3(0.137, 0.392, 0.239);
-            stippleCol = float3(0.780, 0.950, 0.540);
+            // LIVE: Warm carbon charcoal + quiet brushed-titanium stipple
+            baseCol = float3(0.047, 0.043, 0.039);
+            midCol = float3(0.102, 0.094, 0.086);
+            stippleCol = float3(0.620, 0.596, 0.557);
         } else {
             // TODAY & STRIP: Pine + lime
             baseCol = float3(0.063, 0.204, 0.133);

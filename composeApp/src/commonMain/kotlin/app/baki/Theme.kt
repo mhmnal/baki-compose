@@ -137,6 +137,13 @@ private val PetrolBloom = BakiBloom(
     core = hex(0xFFFCF9E8),
 )
 
+private val MidnightLiveBloom = BakiBloom(
+    a = hex(0xFFFF6B2B),
+    b = hex(0xFF1F1C19),
+    c = hex(0xFF9E988E),
+    core = hex(0xFFF6F0E4),
+)
+
 private val AmberPausedBloom = BakiBloom(
     a = hex(0xFFEBC86E),
     b = hex(0xFF5E4A24),
@@ -164,6 +171,7 @@ fun boardFor(kind: BloomKind, mood: BloomMood = BloomMood.NORMAL): BakiBoardColo
     mood == BloomMood.NEGATIVE -> BakiBoardColors(hex(0xFF150B09), BakiCoverInk, hex(0xFFE88A6B), CopperBloom)
     kind == BloomKind.SPEND -> BakiBoardColors(hex(0xFF150A07), BakiCoverInk, hex(0xFFF49C74), CopperBloom)
     kind == BloomKind.SHIFTS -> BakiBoardColors(hex(0xFF051216), BakiCoverInk, hex(0xFF6AE8D5), PetrolBloom)
+    kind == BloomKind.LIVE -> BakiBoardColors(hex(0xFF0C0B0A), BakiCoverInk, hex(0xFFFF6B2B), MidnightLiveBloom)
     kind == BloomKind.VAULT -> BakiBoardColors(hex(0xFF080716), BakiCoverInk, hex(0xFFE5B3FF), VaultBloom)
     mood == BloomMood.TARGET_HIT -> BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFF2EA6B), OatBloom)
     else -> BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom)

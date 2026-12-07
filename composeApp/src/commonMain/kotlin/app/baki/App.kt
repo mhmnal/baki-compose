@@ -1509,130 +1509,143 @@ fun LiveCard(
 
     val liveMood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL
     val board = boardFor(BloomKind.LIVE, liveMood)
-    val liveAccent = board.edge
-    val inkMuted = board.ink.copy(alpha = 0.78f)
+    val titanium = Color(0xFF9E988E)
+    val signalColor = if (onBreak) Color(0xFFEBC86E) else Color(0xFFFF6B2B)
+    val inkMuted = board.ink.copy(alpha = 0.72f)
     val reducedMotion = LocalReducedMotion.current
-    val animAccent by animateColorAsState(
-        targetValue = liveAccent,
-        animationSpec = BakiMotion.tweenOrSnap(220),
-        label = "liveAccent",
+    val animLeadAccent by animateColorAsState(
+        targetValue = signalColor,
+        animationSpec = BakiMotion.tweenOrSnap(350),
+        label = "liveLeadAccent",
     )
 
     Column(Modifier.fillMaxWidth()) {
-        // ---- Top Hero: Cover board with kinetic road track & calm legibility scrim ----
-        BakiCoverBoard(
+        // ---- Top Hero: Dieter Rams / Braun Matte Instrument Surface (flower-free, zero glow) ----
+        val cockpitShape = RoundedCornerShape(14.dp)
+        val cockpitBg = if (onBreak) Color(0xFF171410) else Color(0xFF11100F)
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            bloom = BloomKind.LIVE,
-            mood = liveMood,
-            cut = 18.dp,
-            edgeDp = 4f,
+            shape = cockpitShape,
+            color = cockpitBg,
+            border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF07110B).copy(alpha = 0.28f),
-                                Color(0xFF07110B).copy(alpha = 0.62f),
+            Column(Modifier.fillMaxWidth().padding(Space.l)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val pulseTransition = rememberInfiniteTransition(label = "liveDotPulse")
+                    val pulse by if (!onBreak && !reducedMotion) {
+                        pulseTransition.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 1f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(1600, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart,
                             ),
-                        ),
-                    ),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(Space.l)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val pulseTransition = rememberInfiniteTransition(label = "liveDotPulse")
-                        val pulse by if (!onBreak && !reducedMotion) {
-                            pulseTransition.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 1f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(1600, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Restart,
-                                ),
-                                label = "liveDotScale",
-                            )
-                        } else {
-                            remember { mutableFloatStateOf(0f) }
-                        }
+                            label = "liveDotScale",
+                        )
+                    } else {
+                        remember { mutableFloatStateOf(0f) }
+                    }
 
-                        Surface(shape = RoundedCornerShape(50), color = animAccent.copy(alpha = 0.22f)) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
-                                    if (!onBreak && !reducedMotion) {
-                                        Box(
-                                            Modifier
-                                                .size(12.dp)
-                                                .scale(0.8f + pulse * 0.9f)
-                                                .clip(CircleShape)
-                                                .background(animAccent.copy(alpha = (1f - pulse) * 0.45f)),
-                                        )
-                                    }
-                                    Box(Modifier.size(8.dp).clip(CircleShape).background(animAccent))
-                                }
-                                AnimatedContent(
-                                    targetState = onBreak,
-                                    transitionSpec = {
-                                        if (reducedMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                                        else (fadeIn(tween(150)) + slideInVertically(tween(150)) { it / 3 })
-                                            .togetherWith(fadeOut(tween(110)))
-                                    },
-                                    label = "liveBadge",
-                                ) { pausedNow ->
-                                    Text(
-                                        if (pausedNow) "PAUSED" else "LIVE",
-                                        color = animAccent,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xFF1B1917),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+                                if (!onBreak && !reducedMotion) {
+                                    Box(
+                                        Modifier
+                                            .size(12.dp)
+                                            .scale(0.8f + pulse * 0.9f)
+                                            .clip(CircleShape)
+                                            .background(animLeadAccent.copy(alpha = (1f - pulse) * 0.45f)),
                                     )
                                 }
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(animLeadAccent))
                             }
-                        }
-
-                        Spacer(Modifier.weight(1f))
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                liveClock(worked),
-                                color = board.ink,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                            )
-                            Text(
-                                "since ${startClock(live.start)}",
-                                color = inkMuted,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
+                            AnimatedContent(
+                                targetState = onBreak,
+                                transitionSpec = {
+                                    if (reducedMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                                    else (fadeIn(tween(150)) + slideInVertically(tween(150)) { it / 3 })
+                                        .togetherWith(fadeOut(tween(110)))
+                                },
+                                label = "liveBadge",
+                            ) { pausedNow ->
+                                Text(
+                                    if (pausedNow) "PAUSED" else "LIVE",
+                                    color = board.ink,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
                         }
                     }
 
-                    Spacer(Modifier.height(Space.m))
-                    Text("NET SO FAR", color = inkMuted, style = MaterialTheme.typography.labelSmall)
-                    RollingMoneyText(
-                        cents = netCents,
-                        color = if (net < 0) Color(0xFFFFB4AB) else board.ink,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontWeight = FontWeight.Black,
+                    Spacer(Modifier.weight(1f))
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            liveClock(worked),
+                            color = board.ink,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                        Text(
+                            "since ${startClock(live.start)}",
+                            color = inkMuted,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(Space.m))
+                HorizontalDivider(color = titanium.copy(alpha = 0.16f))
+                Spacer(Modifier.height(Space.m))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("NET SO FAR", color = inkMuted, style = MaterialTheme.typography.labelSmall)
+                        RollingMoneyText(
+                            cents = netCents,
+                            color = if (net < 0) Color(0xFFFFB4AB) else board.ink,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontWeight = FontWeight.Black,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                    }
+                    Text(
+                        "${"%.1f".format(live.km)} km",
+                        color = animLeadAccent,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum",
                         ),
-                    )
-                    Spacer(Modifier.height(Space.m))
-                    LiveRoadTrack(
-                        active = !onBreak,
-                        accent = animAccent,
-                        ink = board.ink,
-                        reducedMotion = reducedMotion,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
+                Spacer(Modifier.height(Space.s))
+                LiveRoadTrack(
+                    active = !onBreak,
+                    trailAccent = titanium,
+                    leadAccent = animLeadAccent,
+                    ink = board.ink,
+                    reducedMotion = reducedMotion,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
@@ -1841,7 +1854,8 @@ fun LiveCard(
 @Composable
 private fun LiveRoadTrack(
     active: Boolean,
-    accent: Color,
+    trailAccent: Color,
+    leadAccent: Color,
     ink: Color,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
@@ -1867,25 +1881,45 @@ private fun LiveRoadTrack(
         }
     }
 
-    Canvas(modifier.height(20.dp)) {
-        val cy = size.height / 2f
+    Canvas(modifier.height(28.dp)) {
+        val cy = size.height * 0.42f
         val dashW = 18.dp.toPx()
         val gap = 16.dp.toPx()
         val period = dashW + gap
-        val dashH = 3.dp.toPx()
+        val dashH = 2.5.dp.toPx()
         val offsetPx = (phase / 34f) * period
 
-        // Calm road horizon line
+        // Calibrated Braun scale ticks along the lower rail (every 4th tick taller)
+        val tickStep = period / 4f
+        val tickAlpha = if (active) 0.42f else 0.18f
+        var tickIdx = 0
+        var tx = -(offsetPx % tickStep)
+        while (tx < size.width) {
+            if (tx >= 0f) {
+                val major = (tickIdx % 4) == 0
+                val tickLen = if (major) 6.dp.toPx() else 3.5.dp.toPx()
+                drawLine(
+                    color = trailAccent.copy(alpha = tickAlpha),
+                    start = Offset(tx, cy + 5.dp.toPx()),
+                    end = Offset(tx, cy + 5.dp.toPx() + tickLen),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+            tx += tickStep
+            tickIdx++
+        }
+
+        // Crisp baseline rule
         drawLine(
-            color = ink.copy(alpha = 0.16f),
+            color = trailAccent.copy(alpha = 0.22f),
             start = Offset(0f, cy),
             end = Offset(size.width, cy),
-            strokeWidth = 1.5.dp.toPx(),
+            strokeWidth = 1.dp.toPx(),
         )
 
-        // Scrolling highway dashes moving right-to-left
+        // Scrolling brushed-titanium dashes
         var x = -offsetPx
-        val dashColor = accent.copy(alpha = if (active) 0.78f else 0.32f)
+        val dashColor = trailAccent.copy(alpha = if (active) 0.78f else 0.30f)
         while (x < size.width) {
             val drawStart = x.coerceAtLeast(0f)
             val drawEnd = (x + dashW).coerceAtMost(size.width)
@@ -1900,17 +1934,19 @@ private fun LiveRoadTrack(
             x += period
         }
 
-        // Leading kinetic beacon
-        val beaconX = size.width * 0.78f
-        drawCircle(
-            color = accent.copy(alpha = if (active) 0.24f else 0.12f),
-            radius = 7.dp.toPx(),
-            center = Offset(beaconX, cy),
+        // Razor-sharp Braun Signal Vermilion vernier needle (zero blurry halo)
+        val needleX = size.width * 0.78f
+        drawLine(
+            color = leadAccent,
+            start = Offset(needleX, cy - 6.dp.toPx()),
+            end = Offset(needleX, cy + 10.dp.toPx()),
+            strokeWidth = 2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
         drawCircle(
-            color = accent,
+            color = leadAccent,
             radius = 3.5.dp.toPx(),
-            center = Offset(beaconX, cy),
+            center = Offset(needleX, cy),
         )
     }
 }

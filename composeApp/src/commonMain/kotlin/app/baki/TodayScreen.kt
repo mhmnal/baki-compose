@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -174,8 +175,11 @@ fun TodayScreen(
                 val reduced = LocalReducedMotion.current
                 val targetHours = shifts.sumOf { it.hours }
                 val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
+                val liveActive = live != null && day == today
+                val livePaused = liveActive && isPaused(live!!)
                 val heroMood = when {
                     t.net < 0L -> BloomMood.NEGATIVE
+                    livePaused -> BloomMood.PAUSED
                     targetCents > 0L && operating.net >= targetCents -> BloomMood.TARGET_HIT
                     else -> BloomMood.NORMAL
                 }
@@ -184,7 +188,7 @@ fun TodayScreen(
                     reducedMotion = reduced,
                     largeText = largeText,
                     description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                    live = live != null && day == today,
+                    live = liveActive,
                     stampKey = stampKey,
                     mood = heroMood,
                 )
@@ -800,7 +804,21 @@ private fun TodayCover(
 ) {
     val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = BloomKind.TODAY, mood = mood) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = if (live) BloomKind.LIVE else BloomKind.TODAY, mood = mood) {
+            if (live) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF0C0B0A).copy(alpha = 0.36f),
+                                    Color(0xFF0C0B0A).copy(alpha = 0.68f),
+                                ),
+                            ),
+                        ),
+                )
+            }
             HeroAmount(
                 cents = cents, reducedMotion = reducedMotion,
                 fontFamily = archivoVariableFontFamily(800, 75f),
