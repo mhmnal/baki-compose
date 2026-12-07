@@ -1,7 +1,9 @@
 package app.baki
 
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PhaseThreeDataTest {
@@ -87,5 +89,75 @@ class PhaseThreeDataTest {
         val merged = mergeStores(local, remote)
         assertEquals(listOf(goal), merged.settings.goals)
         assertEquals("2026-12-07", merged.settings.reserveBaseOn)
+    }
+
+    @Test
+    fun cashAnchorSurvivesMergeEvenWhenRemoteIsNewerWithoutAnchor() {
+        val local = Store(
+            updatedAt = "2026-12-07T01:00:00Z",
+            settings = Settings(cashOffsetCents = -30_000L, cashAnchoredOn = "2026-12-07"),
+        )
+        val remote = Store(
+            updatedAt = "2026-12-07T02:00:00Z",
+            settings = Settings(),
+        )
+        val merged = mergeStores(local, remote)
+        assertEquals(-30_000L, merged.settings.cashOffsetCents)
+        assertEquals("2026-12-07", merged.settings.cashAnchoredOn)
+    }
+
+    @Test
+    fun unlinkedExpensesInPeriodRanksMatchesFirstAndIncludesOtherCategories() {
+        val bill = Bill(id = "b1", name = "CelcomDigi", amount = 10_000L, category = "phone")
+        val matchCat = Entry(id = "e1", date = "2026-12-05", type = "expense", cat = "phone", amount = 8_500L)
+        val otherCat = Entry(id = "e2", date = "2026-12-06", type = "expense", cat = "other", amount = 8_500L)
+        val alreadyLinked = Entry(id = "e3", date = "2026-12-07", type = "expense", cat = "phone", amount = 10_000L)
+        val store = Store(
+            bills = listOf(bill),
+            entries = listOf(otherCat, matchCat, alreadyLinked),
+            billPayments = listOf(BillPayment(billId = "b2", period = "2026-12", amount = 10_000L, entryId = "e3", paidAt = "2026-12-07")),
+        )
+        val ranked = Bills.unlinkedExpensesInPeriod(store, bill, "2026-12")
+        assertEquals(listOf("e1", "e2"), ranked.map { it.id })
+    }
+
+    @Test
+    fun payBillWithCustomAmountCreatesMatchingExpenseAndPayment() = runBlocking {
+        val bill = Bill(id = "celcom", name = "CelcomDigi", amount = 10_000L, category = "phone")
+        val repo = inMemoryRepo(Store(bills = listOf(bill)))
+        val ok = repo.payBill("celcom", "2026-12", date = "2026-12-07", amountCents = 8_500L)
+        assertTrue(ok)
+        assertTrue(Bills.isCovered(repo.store, bill, "2026-12"))
+        assertEquals(8_500L, Bills.payment(repo.store, bill, "2026-12")?.amount)
+        assertEquals(8_500L, repo.store.entries.single().amount)
+    }
+
+    @Test
+    fun setCashAnchorComputesOffsetAndClearsCleanly() = runBlocking {
+        val repo = inMemoryRepo(
+            Store(entries = listOf(Entry(id = "inc", date = "2026-12-01", type = "income", cat = "other", amount = 91_700L))),
+        )
+        repo.setCashAnchor(61_700L, date = "2026-12-07")
+        assertEquals(-30_000L, repo.store.settings.cashOffsetCents)
+        assertEquals("2026-12-07", repo.store.settings.cashAnchoredOn)
+        repo.setCashAnchor(null)
+        assertEquals(0L, repo.store.settings.cashOffsetCents)
+        assertNull(repo.store.settings.cashAnchoredOn)
+    }
+
+    private fun inMemoryRepo(seed: Store): BakiRepo {
+        val storage = object : LedgerStorage {
+            private var current = seed
+            override fun loadWithOperations(log: OperationLog): Store = current
+            override fun save(store: Store, markDirty: Boolean, recordOutbox: Boolean) {
+                current = store
+            }
+            override fun path(): String = "memory"
+            override fun exportJson(): String? = null
+        }
+        return BakiRepo(
+            initial = ClientConfig(serverUrl = "http://127.0.0.1:1", allowWrites = true),
+            customStorage = storage,
+        )
     }
 }
