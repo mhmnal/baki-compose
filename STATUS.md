@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.120.0 (2026-12-08)
+
+| | |
+|---|---|
+| Version | **0.120.0** |
+| versionCode | **326** |
+| APK | `dist/baki-compose-0.120.0.apk` · R8 · **8.11 MB** (`8,106,977` bytes) |
+| SHA-256 | `11e410da8cf8777ded0adb9a3700d6ae9738eafd9bf7cfdfd8a1eb4e8d73cc79` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.120.0 R8 installed** (code 326); AGSL active; idle 0 frames |
+| Desktop | **0.120.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Dieter Rams matte Warm Carbon live cockpit.
+- Calibrated vernier live road track and dynamic live hero.
+- Updated live Today golden.
+
 ## Release — 0.119.0 (2026-12-08)
+
 
 | | |
 |---|---|
