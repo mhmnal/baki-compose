@@ -96,7 +96,7 @@ class UiContractTest {
         try {
             setContent { BakiTheme("light") { App(app()) } }
             waitForIdle()
-            onNodeWithTag("nav-More").performClick()
+            onNodeWithTag("header-settings").performClick()
             waitForIdle()
             val choices = onAllNodesWithTag("baki-choice", useUnmergedTree = true)
             choices.fetchSemanticsNodes().forEachIndexed { index, _ ->
