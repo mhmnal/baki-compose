@@ -62,7 +62,7 @@ fun PlanScreen(
     val allTimeCash = remember(store) { cashTruth(store, null) }
     val funds = remember(store, month) { fundStats(store, month) }
     val caps = remember(store, month) { budgetUsage(store, month) }
-    val bills = remember(store.bills) { store.bills.sortedBy { it.dueDay ?: 99 } }
+    val bills = remember(store, month) { Bills.due(store, month).sortedBy { it.dueDay ?: 99 } }
     val goals = store.settings.goals
 
     val unpaidBillsCents = remember(store, bills, month) {
@@ -505,4 +505,8 @@ private fun GoalDialog(
 }
 
 private fun parseRmCents(raw: String): Long? =
-    raw.trim().toDoubleOrNull()?.let { kotlin.math.round(it * 100.0).toLong() }
+    raw.replace("RM", "", ignoreCase = true)
+        .replace(",", "")
+        .trim()
+        .toDoubleOrNull()
+        ?.let { kotlin.math.round(it * 100.0).toLong() }

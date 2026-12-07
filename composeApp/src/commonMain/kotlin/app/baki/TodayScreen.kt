@@ -199,10 +199,10 @@ fun TodayScreen(
                     val thisMonth = today.take(7)
                     val dueSoon = remember(store, thisMonth, todayDom) {
                         if (todayDom == null) null
-                        else store.bills.mapNotNull { b ->
+                        else Bills.unpaid(store, thisMonth).mapNotNull { b ->
                             val d = b.dueDay ?: return@mapNotNull null
                             val diff = d - todayDom
-                            if (diff in 0..5 && !Bills.isCovered(store, b, Bills.periodOf(b, thisMonth))) b to diff else null
+                            if (diff in 0..5) b to diff else null
                         }.minByOrNull { it.second }
                     }
                     dueSoon?.let { (bill, daysLeft) ->
