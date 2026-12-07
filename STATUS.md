@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.115.0 (2026-12-07)
+
+| | |
+|---|---|
+| Version | **0.115.0** |
+| versionCode | **322** |
+| APK | `dist/baki-compose-0.115.0.apk` · R8 · **8.09 MB** (`8,090,593` bytes) |
+| SHA-256 | `9240016ee0b0075c15adda5004633d68b5ceb7b07f89a84c005859b1c087d725` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **274 tests, 0 failures** |
+| Phone | **0.115.0 R8 installed** (code 322); AGSL active; Plan tab checked |
+| Desktop | **0.115.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Added Plan tab with Safe to Spend, Savings Goals, Bills, and Reserves & Caps.
+- Moved More to the top-right Settings gear; Plan is the fifth phone tab.
+- Added reserve baseline date and zero-fund reset.
+- Added 1-tap Split shift action and Today upcoming-bill pill.
+- Desktop Overview shows Safe to Spend and Savings Goals.
+- Reduce motion bypasses the Liquid Glass refraction shader.
+
 ## Release — 0.113.0 (2026-12-07)
+
 
 | | |
 |---|---|
