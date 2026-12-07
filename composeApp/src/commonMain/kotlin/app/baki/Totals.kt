@@ -124,8 +124,9 @@ fun fundStats(store: Store, month: String? = null): Funds {
     var wearAcc = 0.0
     var monthFuelAcc = 0.0
     var monthWearAcc = 0.0
-    // The reserve is as-of the selected month: browsing October must not pull in November.
-    fun throughSelected(date: String) = month == null || date.take(7) <= month
+    val base = store.settings.reserveBaseOn
+    // The reserve is as-of the selected month and optional baseline date.
+    fun throughSelected(date: String) = (month == null || date.take(7) <= month) && (base == null || date >= base)
     for (s in store.shifts) {
         if (!throughSelected(s.date)) continue
         val m = shiftMetrics(s, cfg)

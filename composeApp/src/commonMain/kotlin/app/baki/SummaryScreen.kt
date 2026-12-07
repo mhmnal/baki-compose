@@ -1416,6 +1416,51 @@ internal fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )
         }
+        val baseDate = repo.store.settings.reserveBaseOn
+        val currentBalanceCents = remember(repo.store, fund) {
+            val f = fundStats(repo.store, null)
+            ((if (fund == "fuel") f.fuel.balance else f.wear.balance) * 100.0).roundToLong()
+        }
+        Text(
+            baseDate?.let { "Counting shifts & receipts from $it" } ?: "Counting all history (no baseline set)",
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            TextButton(
+                enabled = canWrite,
+                onClick = {
+                    val today = todayIso()
+                    scope.launch {
+                        repo.setReserveBaseline(today)
+                        status = "Reserves counting from $today"
+                    }
+                },
+            ) { Text("Start from today") }
+            if (baseDate != null) {
+                TextButton(
+                    enabled = canWrite,
+                    onClick = {
+                        scope.launch {
+                            repo.setReserveBaseline(null)
+                            status = "Baseline cleared"
+                        }
+                    },
+                ) { Text("Clear") }
+            }
+            if (currentBalanceCents < 0L) {
+                TextButton(
+                    enabled = canWrite,
+                    onClick = {
+                        val offset = -currentBalanceCents
+                        scope.launch {
+                            val ok = repo.addReserveTxn(fund, offset, "Baseline reset")
+                            status = if (ok) "Zeroed RM ${rm(offset)}" else "Could not reset"
+                        }
+                    },
+                ) { Text("Zero fund", color = if (canWrite) scheme.tertiary else scheme.onSurfaceVariant) }
+            }
+        }
         if (status.isNotEmpty()) Text(status, color = scheme.primary, style = MaterialTheme.typography.bodyMedium)
         if (txns.isNotEmpty()) {
             Text("RECENT MOVEMENTS", color = scheme.onSurfaceVariant, letterSpacing = 1.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))

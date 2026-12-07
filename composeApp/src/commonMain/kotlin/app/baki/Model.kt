@@ -192,6 +192,8 @@ data class Settings(
     val setAsidePercent: Int = 0,
     /** Forward savings goals (e.g. car buffer, phone fund); planning only. */
     val goals: List<SavingsGoal> = emptyList(),
+    /** Optional ISO date baseline for Fuel & Wear reserves; ignores older history. */
+    val reserveBaseOn: String? = null,
 )
 
 @Serializable
