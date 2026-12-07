@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.119.0 (2026-12-08)
+
+| | |
+|---|---|
+| Version | **0.119.0** |
+| versionCode | **325** |
+| APK | `dist/baki-compose-0.119.0.apk` · R8 · **8.11 MB** (`8,106,977` bytes) |
+| SHA-256 | `a8a8f2f6d8c2cb0e1da8b87d0e3c9dddb4cdf9828ff49e8c5e2076a3f2dd5db9` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.118.0 installed; 0.119.0 install pending — no ADB device** |
+| Desktop | **0.119.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Split LiveCard into a kinetic Cover hero with animated road track.
+- Added LIVE pulse, elapsed clock, net-so-far and break-even telemetry.
+- Moved payout/break-even details into a flat Instrument plate.
+- Updated live Today golden.
+
 ## Release — 0.118.0 (2026-12-07)
+
 
 | | |
 |---|---|
