@@ -244,7 +244,7 @@ private fun LiquidGlassNavBar(
     } else {
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
     }
-    val glassMod = if (backdrop != null) {
+    val glassMod = if (backdrop != null && !reduced) {
         Modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { CircleShape },
@@ -322,7 +322,7 @@ private fun LiquidGlassNavBar(
         // Sliding refractive liquid lens
         BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
             val slotW = maxWidth / count
-            val lensGlass = if (backdrop != null) {
+            val lensGlass = if (backdrop != null && !reduced) {
                 Modifier.drawBackdrop(
                     backdrop = backdrop,
                     shape = { CircleShape },

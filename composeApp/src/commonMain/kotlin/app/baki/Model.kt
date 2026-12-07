@@ -190,6 +190,19 @@ data class Settings(
     val serviceOdoBaseOn: String? = null,
     /** Planned share of a weekly payout kept back for tax/insurance; planning only. */
     val setAsidePercent: Int = 0,
+    /** Forward savings goals (e.g. car buffer, phone fund); planning only. */
+    val goals: List<SavingsGoal> = emptyList(),
+    /** Optional ISO date baseline for Fuel & Wear reserves; ignores older history. */
+    val reserveBaseOn: String? = null,
+)
+
+@Serializable
+data class SavingsGoal(
+    val id: String,
+    val name: String,
+    val targetCents: Long,
+    val savedCents: Long = 0L,
+    val perShiftCents: Long = 3000L,
 )
 
 @Serializable

@@ -230,6 +230,7 @@ private fun AppContent(repo: BakiRepo) {
 
     var spendCatPreset by remember { mutableStateOf<String?>(null) }
     var moreInitialTab by remember { mutableStateOf<MoreTab?>(null) }
+    var settingsOpen by remember { mutableStateOf(false) }
 
     // notification actions: "+ Payout" and "End shift" come back as intents
     val pendingAction = BakiIntents.pending
@@ -238,7 +239,7 @@ private fun AppContent(repo: BakiRepo) {
             "payout" -> if (repo.live != null) adding = 4
             "qr" -> {
                 moreInitialTab = MoreTab.SHIFT
-                tab = 4
+                settingsOpen = true
             }
             "end" -> if (repo.live != null) { PlatformEffects.tapFeedback(); endingShift = true }
             "pause" -> repo.live?.let { live ->
@@ -317,15 +318,23 @@ private fun AppContent(repo: BakiRepo) {
                 .padding(start = contentStart)
                 .widthIn(max = 960.dp),
         ) {
-            Header(repo)
+            Header(
+                repo = repo,
+                settingsOpen = settingsOpen,
+                onToggleSettings = {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    addMenuOpen = false
+                    settingsOpen = !settingsOpen
+                },
+            )
             StoreHealth.recoveryWarning?.let { RecoveryBanner(it) }
             if (repo.store.entries.isEmpty() && repo.store.shifts.isEmpty() && repo.status == "offline") {
-                FirstRunCard(onOpenMore = { tab = 4 })
+                FirstRunCard(onOpenMore = { settingsOpen = true })
             }
             val reduceMotion = LocalReducedMotion.current
             val motion = MaterialTheme.motionScheme
             AnimatedContent(
-                targetState = tab,
+                targetState = if (settingsOpen) 5 else tab,
                 transitionSpec = {
                     if (reduceMotion) {
                         androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
@@ -380,6 +389,7 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                     onSeeAll = { tab = 1 },
+                    onOpenPlan = { settingsOpen = false; tab = 4 },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 1 -> SpendingScreen(
@@ -434,6 +444,20 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
+                4 -> PlanScreen(
+                    repo = repo,
+                    store = repo.store,
+                    month = month,
+                    onOpenCategory = { cat ->
+                        spendCatPreset = cat
+                        tab = 1
+                    },
+                    onManageBills = {
+                        moreInitialTab = MoreTab.MONEY
+                        settingsOpen = true
+                    },
+                    bottomInset = measuredNavHeight + 24.dp,
+                )
                 else -> MoreScreen(
                     repo,
                     initialMoreTab = moreInitialTab,
@@ -461,12 +485,12 @@ private fun AppContent(repo: BakiRepo) {
     // Adaptive navigation: floating rail on tablets, custom dock on phones.
     if (wide && !sheetOpen) {
         BakiWideNavigation(
-            labels = listOf("Today", "Spending", "Shifts", "Summary", "More"),
-            icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
-            selected = tab,
+            labels = listOf("Today", "Spending", "Shifts", "Summary", "Plan"),
+            icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
+            selected = if (settingsOpen) -1 else tab,
             expanded = wideRailExpanded,
             onToggle = { wideRailExpanded = !wideRailExpanded },
-            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
+            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
             showAdd = tab == 0 && !repo.readOnly && repo.live == null,
             onAdd = { editingEntry = null; entryType = "expense"; presetCat = null; adding = 2 },
             modifier = Modifier
@@ -517,10 +541,10 @@ private fun AppContent(repo: BakiRepo) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BakiBottomNavigation(
-                    labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
-                    icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
-                    selected = tab,
-                    onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
+                    labels = listOf("Today", "Spend", "Shifts", "Stats", "Plan"),
+                    icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
+                    selected = if (settingsOpen) -1 else tab,
+                    onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
                     action = null,
                     compactDock = true,
                     backdrop = navBackdrop,
@@ -538,10 +562,10 @@ private fun AppContent(repo: BakiRepo) {
             }
         } else {
             BakiBottomNavigation(
-                labels = listOf("Today", "Spend", "Shifts", "Stats", "More"),
-                icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.More),
-                selected = tab,
-                onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; tab = i },
+                labels = listOf("Today", "Spend", "Shifts", "Stats", "Plan"),
+                icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
+                selected = if (settingsOpen) -1 else tab,
+                onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
                 action = null,
                 backdrop = navBackdrop,
                 modifier = Modifier
@@ -612,7 +636,7 @@ private fun AppContent(repo: BakiRepo) {
                     onQr = {
                         addMenuOpen = false
                         moreInitialTab = MoreTab.SHIFT
-                        tab = 4
+                        settingsOpen = true
                     },
                 )
             }
@@ -973,7 +997,11 @@ private fun FirstRunCard(onOpenMore: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Header(repo: BakiRepo) {
+fun Header(
+    repo: BakiRepo,
+    settingsOpen: Boolean = false,
+    onToggleSettings: () -> Unit = {},
+) {
     val status = repo.status
     val scope = rememberCoroutineScope()
     val ink = when (status) {
@@ -1035,6 +1063,29 @@ fun Header(repo: BakiRepo) {
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     )
                 }
+            }
+        }
+        Spacer(Modifier.width(Space.xs))
+        Surface(
+            onClick = onToggleSettings,
+            shape = CircleShape,
+            color = if (settingsOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (settingsOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("header-settings")
+                .semantics {
+                    role = Role.Button
+                    selected = settingsOpen
+                    contentDescription = if (settingsOpen) "Close settings" else "Settings"
+                },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (settingsOpen) BakiIcons.Close else BakiIcons.Settings,
+                    contentDescription = null,
+                    modifier = Modifier.size(IconSize.row),
+                )
             }
         }
     }

@@ -118,14 +118,11 @@ fun SummaryScreen(
     val allTimeCash = remember(store) { cashTruth(store, null) }
     val cash = remember(store, month) { cashTruth(store, month) }
     val days = remember(store, month) { monthDays(store, month) }
-    val funds = remember(store, month) { fundStats(store, month) }
-    val caps = remember(store, month) { budgetUsage(store, month) }
     val cats = remember(store, month) { expensesByCategory(store, month) }
     val cost = remember(store, month) { monthCost(store, month) }
     val prevMonth = addDays("$month-01", -1).take(7)
     val prevNet = remember(store, prevMonth) { monthTotals(store, prevMonth).net }
     val dayLabel = if (days.size == 1) "1 active day" else "${days.size} active days"
-    var managingFund by remember { mutableStateOf<String?>(null) }
     var inkRange by remember(month) { mutableStateOf(7) }
 
     LazyColumn(
@@ -233,64 +230,6 @@ fun SummaryScreen(
             }
         }
         item {
-            InstrumentPlate("Reserves & Caps", if (caps.isEmpty()) "rolling" else "rolling + monthly") {
-                FundsSection(repo = repo, funds = funds, onManage = { managingFund = it })
-                if (caps.isNotEmpty()) {
-                    Spacer(Modifier.height(Space.m))
-                    androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
-                    Spacer(Modifier.height(Space.s))
-                    PhoneSectionLabel("monthly caps")
-                    Spacer(Modifier.height(Space.xs))
-                    val stackCap = LocalDensity.current.fontScale >= 1.3f
-                    caps.forEach { b ->
-                        val name = store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
-                        val ink = when {
-                            b.over -> scheme.error
-                            b.fraction >= 0.8 -> scheme.secondary
-                            else -> scheme.tertiary
-                        }
-                        val targetFrac = b.fraction.toFloat().coerceIn(0f, 1f)
-                        val barFrac by animateFloatAsState(
-                            targetValue = targetFrac,
-                            animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
-                            label = "cap-bar-${b.cat}",
-                        )
-                        val amountText = "RM ${rm(b.spent)} / ${rm(b.limit)}" +
-                            if (b.over) " · RM ${rm(-b.remaining)} over" else " · RM ${rm(b.remaining)} left"
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable(enabled = onOpenCategory != null) {
-                                    PlatformEffects.haptic(Haptic.Tick)
-                                    onOpenCategory?.invoke(b.cat)
-                                }
-                                .padding(vertical = Space.s),
-                        ) {
-                            if (stackCap) {
-                                Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                            } else {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                                    Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                                }
-                            }
-                            Spacer(Modifier.height(Space.s))
-                            LinearProgressIndicator(
-                                progress = { barFrac },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                                color = ink,
-                                trackColor = scheme.surfaceContainerHigh,
-                                gapSize = 0.dp,
-                                drawStopIndicator = {},
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item {
             InstrumentPlate("Cash truth", "not a bank balance") {
                 CashTruthCard(cash, month, compact = true)
             }
@@ -298,9 +237,6 @@ fun SummaryScreen(
         if (cats.isEmpty()) item {
             EmptyState("No activity yet.", "Your spending will show up here.", stamp = "no activity")
         }
-    }
-    managingFund?.let { fund ->
-        ReserveSheet(repo = repo, fund = fund, onDismiss = { managingFund = null })
     }
 }
 
@@ -802,7 +738,7 @@ private fun SectionMark(tint: Color, size: androidx.compose.ui.unit.Dp = 16.dp) 
 
 
 @Composable
-private fun InstrumentPlate(
+internal fun InstrumentPlate(
     title: String,
     trailing: String,
     modifier: Modifier = Modifier,
@@ -1280,7 +1216,7 @@ private fun WhereItWent(
 }
 
 @Composable
-private fun FundsSection(repo: BakiRepo, funds: Funds, onManage: (String) -> Unit) {
+internal fun FundsSection(repo: BakiRepo, funds: Funds, onManage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
         FundRow("Fuel", "fuel", funds.fuel, repo.store.settings.reserveTargets["fuel"] ?: 0.0, scheme) { onManage("fuel") }
@@ -1359,7 +1295,7 @@ private fun FundRow(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
+internal fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val canWrite = !repo.readOnly
@@ -1479,6 +1415,51 @@ private fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
                 color = if (canWrite) scheme.primary else scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             )
+        }
+        val baseDate = repo.store.settings.reserveBaseOn
+        val currentBalanceCents = remember(repo.store, fund) {
+            val f = fundStats(repo.store, null)
+            ((if (fund == "fuel") f.fuel.balance else f.wear.balance) * 100.0).roundToLong()
+        }
+        Text(
+            baseDate?.let { "Counting shifts & receipts from $it" } ?: "Counting all history (no baseline set)",
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            TextButton(
+                enabled = canWrite,
+                onClick = {
+                    val today = todayIso()
+                    scope.launch {
+                        repo.setReserveBaseline(today)
+                        status = "Reserves counting from $today"
+                    }
+                },
+            ) { Text("Start from today") }
+            if (baseDate != null) {
+                TextButton(
+                    enabled = canWrite,
+                    onClick = {
+                        scope.launch {
+                            repo.setReserveBaseline(null)
+                            status = "Baseline cleared"
+                        }
+                    },
+                ) { Text("Clear") }
+            }
+            if (currentBalanceCents < 0L) {
+                TextButton(
+                    enabled = canWrite,
+                    onClick = {
+                        val offset = -currentBalanceCents
+                        scope.launch {
+                            val ok = repo.addReserveTxn(fund, offset, "Baseline reset")
+                            status = if (ok) "Zeroed RM ${rm(offset)}" else "Could not reset"
+                        }
+                    },
+                ) { Text("Zero fund", color = if (canWrite) scheme.tertiary else scheme.onSurfaceVariant) }
+            }
         }
         if (status.isNotEmpty()) Text(status, color = scheme.primary, style = MaterialTheme.typography.bodyMedium)
         if (txns.isNotEmpty()) {

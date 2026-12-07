@@ -29,7 +29,7 @@ class BillPaymentUiTest {
             setContent { BakiTheme("light") { App(repo) } }
             waitForIdle()
 
-            onNodeWithContentDescription("More").performClick()
+            onNodeWithContentDescription("Settings").performClick()
             waitForIdle()
             val paidButton = onNodeWithTag("bill-mark-paid-ui-bill").performScrollTo()
             paidButton.assertIsEnabled()

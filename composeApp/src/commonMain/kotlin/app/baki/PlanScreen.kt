@@ -1,0 +1,508 @@
+package app.baki
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
+
+/** Forward-looking money hub: Safe to Spend, Savings Goals, Monthly Bills, and Reserves & Caps. */
+@Composable
+fun PlanScreen(
+    repo: BakiRepo,
+    store: Store,
+    month: String,
+    onOpenCategory: ((String) -> Unit)? = null,
+    onManageBills: () -> Unit = {},
+    bottomInset: Dp = 188.dp,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val allTimeCash = remember(store) { cashTruth(store, null) }
+    val funds = remember(store, month) { fundStats(store, month) }
+    val caps = remember(store, month) { budgetUsage(store, month) }
+    val bills = remember(store.bills) { store.bills.sortedBy { it.dueDay ?: 99 } }
+    val goals = store.settings.goals
+
+    val unpaidBillsCents = remember(store, bills, month) {
+        bills.sumOf { bill ->
+            val period = Bills.periodOf(bill, month)
+            if (Bills.isCovered(store, bill, period)) 0L else bill.amount
+        }
+    }
+    val totalBillsCents = remember(bills) { bills.sumOf { it.amount } }
+    val goalsSavedCents = remember(goals) { goals.sumOf { it.savedCents } }
+    val safeToSpendCents = allTimeCash.cashNet - unpaidBillsCents - goalsSavedCents
+
+    var managingFund by remember { mutableStateOf<String?>(null) }
+    var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
+    var addingGoal by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l).testTag("plan-list"),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+        contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
+    ) {
+        item {
+            val largeText = LocalDensity.current.fontScale >= 1.3f
+            val reduceMotion = LocalReducedMotion.current
+            val safeMood = if (safeToSpendCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+            Column(Modifier.fillMaxWidth()) {
+                PhoneSectionLabel("safe to spend")
+                Spacer(Modifier.height(Space.xs))
+                BakiCoverBoard(
+                    modifier = Modifier.fillMaxWidth(),
+                    bloom = BloomKind.VAULT,
+                    mood = safeMood,
+                ) {
+                    val board = LocalBakiBoard.current
+                    HeroAmount(
+                        cents = safeToSpendCents,
+                        reducedMotion = reduceMotion,
+                        fontFamily = archivoVariableFontFamily(800, 75f),
+                        currencyFontFamily = archivoVariableFontFamily(350, 112f),
+                        decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                        ink = board.ink,
+                        decimalInk = board.ink.copy(alpha = 0.94f),
+                        largeText = largeText,
+                        height = if (largeText) null else 204.dp,
+                        description = "Safe to spend RM ${rm(safeToSpendCents)}",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
+                }
+                Spacer(Modifier.height(Space.xs))
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = scheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (largeText) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                            verticalArrangement = Arrangement.spacedBy(Space.xs),
+                        ) {
+                            PlanStripCell("CASH", "RM ${rm(allTimeCash.cashNet)}", scheme.onSurface)
+                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else scheme.tertiary)
+                            PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary)
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PlanStripCell("CASH", "RM ${rm(allTimeCash.cashNet)}", scheme.onSurface, Modifier.weight(1f))
+                            Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else scheme.tertiary, Modifier.weight(1f))
+                            Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+                            PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            InstrumentPlate(
+                title = "Savings goals",
+                trailing = if (goals.isEmpty()) "none set" else "${goals.size} active",
+            ) {
+                if (goals.isEmpty()) {
+                    Text(
+                        "Set aside per shift for a car buffer or phone fund.",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(Space.s))
+                } else {
+                    val stackGoal = LocalDensity.current.fontScale >= 1.3f
+                    goals.forEachIndexed { idx, g ->
+                        if (idx > 0) {
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+                        }
+                        val target = g.targetCents.coerceAtLeast(1L)
+                        val frac = (g.savedCents.toDouble() / target.toDouble()).toFloat().coerceIn(0f, 1f)
+                        val barFrac by animateFloatAsState(
+                            targetValue = frac,
+                            animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                            label = "goal-bar-${g.id}",
+                        )
+                        val remaining = (g.targetCents - g.savedCents).coerceAtLeast(0L)
+                        val shiftsLeft = if (remaining > 0L && g.perShiftCents > 0L) {
+                            ceil(remaining.toDouble() / g.perShiftCents.toDouble()).toInt()
+                        } else 0
+                        val subtitle = when {
+                            remaining == 0L -> "Goal reached"
+                            shiftsLeft > 0 -> "~$shiftsLeft shifts left · RM ${rm(g.perShiftCents)}/shift"
+                            else -> "RM ${rm(remaining)} to go"
+                        }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable { editingGoal = g }
+                                .padding(vertical = Space.s),
+                        ) {
+                            if (stackGoal) {
+                                Text(g.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                Text("RM ${rm(g.savedCents)} / ${rm(g.targetCents)}", color = scheme.primary, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                            } else {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(g.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                                    Text("RM ${rm(g.savedCents)} / ${rm(g.targetCents)}", color = scheme.primary, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold))
+                                }
+                            }
+                            Spacer(Modifier.height(Space.xs))
+                            LinearProgressIndicator(
+                                progress = { barFrac },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                color = if (remaining == 0L) scheme.tertiary else scheme.primary,
+                                trackColor = scheme.surfaceContainerHigh,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {},
+                            )
+                            Spacer(Modifier.height(Space.xs))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                                if (!repo.readOnly && remaining > 0L && g.perShiftCents > 0L) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            PlatformEffects.haptic(Haptic.Tick)
+                                            val next = (g.savedCents + g.perShiftCents).coerceAtMost(g.targetCents)
+                                            scope.launch {
+                                                repo.saveGoals(goals.map { if (it.id == g.id) it.copy(savedCents = next) else it })
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
+                                        modifier = Modifier.heightIn(min = 36.dp),
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = scheme.primaryContainer,
+                                            contentColor = scheme.onPrimaryContainer,
+                                        ),
+                                    ) {
+                                        Text("+ RM ${rm(g.perShiftCents)}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(Space.xs))
+                }
+                if (!repo.readOnly) {
+                    val activeGoals = goals.filter { it.savedCents < it.targetCents && it.perShiftCents > 0L }
+                    val splitTotal = activeGoals.sumOf { (it.targetCents - it.savedCents).coerceAtMost(it.perShiftCents) }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (activeGoals.isNotEmpty() && splitTotal > 0L) {
+                            FilledTonalButton(
+                                onClick = {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    val updated = goals.map { g ->
+                                        if (g.savedCents < g.targetCents && g.perShiftCents > 0L) {
+                                            g.copy(savedCents = (g.savedCents + g.perShiftCents).coerceAtMost(g.targetCents))
+                                        } else g
+                                    }
+                                    scope.launch { repo.saveGoals(updated) }
+                                },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = scheme.primaryContainer,
+                                    contentColor = scheme.onPrimaryContainer,
+                                ),
+                            ) {
+                                Text(
+                                    "Split shift · +RM ${rm(splitTotal)}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                )
+                            }
+                        }
+                        TextButton(onClick = { addingGoal = true }) {
+                            Text("+ Add goal", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            val perShiftBills = if (totalBillsCents > 0L) totalBillsCents / 22L else 0L
+            InstrumentPlate(
+                title = "Monthly bills",
+                trailing = if (bills.isEmpty()) "none" else "RM ${rm(totalBillsCents)}/mo",
+            ) {
+                if (bills.isEmpty()) {
+                    Text("No recurring bills added yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    if (perShiftBills > 0L) {
+                        Text(
+                            "Set aside ~RM ${rm(perShiftBills)}/shift (22 shifts/mo) · RM ${rm(unpaidBillsCents)} left this month",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                        Spacer(Modifier.height(Space.s))
+                    }
+                    bills.forEachIndexed { idx, bill ->
+                        if (idx > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+                        val period = Bills.periodOf(bill, month)
+                        val isPaid = Bills.isCovered(store, bill, period)
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = Space.s),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(bill.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                Text(
+                                    "RM ${rm(bill.amount)}" + (bill.dueDay?.let { " · day $it" } ?: ""),
+                                    color = scheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                )
+                            }
+                            if (isPaid) {
+                                Text("Paid", color = scheme.tertiary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                            } else {
+                                FilledTonalButton(
+                                    enabled = !repo.readOnly,
+                                    onClick = {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        scope.launch { repo.payBill(bill.id, period) }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
+                                    modifier = Modifier.heightIn(min = 36.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = scheme.primaryContainer,
+                                        contentColor = scheme.onPrimaryContainer,
+                                    ),
+                                ) { Text("Pay", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.xs))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onManageBills) {
+                        Text("Manage bills", color = scheme.primary, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        item {
+            InstrumentPlate("Reserves & Caps", if (caps.isEmpty()) "rolling" else "rolling + monthly") {
+                FundsSection(repo = repo, funds = funds, onManage = { managingFund = it })
+                if (caps.isNotEmpty()) {
+                    Spacer(Modifier.height(Space.m))
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+                    Spacer(Modifier.height(Space.s))
+                    PhoneSectionLabel("monthly caps")
+                    Spacer(Modifier.height(Space.xs))
+                    val stackCap = LocalDensity.current.fontScale >= 1.3f
+                    caps.forEach { b ->
+                        val name = store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
+                        val ink = when {
+                            b.over -> scheme.error
+                            b.fraction >= 0.8 -> scheme.secondary
+                            else -> scheme.tertiary
+                        }
+                        val targetFrac = b.fraction.toFloat().coerceIn(0f, 1f)
+                        val barFrac by animateFloatAsState(
+                            targetValue = targetFrac,
+                            animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                            label = "plan-cap-bar-${b.cat}",
+                        )
+                        val amountText = "RM ${rm(b.spent)} / ${rm(b.limit)}" +
+                            if (b.over) " · RM ${rm(-b.remaining)} over" else " · RM ${rm(b.remaining)} left"
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(enabled = onOpenCategory != null) {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    onOpenCategory?.invoke(b.cat)
+                                }
+                                .padding(vertical = Space.s),
+                        ) {
+                            if (stackCap) {
+                                Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                                    Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                                }
+                            }
+                            Spacer(Modifier.height(Space.s))
+                            LinearProgressIndicator(
+                                progress = { barFrac },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                color = ink,
+                                trackColor = scheme.surfaceContainerHigh,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    managingFund?.let { fund ->
+        ReserveSheet(repo = repo, fund = fund, onDismiss = { managingFund = null })
+    }
+
+    if (addingGoal || editingGoal != null) {
+        GoalDialog(
+            initial = editingGoal,
+            onDismiss = {
+                addingGoal = false
+                editingGoal = null
+            },
+            onSave = { saved ->
+                val updated = if (editingGoal == null) {
+                    goals + saved
+                } else {
+                    goals.map { if (it.id == saved.id) saved else it }
+                }
+                addingGoal = false
+                editingGoal = null
+                scope.launch { repo.saveGoals(updated) }
+            },
+            onDelete = editingGoal?.let { target ->
+                {
+                    addingGoal = false
+                    editingGoal = null
+                    scope.launch { repo.saveGoals(goals.filterNot { it.id == target.id }) }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PlanStripCell(
+    label: String,
+    value: String,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        Text(value, color = color, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+    }
+}
+
+@Composable
+private fun GoalDialog(
+    initial: SavingsGoal?,
+    onDismiss: () -> Unit,
+    onSave: (SavingsGoal) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var targetText by remember(initial) { mutableStateOf(initial?.let { rm(it.targetCents) } ?: "") }
+    var savedText by remember(initial) { mutableStateOf(initial?.let { rm(it.savedCents) } ?: "0.00") }
+    var perShiftText by remember(initial) { mutableStateOf(initial?.let { rm(it.perShiftCents) } ?: "30.00") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "New savings goal" else "Edit goal") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                if (initial == null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        FilledTonalButton(onClick = {
+                            name = "Car buffer"
+                            targetText = "500.00"
+                            perShiftText = "30.00"
+                        }) { Text("Car buffer · RM 500") }
+                        FilledTonalButton(onClick = {
+                            name = "Phone fund"
+                            targetText = "1300.00"
+                            perShiftText = "30.00"
+                        }) { Text("Phone fund · RM 1,300") }
+                    }
+                }
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Goal name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = targetText, onValueChange = { targetText = it }, label = { Text("Target (RM)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = savedText, onValueChange = { savedText = it }, label = { Text("Saved so far (RM)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = perShiftText, onValueChange = { perShiftText = it }, label = { Text("Set aside per shift (RM)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val tCents = parseRmCents(targetText) ?: return@TextButton
+                    if (name.isBlank() || tCents <= 0L) return@TextButton
+                    val sCents = (parseRmCents(savedText) ?: 0L).coerceIn(0L, tCents)
+                    val pCents = (parseRmCents(perShiftText) ?: 3000L).coerceAtLeast(0L)
+                    onSave(
+                        SavingsGoal(
+                            id = initial?.id ?: "g-${nowMillis()}",
+                            name = name.trim(),
+                            targetCents = tCents,
+                            savedCents = sCents,
+                            perShiftCents = pCents,
+                        ),
+                    )
+                },
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+private fun parseRmCents(raw: String): Long? =
+    raw.trim().toDoubleOrNull()?.let { kotlin.math.round(it * 100.0).toLong() }

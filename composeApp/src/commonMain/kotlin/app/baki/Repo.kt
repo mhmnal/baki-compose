@@ -1480,6 +1480,30 @@ class BakiRepo(
         ActionFeedback.show("Food cap saved")
     }
 
+    /** Forward savings goals (car buffer, phone fund, etc.). */
+    suspend fun saveGoals(goals: List<SavingsGoal>) = mutex.withLock {
+        if (blocked()) return@withLock
+        store = store.copy(
+            settings = store.settings.copy(goals = goals),
+            updatedAt = nowIso(),
+        )
+        storage.save(store)
+        pushWithTombs(emptyList())
+        ActionFeedback.show("Goals saved")
+    }
+
+    /** Optional baseline date for Fuel & Wear reserves; null clears it. */
+    suspend fun setReserveBaseline(date: String?) = mutex.withLock {
+        if (blocked()) return@withLock
+        store = store.copy(
+            settings = store.settings.copy(reserveBaseOn = date?.takeIf { it.isNotBlank() }),
+            updatedAt = nowIso(),
+        )
+        storage.save(store)
+        pushWithTombs(emptyList())
+        ActionFeedback.show(if (date.isNullOrBlank()) "Reserve baseline cleared" else "Reserves reset from $date")
+    }
+
     /** The service target is user-set; null clears it. */
     suspend fun setServiceTarget(km: Int?, date: String?) = mutex.withLock {
         if (blocked()) return@withLock
