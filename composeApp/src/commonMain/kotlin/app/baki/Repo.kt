@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -86,10 +87,31 @@ class BakiRepo(
         storage.save(store, markDirty = markDirty, recordOutbox = recordOutbox)
     }
 
+    private fun persistConfig(snapshot: ClientConfig = config) {
+        scope.launch(Dispatchers.Default) { saveConfig(snapshot) }
+    }
+
+    private val bgPushMutex = Mutex()
+    private val pendingBgTombs = mutableSetOf<String>()
+    private var bgPushJob: Job? = null
+
+    /** Coalesce rapid interactive writes into one background push after a short quiet window. */
     private fun pushInBackground(ids: List<String> = emptyList()) {
-        scope.launch {
-            mutex.withLock {
-                pushWithTombs(ids)
+        scope.launch(Dispatchers.Default) {
+            bgPushMutex.withLock {
+                pendingBgTombs.addAll(ids)
+                bgPushJob?.cancel()
+                bgPushJob = scope.launch(Dispatchers.Default) {
+                    delay(250)
+                    val batch = bgPushMutex.withLock {
+                        val copy = pendingBgTombs.toList()
+                        pendingBgTombs.clear()
+                        copy
+                    }
+                    mutex.withLock {
+                        pushWithTombs(batch)
+                    }
+                }
             }
         }
     }
@@ -102,7 +124,7 @@ class BakiRepo(
 
     fun setAllowWrites(on: Boolean) {
         config = config.copy(allowWrites = on)
-        saveConfig(config)
+        persistConfig(config)
         lastError = null
         PlatformEffects.tapFeedback()
     }
@@ -410,22 +432,25 @@ class BakiRepo(
 
     /** Undo a bill payment. Auto-created expenses are removed; manually linked ones stay. */
     /** Close a Monday–Sunday week with the payout actually received. Never locks shifts. */
-    suspend fun closeWeek(weekStart: String, receivedCents: Long): Boolean = mutex.withLock {
-        if (config.allowWrites.not()) return@withLock false
-        if (!isValidIsoDate(weekStart) || weekStartOf(weekStart) != weekStart) return@withLock false
-        val stamp = nowIso()
-        val close = WeekClose(
-            weekStart = weekStart,
-            receivedCents = receivedCents.coerceAtLeast(0),
-            closedAt = stamp,
-            updated = stamp,
-        )
-        store = store.copy(weekCloses = store.weekCloses + (weekStart to close), updatedAt = stamp)
-        persistLocal(store)
-        // The close is the natural recovery checkpoint; verify a local encrypted copy before upload.
-        RecoverySnapshot.save(store)
-        pushWithTombs(emptyList())
-        true
+    suspend fun closeWeek(weekStart: String, receivedCents: Long): Boolean {
+        val ok = mutex.withLock {
+            if (config.allowWrites.not()) return@withLock false
+            if (!isValidIsoDate(weekStart) || weekStartOf(weekStart) != weekStart) return@withLock false
+            val stamp = nowIso()
+            val close = WeekClose(
+                weekStart = weekStart,
+                receivedCents = receivedCents.coerceAtLeast(0),
+                closedAt = stamp,
+                updated = stamp,
+            )
+            store = store.copy(weekCloses = store.weekCloses + (weekStart to close), updatedAt = stamp)
+            persistLocal(store)
+            // The close is the natural recovery checkpoint; verify a local encrypted copy before upload.
+            withContext(Dispatchers.Default) { RecoverySnapshot.save(store) }
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
     }
 
     /**
@@ -912,7 +937,7 @@ class BakiRepo(
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
-        if (shouldPush) pushWithTombs(emptyList())
+        if (shouldPush) pushInBackground()
     }
 
     /** Restore a deleted entry with its exact original fields (including odo and linked BillPayment). */
@@ -940,7 +965,7 @@ class BakiRepo(
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
-        if (shouldPush) pushWithTombs(emptyList())
+        if (shouldPush) pushInBackground()
     }
 
     /** Restore a deleted shift with all original fields (payouts, breaks, incentives, tolls, route). */
@@ -964,7 +989,7 @@ class BakiRepo(
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
-        if (shouldPush) pushWithTombs(emptyList())
+        if (shouldPush) pushInBackground()
     }
 
     /** Write the note shown on a day page. */
@@ -1058,7 +1083,7 @@ class BakiRepo(
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
-        if (shouldPush) pushWithTombs(emptyList())
+        if (shouldPush) pushInBackground()
     }
 
     /** Vehicle costs and target rate — the numbers every shift calculation uses. */
@@ -1074,7 +1099,7 @@ class BakiRepo(
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
-        if (shouldPush) pushWithTombs(emptyList())
+        if (shouldPush) pushInBackground()
     }
 
     /** Removing a shift also removes its linked insurance entry and re-runs the cover rule. */
@@ -1095,7 +1120,7 @@ class BakiRepo(
             runCatching { RouteStore.delete(id) }
             Triple(true, route, fId)
         }
-        if (shouldPush) pushWithTombs(listOf(id, feeId))
+        if (shouldPush) pushInBackground(listOf(id, feeId))
         return savedRoute
     }
 
@@ -1237,7 +1262,7 @@ class BakiRepo(
             lastBackupStatements = store.statements.size,
             lastBackupBytes = json.encodeToByteArray().size.toLong(),
         )
-        saveConfig(config)
+        persistConfig(config)
     }
 
     /** Merge a backup file into what is already here (never destructive). */
@@ -1303,7 +1328,7 @@ class BakiRepo(
     fun setDeskLedgerPrefs(query: String, category: String, sort: String) {
         if (config.deskQuery == query && config.deskCategory == category && config.deskSort == sort) return
         config = config.copy(deskQuery = query, deskCategory = category, deskSort = sort)
-        saveConfig(config)
+        persistConfig(config)
     }
 
     suspend fun setServiceBaseline(km: Int?, date: String?) = mutex.withLock {
@@ -1480,7 +1505,7 @@ class BakiRepo(
 
     fun setRouteSync(enabled: Boolean, secret: String) {
         config = config.copy(syncRoutes = enabled, routeSecret = secret.trim())
-        saveConfig(config)
+        persistConfig(config)
         pushedRouteIds.clear()
         if (enabled && secret.isNotBlank()) scope.launch { runCatching { pushRoutes(force = true) } }
     }
@@ -1552,14 +1577,14 @@ class BakiRepo(
 
     fun setThemeMode(mode: String) {
         config = config.copy(themeMode = mode)
-        saveConfig(config)
+        persistConfig(config)
         PlatformEffects.tapFeedback()
         ActionFeedback.show("Theme saved")
     }
 
     fun setHighContrast(on: Boolean) {
         config = config.copy(highContrast = on)
-        saveConfig(config)
+        persistConfig(config)
         ActionFeedback.show(if (on) "High contrast on" else "Standard contrast")
         PlatformEffects.tapFeedback()
     }
@@ -1567,7 +1592,7 @@ class BakiRepo(
     fun setEdition(id: String) {
         val clean = BakiEdition.from(id).id
         config = config.copy(edition = clean)
-        saveConfig(config)
+        persistConfig(config)
         PlatformEffects.tapFeedback()
         ActionFeedback.show("${BakiEdition.from(clean).label} saved")
     }
@@ -1575,7 +1600,7 @@ class BakiRepo(
 
     fun setReducedMotion(on: Boolean) {
         config = config.copy(reducedMotion = on)
-        saveConfig(config)
+        persistConfig(config)
         PlatformEffects.tapFeedback()
         ActionFeedback.show(if (on) "Reduced motion on" else "Reduced motion off")
     }
@@ -1584,7 +1609,7 @@ class BakiRepo(
         val clean = url.trim()
         if (clean.isEmpty()) return
         config = config.copy(serverUrl = clean, serverToken = token.trim())
-        saveConfig(config)
+        persistConfig(config)
         client = TrackerClient(clean, config.serverToken)
         startSyncLoops()
         scope.launch { runCatching { sync() } }
