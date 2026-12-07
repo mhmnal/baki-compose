@@ -1,6 +1,28 @@
 # Baki — current status
 
+## Release — 0.118.0 (2026-12-07)
+
+| | |
+|---|---|
+| Version | **0.118.0** |
+| versionCode | **324** |
+| APK | `dist/baki-compose-0.118.0.apk` · R8 · **8.11 MB** (`8,106,977` bytes) |
+| SHA-256 | `4c148cd4e79321d72677044627fa7de07b7c04b8a4e131f63dcb72cf2a45b825` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.118.0 R8 installed** (code 324); AGSL active; idle ~1 frame / 5 s |
+| Desktop | **0.118.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Added Sync real cash anchor with offset and anchored date.
+- Added Settle bill dialog: custom paid amount or link an existing expense.
+- Excluded `grabfee` expenses from bill links.
+- Added link feedback and desktop cash-anchor parity.
+- Added coverage for cash anchor, variable bill payment and unlinked expense ranking.
+
 ## Release — 0.117.0 (2026-12-07)
+
 
 | | |
 |---|---|
