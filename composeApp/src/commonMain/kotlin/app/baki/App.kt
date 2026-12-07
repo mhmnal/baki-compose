@@ -25,10 +25,21 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
@@ -1499,141 +1510,251 @@ fun LiveCard(
     val liveMood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL
     val board = boardFor(BloomKind.LIVE, liveMood)
     val liveAccent = board.edge
-    val inkMuted = board.ink.copy(alpha = 0.74f)
+    val inkMuted = board.ink.copy(alpha = 0.78f)
+    val reducedMotion = LocalReducedMotion.current
+    val animAccent by animateColorAsState(
+        targetValue = liveAccent,
+        animationSpec = BakiMotion.tweenOrSnap(220),
+        label = "liveAccent",
+    )
+
     Column(Modifier.fillMaxWidth()) {
-    BakiCoverBoard(
-        modifier = Modifier.fillMaxWidth(),
-        bloom = BloomKind.LIVE,
-        mood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL,
-        cut = 18.dp,
-        edgeDp = 4f,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(Space.l)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LiveTrace(
-                    active = !onBreak,
-                    color = liveAccent,
-                    reducedMotion = LocalReducedMotion.current,
-                    modifier = Modifier.width(72.dp).height(23.dp),
-                )
-                Spacer(Modifier.width(Space.s))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (onBreak) "Break time" else "On the clock",
-                        color = board.ink,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    )
-                    Text("since ${startClock(live.start)}", color = inkMuted, style = MaterialTheme.typography.labelMedium)
-                }
-                val animAccent by animateColorAsState(
-                    targetValue = liveAccent,
-                    animationSpec = BakiMotion.tweenOrSnap(220),
-                    label = "liveAccent",
-                )
-                Surface(shape = RoundedCornerShape(50), color = animAccent.copy(alpha = 0.22f)) {
+        // ---- Top Hero: Cover board with kinetic road track & calm legibility scrim ----
+        BakiCoverBoard(
+            modifier = Modifier.fillMaxWidth(),
+            bloom = BloomKind.LIVE,
+            mood = liveMood,
+            cut = 18.dp,
+            edgeDp = 4f,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF07110B).copy(alpha = 0.28f),
+                                Color(0xFF07110B).copy(alpha = 0.62f),
+                            ),
+                        ),
+                    ),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(Space.l)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(animAccent))
-                        val reducedMotion = LocalReducedMotion.current
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = onBreak,
-                            transitionSpec = {
-                                if (reducedMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                                else (fadeIn(tween(150)) + slideInVertically(tween(150)) { it / 3 })
-                                    .togetherWith(fadeOut(tween(110)))
-                            },
-                            label = "liveBadge",
-                        ) { pausedNow ->
-                            Text(if (pausedNow) "PAUSED" else "LIVE", color = animAccent, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        val pulseTransition = rememberInfiniteTransition(label = "liveDotPulse")
+                        val pulse by if (!onBreak && !reducedMotion) {
+                            pulseTransition.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 1f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(1600, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart,
+                                ),
+                                label = "liveDotScale",
+                            )
+                        } else {
+                            remember { mutableFloatStateOf(0f) }
+                        }
+
+                        Surface(shape = RoundedCornerShape(50), color = animAccent.copy(alpha = 0.22f)) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+                                    if (!onBreak && !reducedMotion) {
+                                        Box(
+                                            Modifier
+                                                .size(12.dp)
+                                                .scale(0.8f + pulse * 0.9f)
+                                                .clip(CircleShape)
+                                                .background(animAccent.copy(alpha = (1f - pulse) * 0.45f)),
+                                        )
+                                    }
+                                    Box(Modifier.size(8.dp).clip(CircleShape).background(animAccent))
+                                }
+                                AnimatedContent(
+                                    targetState = onBreak,
+                                    transitionSpec = {
+                                        if (reducedMotion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                                        else (fadeIn(tween(150)) + slideInVertically(tween(150)) { it / 3 })
+                                            .togetherWith(fadeOut(tween(110)))
+                                    },
+                                    label = "liveBadge",
+                                ) { pausedNow ->
+                                    Text(
+                                        if (pausedNow) "PAUSED" else "LIVE",
+                                        color = animAccent,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.weight(1f))
+
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                liveClock(worked),
+                                color = board.ink,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                            Text(
+                                "since ${startClock(live.start)}",
+                                color = inkMuted,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                     }
-                }
-            }
-            Spacer(Modifier.height(Space.l))
-            Text("Net so far", color = inkMuted, style = MaterialTheme.typography.labelLarge)
-            RollingMoneyText(
-                cents = netCents,
-                color = if (net < 0) scheme.error else board.ink,
-                style = MaterialTheme.typography.headlineLargeEmphasized.copy(fontFeatureSettings = "tnum"),
-            )
-            if (be.costs > 0.01) {
-                Spacer(Modifier.height(Space.xs))
-                val beFrac by animateFloatAsState(
-                    targetValue = (be.earned / be.costs).toFloat().coerceIn(0f, 1f),
-                    animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
-                    label = "liveBreakEven",
-                )
-                LinearProgressIndicator(
-                    progress = { beFrac },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = if (be.covered) board.edge else board.ink.copy(alpha = 0.85f),
-                    trackColor = board.ink.copy(alpha = 0.20f),
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
-            }
-            Text(
-                if (onBreak) "Recharging. The road can wait." else "The meter is running.",
-                color = inkMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(Space.s))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onPayouts, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    Text(
-                        "${live.payouts.size} ${if (live.payouts.size == 1) "payout" else "payouts"} · view",
-                        color = board.edge,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+
+                    Spacer(Modifier.height(Space.m))
+                    Text("NET SO FAR", color = inkMuted, style = MaterialTheme.typography.labelSmall)
+                    RollingMoneyText(
+                        cents = netCents,
+                        color = if (net < 0) Color(0xFFFFB4AB) else board.ink,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontWeight = FontWeight.Black,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
-                }
-                Spacer(Modifier.weight(1f))
-                Text("gross RM ${rm(total)}", color = inkMuted, style = MaterialTheme.typography.labelLarge)
-            }
-            Spacer(Modifier.height(Space.xs))
-            HorizontalDivider(color = board.ink.copy(alpha = 0.22f))
-            Column(Modifier.fillMaxWidth().padding(top = Space.xs)) {
-                LiveMetric("On clock", liveClock(worked), board.ink)
-                LiveMetric("Costs so far", "RM ${rm(be.costs)}", inkMuted)
-                LiveMetric(
-                    if (be.covered) "Break-even" else "Break-even in",
-                    if (be.covered) "covered" else be.minutesToGo?.let { "${it.toInt()} min" } ?: "add a payout",
-                    if (be.covered) board.edge else inkMuted,
-                )
-                if (be.netPerHour != null) {
-                    LiveMetric(
-                        "Yield now",
-                        buildString {
-                            append("RM ${rm(be.netPerHour)}/h")
-                            be.grossPerKm?.let { append(" · RM ${rm(it)}/km") }
-                        },
-                        if ((be.netPerHour ?: 0.0) >= repo.store.settings.profit.targetRate) board.edge else scheme.error,
+                    Spacer(Modifier.height(Space.m))
+                    LiveRoadTrack(
+                        active = !onBreak,
+                        accent = animAccent,
+                        ink = board.ink,
+                        reducedMotion = reducedMotion,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                LiveMetric(
-                    "Tracked",
-                    buildString {
-                        append("${"%.1f".format(live.km)} km")
-                        if (breakMs > 0) append(" · ${liveClock(breakMs)} break")
-                    },
-                    inkMuted,
-                )
-                val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
-                if (coverUntil != null) {
-                    val coverRemMin = ((coverUntil - now) / 60_000L).toInt()
-                    if (coverRemMin in 1..180) {
-                        LiveMetric(
-                            "Cover renews",
-                            if (coverRemMin >= 60) "${coverRemMin / 60}h ${coverRemMin % 60}m" else "${coverRemMin}m",
-                            if (coverRemMin <= 30) scheme.error else board.ink,
-                        )
-                    }
                 }
             }
         }
-    }
+
+        Spacer(Modifier.height(Space.s))
+
+        // ---- Middle Telemetry: Flat Instrument Plate for razor-sharp readability ----
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = scheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                if (be.costs > 0.01) {
+                    val beFrac by animateFloatAsState(
+                        targetValue = (be.earned / be.costs).toFloat().coerceIn(0f, 1f),
+                        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                        label = "liveBreakEven",
+                    )
+                    val shimmer = remember { Animatable(0f) }
+                    LaunchedEffect(live.payouts.size, be.covered, reducedMotion) {
+                        if (!reducedMotion && (live.payouts.isNotEmpty() || be.covered)) {
+                            shimmer.snapTo(0f)
+                            shimmer.animateTo(1f, tween(650))
+                        }
+                    }
+
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Break-even", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            if (be.covered) "Covered" else be.minutesToGo?.let { "${it.toInt()} min to go" } ?: "Add a payout",
+                            color = if (be.covered) scheme.tertiary else scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)) {
+                        LinearProgressIndicator(
+                            progress = { beFrac },
+                            modifier = Modifier.fillMaxSize(),
+                            color = if (be.covered) scheme.tertiary else scheme.primary,
+                            trackColor = scheme.surfaceContainerHigh,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                        if (shimmer.value in 0.01f..0.99f) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val sweepW = size.width * 0.25f
+                                val x = -sweepW + (size.width + sweepW) * shimmer.value
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent),
+                                        startX = x,
+                                        endX = x + sweepW,
+                                    ),
+                                    topLeft = Offset(x, 0f),
+                                    size = Size(sweepW, size.height),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onPayouts, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text(
+                            "${live.payouts.size} ${if (live.payouts.size == 1) "payout" else "payouts"} · view",
+                            color = scheme.primary,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "Gross RM ${rm(total)}",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                    )
+                }
+
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+
+                Column(Modifier.fillMaxWidth().padding(top = Space.xs)) {
+                    LiveMetric("Costs so far", "RM ${rm(be.costs)}", scheme.onSurfaceVariant)
+                    if (be.netPerHour != null) {
+                        LiveMetric(
+                            "Yield now",
+                            buildString {
+                                append("RM ${rm(be.netPerHour)}/h")
+                                be.grossPerKm?.let { append(" · RM ${rm(it)}/km") }
+                            },
+                            if ((be.netPerHour ?: 0.0) >= repo.store.settings.profit.targetRate) scheme.tertiary else scheme.error,
+                        )
+                    }
+                    LiveMetric(
+                        "Tracked",
+                        buildString {
+                            append("${"%.1f".format(live.km)} km")
+                            if (breakMs > 0) append(" · ${liveClock(breakMs)} break")
+                        },
+                        scheme.onSurfaceVariant,
+                    )
+                    val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
+                    if (coverUntil != null) {
+                        val coverRemMin = ((coverUntil - now) / 60_000L).toInt()
+                        if (coverRemMin in 1..180) {
+                            LiveMetric(
+                                "Cover renews",
+                                if (coverRemMin >= 60) "${coverRemMin / 60}h ${coverRemMin % 60}m" else "${coverRemMin}m",
+                                if (coverRemMin <= 30) scheme.error else scheme.onSurface,
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    if (onBreak) "Recharging. The road can wait." else "The meter is running.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     Spacer(Modifier.height(Space.s))
     val payoutButtonColors = ButtonDefaults.filledTonalButtonColors(
         containerColor = scheme.primaryContainer,
@@ -1714,6 +1835,83 @@ fun LiveCard(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun LiveRoadTrack(
+    active: Boolean,
+    accent: Color,
+    ink: Color,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val speed by animateFloatAsState(
+        targetValue = if (active && !reducedMotion) 1f else 0f,
+        animationSpec = tween(550),
+        label = "roadSpeed",
+    )
+    var phase by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(active, reducedMotion) {
+        if (reducedMotion) return@LaunchedEffect
+        var lastNs = 0L
+        while (active || speed > 0.01f) {
+            withFrameNanos { ns ->
+                if (lastNs != 0L) {
+                    val dt = ((ns - lastNs).coerceAtMost(50_000_000L)) / 1_000_000_000f
+                    phase = (phase + dt * 52f * speed) % 34f
+                }
+                lastNs = ns
+            }
+        }
+    }
+
+    Canvas(modifier.height(20.dp)) {
+        val cy = size.height / 2f
+        val dashW = 18.dp.toPx()
+        val gap = 16.dp.toPx()
+        val period = dashW + gap
+        val dashH = 3.dp.toPx()
+        val offsetPx = (phase / 34f) * period
+
+        // Calm road horizon line
+        drawLine(
+            color = ink.copy(alpha = 0.16f),
+            start = Offset(0f, cy),
+            end = Offset(size.width, cy),
+            strokeWidth = 1.5.dp.toPx(),
+        )
+
+        // Scrolling highway dashes moving right-to-left
+        var x = -offsetPx
+        val dashColor = accent.copy(alpha = if (active) 0.78f else 0.32f)
+        while (x < size.width) {
+            val drawStart = x.coerceAtLeast(0f)
+            val drawEnd = (x + dashW).coerceAtMost(size.width)
+            if (drawEnd > drawStart) {
+                drawRoundRect(
+                    color = dashColor,
+                    topLeft = Offset(drawStart, cy - dashH / 2f),
+                    size = Size(drawEnd - drawStart, dashH),
+                    cornerRadius = CornerRadius(dashH / 2f, dashH / 2f),
+                )
+            }
+            x += period
+        }
+
+        // Leading kinetic beacon
+        val beaconX = size.width * 0.78f
+        drawCircle(
+            color = accent.copy(alpha = if (active) 0.24f else 0.12f),
+            radius = 7.dp.toPx(),
+            center = Offset(beaconX, cy),
+        )
+        drawCircle(
+            color = accent,
+            radius = 3.5.dp.toPx(),
+            center = Offset(beaconX, cy),
+        )
     }
 }
 
