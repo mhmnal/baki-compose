@@ -21,6 +21,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1528,20 +1529,22 @@ private fun CashLine(label: String, cents: Long, color: Color, scheme: androidx.
 private fun ReserveBadge(progress: Float) {
     val full = progress >= 0.999f
     val scheme = MaterialTheme.colorScheme
-    val shape = morphChipShape(full)
+    val shape = MaterialTheme.shapes.extraSmall
     Box(
         modifier = Modifier
             .padding(start = Space.xs)
             .heightIn(min = 22.dp)
             .clip(shape)
             .background(if (full) scheme.onSurface else scheme.onSurface.copy(alpha = 0.10f))
+            .border(1.dp, if (full) scheme.onSurface else scheme.outlineVariant.copy(alpha = 0.6f), shape)
             .padding(horizontal = Space.s, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             if (full) "full" else "${(progress * 100).toInt()}%",
             color = if (full) scheme.tertiaryContainer else scheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall,
+            fontFamily = LocalBakiMono.current,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         )
     }
 }

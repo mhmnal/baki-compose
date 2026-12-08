@@ -10,6 +10,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 import androidx.compose.ui.layout.onSizeChanged
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.animation.core.spring
@@ -1045,7 +1047,7 @@ fun Header(
         Box(
             Modifier
                 .heightIn(min = 48.dp)
-                .clip(CircleShape)
+                .clip(MaterialTheme.shapes.extraSmall)
                 .clickable(enabled = status != "syncing") {
                     PlatformEffects.haptic(Haptic.Tick)
                     scope.launch { runCatching { repo.sync() } }
@@ -1057,9 +1059,10 @@ fun Header(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                shape = CircleShape,
+                shape = MaterialTheme.shapes.extraSmall,
                 color = ink.copy(alpha = 0.13f),
                 contentColor = ink,
+                border = BorderStroke(1.dp, ink.copy(alpha = 0.35f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1114,7 +1117,7 @@ private fun QuickActionsMenu(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = scheme.primaryContainer,
         contentColor = scheme.onPrimaryContainer,
         border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)),
@@ -2096,8 +2099,10 @@ private fun SpendingScreen(
                         }
                     } else null,
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.small),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -2123,7 +2128,7 @@ private fun SpendingScreen(
                                 catFilter = "all"
                             },
                             label = { Text("Clear filters") },
-                            shape = CircleShape,
+                            shape = MaterialTheme.shapes.small,
                             border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
                         )
                     }
@@ -2173,12 +2178,13 @@ private fun SpendingScreen(
                             val label = (entry.note.ifBlank { categoryLabel(repo.store, entry.cat) }) + " · RM " + rm(entry.amount)
                             val repInter = remember { MutableInteractionSource() }
                             Surface(
-                                shape = MaterialTheme.shapes.large,
-                                color = scheme.surfaceContainerHigh,
+                                shape = MaterialTheme.shapes.small,
+                                color = scheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .bakiPressSquish(repInter)
-                                    .clip(MaterialTheme.shapes.large)
+                                    .clip(MaterialTheme.shapes.small)
                                     .clickable(interactionSource = repInter, indication = androidx.compose.foundation.LocalIndication.current) {
                                         PlatformEffects.haptic(Haptic.Tick)
                                         onRepeatEntry(entry)
@@ -2206,11 +2212,15 @@ private fun SpendingScreen(
                         warnedEnvelopes.forEach { b ->
                             val name = repo.store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
                             Surface(
-                                shape = CircleShape,
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = if (b.over) scheme.errorContainer else scheme.secondaryContainer,
                                 contentColor = if (b.over) scheme.onErrorContainer else scheme.onSecondaryContainer,
+                                border = BorderStroke(
+                                    1.dp,
+                                    (if (b.over) scheme.error else scheme.secondary).copy(alpha = 0.45f),
+                                ),
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(MaterialTheme.shapes.extraSmall)
                                     .clickable {
                                         PlatformEffects.haptic(Haptic.Tick)
                                         catFilter = if (catFilter == b.cat) "all" else b.cat

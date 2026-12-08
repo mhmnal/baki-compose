@@ -280,7 +280,7 @@ private fun BraunScaleOverlay(@Suppress("UNUSED_PARAMETER") signal: Color, modif
     }
 }
 
-/** Holographic banknote-style Botanical Prism ribbon for milestone banners and wrap-ups. */
+/** Matte Braun hardware readout banner for milestone strips and shift wrap-ups. */
 @Composable
 fun FoilSecurityStrip(
     leading: String,
@@ -289,36 +289,44 @@ fun FoilSecurityStrip(
     mood: BloomMood = BloomMood.NORMAL,
 ) {
     val board = boardFor(BloomKind.STRIP, mood).copy(ink = LocalBakiBoard.current.ink)
-    val shape = CoverShape(12.dp)
-    val (hoverMod, hoverTilt) = rememberHoverTilt(enabled = mood != BloomMood.PAUSED)
+    val shape = MaterialTheme.shapes.small
+    val ledColor = when (mood) {
+        BloomMood.NEGATIVE -> BraunSignalVermilion
+        BloomMood.PAUSED -> BraunSignalYellow
+        BloomMood.NORMAL, BloomMood.TARGET_HIT -> BraunSignalGreen
+    }
     Box(
         modifier
             .fillMaxWidth()
             .height(40.dp)
             .clip(shape)
             .background(board.face)
-            .then(hoverMod),
+            .border(1.dp, BraunTitanium.copy(alpha = 0.28f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        CoverBloom(
-            BloomKind.STRIP,
-            Modifier.matchParentSize(),
-            mood = mood,
-            interactiveTilt = true,
-            hoverTilt = hoverTilt,
-        )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.m),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                leading,
-                color = board.ink.copy(alpha = 0.88f),
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.2.sp,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(ledColor),
+                )
+                Text(
+                    leading,
+                    color = board.ink.copy(alpha = 0.88f),
+                    fontFamily = LocalBakiMono.current,
+                    letterSpacing = 1.2.sp,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                )
+            }
             Text(
                 trailing,
                 color = board.ink,

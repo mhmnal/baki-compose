@@ -265,9 +265,9 @@ fun DeskApp(repo: BakiRepo) {
         ) {
             toastMsg?.let { msg ->
                 Surface(
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                     color = scheme.inverseSurface,
-                    shadowElevation = 6.dp,
+                    shadowElevation = 0.dp,
                     border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
                 ) {
                     Text(

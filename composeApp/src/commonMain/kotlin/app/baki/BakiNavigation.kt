@@ -124,7 +124,6 @@ fun BakiBottomNavigation(
         ),
     )
     val boxMod = (if (compactDock) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m))
-        .then(Modifier.graphicsLayer { shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = false })
     Box(boxMod) {
         // Solid dock pill with a machined specular rim and optional recessed action socket.
         Box(
@@ -391,8 +390,9 @@ fun BakiExtendedFab(
         shape = MaterialTheme.shapes.large,
         color = scheme.primaryContainer,
         contentColor = scheme.onPrimaryContainer,
-        shadowElevation = 6.dp,
-        tonalElevation = 2.dp,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = modifier
             .heightIn(min = 56.dp)
             .bakiPressSquish(interactionSource)

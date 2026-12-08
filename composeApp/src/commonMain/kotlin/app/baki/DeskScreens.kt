@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -878,14 +879,17 @@ internal fun DeskLedger(
                     { TextButton(onClick = { query = "" }) { Text("×", style = MaterialTheme.typography.titleMedium) } }
                 } else null,
                 singleLine = true,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.small,
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = scheme.surfaceContainerHigh,
                     unfocusedContainerColor = scheme.surfaceContainerHigh,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.widthIn(min = 240.dp, max = 300.dp).focusRequester(searchFocus),
+                modifier = Modifier
+                    .widthIn(min = 240.dp, max = 300.dp)
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.small)
+                    .focusRequester(searchFocus),
             )
             DeskSegmentedGroup(
                 options = listOf("all" to "All", "entries" to "Entries", "shifts" to "Shifts"),
@@ -1025,8 +1029,13 @@ private fun DeskFilter(label: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(MaterialTheme.shapes.small)
             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .border(
+                1.dp,
+                if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.65f),
+                MaterialTheme.shapes.small,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = Space.m, vertical = 9.dp),
     )
