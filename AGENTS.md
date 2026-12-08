@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 5 December 2026
 
 ```text
-Version       0.125.0
-Code          331
+Version       0.126.1
+Code          333
 Tests         279 green
-R8 APK        dist/baki-compose-0.125.0.apk (8,045,425 bytes, signed, published on /dl)
-Phone         0.125.0 R8 installed on Pixel 8a (code 331)
-Desktop       0.125.0 installed at ~/.local/opt/baki
+R8 APK        dist/baki-compose-0.126.1.apk (8,045,425 bytes, signed, published on /dl)
+Phone         0.126.1 R8 installed on Pixel 8a (code 333); Dynamic Color verified
+Desktop       0.126.1 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -236,7 +236,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 1. Keep `master` and `handoff/0.94-seal` aligned; no unreleased source.
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
-4. Toggle Settings → Appearance → Dynamic color on the Pixel and verify wallpaper palette.
-5. No known release-blocking issue in 0.125.0.
+4. Steering window closed; normal split restored.
+5. No known release-blocking issue in 0.126.1.
 5. Watch the post-launch frame burst; idle settles to 0.
 5. Watch Liquid Glass nav cost and post-launch frame bursts on the low-end phone.

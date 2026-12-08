@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.126.1 (2026-12-09)
+
+| | |
+|---|---|
+| Version | **0.126.1** |
+| versionCode | **333** |
+| APK | `dist/baki-compose-0.126.1.apk` · R8 · **8.05 MB** (`8,045,425` bytes) |
+| SHA-256 | `c2f7b683ff5293835252e9566373cd4bd28f5e6a3451871f1d5a92e462317b13` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.126.1 R8 installed on Pixel 8a** (code 333); Dynamic Color verified |
+| Desktop | **0.126.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Steering: Hero Board now uses dynamic `primaryContainer`/`onPrimaryContainer` with Dynamic Color.
+- Steering: dynamic seal ring, hairline and calibrated ticks.
+- Steering: borderless tonal desktop cards.
+- Steering: FAB harmonization.
+- Release-blocking fix: hero ink now reads the board local **inside** `BakiCoverBoard` on Today, Summary and Spend/Shifts heroes, restoring contrast on light dynamic containers.
+- `0.126.0` was superseded by this contrast fix.
+
 ## Release — 0.125.0 (2026-12-09)
+
 
 | | |
 |---|---|
