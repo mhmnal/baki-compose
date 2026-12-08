@@ -405,14 +405,23 @@ fun BakiExtendedFab(
         animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
         label = "extendedFabRotation",
     )
+    val dynamic = LocalBakiDynamicColor.current
     val showLabel = expanded && !open && LocalDensity.current.fontScale < 1.3f
     val containerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.surfaceContainerHighest else BraunSignalYellow,
+        targetValue = when {
+            open -> scheme.surfaceContainerHighest
+            dynamic -> scheme.primary
+            else -> BraunSignalYellow
+        },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "extendedFabBg",
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.onSurface else BraunCarbon,
+        targetValue = when {
+            open -> scheme.onSurface
+            dynamic -> scheme.onPrimary
+            else -> BraunCarbon
+        },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "extendedFabFg",
     )
@@ -426,7 +435,11 @@ fun BakiExtendedFab(
         tonalElevation = 0.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (open) scheme.outlineVariant else BraunCarbon.copy(alpha = 0.24f),
+            when {
+                open -> scheme.outlineVariant
+                dynamic -> scheme.outlineVariant.copy(alpha = 0.35f)
+                else -> BraunCarbon.copy(alpha = 0.24f)
+            },
         ),
         modifier = modifier
             .heightIn(min = 56.dp)
@@ -485,6 +498,7 @@ fun BakiMorphFab(
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
     val motion = MaterialTheme.motionScheme
+    val dynamic = LocalBakiDynamicColor.current
     val interactionSource = remember { MutableInteractionSource() }
     val rotation by animateFloatAsState(
         targetValue = if (open) 45f else 0f,
@@ -492,12 +506,20 @@ fun BakiMorphFab(
         label = "morphFabRotation",
     )
     val containerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.surfaceContainerHighest else BraunSignalYellow,
+        targetValue = when {
+            open -> scheme.surfaceContainerHighest
+            dynamic -> scheme.primary
+            else -> BraunSignalYellow
+        },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabBg",
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (open) scheme.onSurface else BraunCarbon,
+        targetValue = when {
+            open -> scheme.onSurface
+            dynamic -> scheme.onPrimary
+            else -> BraunCarbon
+        },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
     )
@@ -511,7 +533,11 @@ fun BakiMorphFab(
         tonalElevation = 0.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (open) scheme.outlineVariant else BraunCarbon.copy(alpha = 0.24f),
+            when {
+                open -> scheme.outlineVariant
+                dynamic -> scheme.outlineVariant.copy(alpha = 0.35f)
+                else -> BraunCarbon.copy(alpha = 0.24f)
+            },
         ),
         modifier = modifier
             .size(56.dp)

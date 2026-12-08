@@ -148,6 +148,10 @@ fun BakiSeal(
             stampAlpha.animateTo(1f, BakiMotion.tweenSpec(BakiMotion.SealDelayMs))
         }
     }
+    val dynamic = LocalBakiDynamicColor.current
+    val scheme = MaterialTheme.colorScheme
+    val ringBg = if (dynamic) scheme.surfaceContainerHighest.copy(alpha = 0.72f) else Color(0xFF1F1F1C)
+    val ringBorder = if (dynamic) scheme.outlineVariant.copy(alpha = 0.5f) else Color(0xFF3A3A38)
     // Braun physical signal LED inside a matte recessed ring; keeps M3E entrance & live breath physics.
     Box(
         modifier
@@ -159,8 +163,8 @@ fun BakiSeal(
                 alpha = (sealAlpha.value * stampAlpha.value).coerceIn(0f, 1f)
             }
             .clip(CircleShape)
-            .background(Color(0xFF1F1F1C))
-            .border(1.dp, Color(0xFF3A3A38), CircleShape),
+            .background(ringBg)
+            .border(1.dp, ringBorder, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -220,27 +224,33 @@ fun BakiCoverBoard(
     val board = boardFor(bloom, mood)
     val dynamic = LocalBakiDynamicColor.current
     val scheme = MaterialTheme.colorScheme
-    val face = if (dynamic) {
-        androidx.compose.ui.graphics.lerp(board.face, scheme.primary, 0.18f)
+    val effectiveBoard = if (dynamic) {
+        val dynamicSignal = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary
+        board.copy(
+            face = scheme.primaryContainer,
+            ink = scheme.onPrimaryContainer,
+            edge = dynamicSignal,
+        )
     } else {
-        board.face
+        board
     }
     val hairline = if (dynamic) {
-        scheme.outlineVariant.copy(alpha = 0.55f)
+        scheme.outlineVariant.copy(alpha = 0.45f)
     } else {
         Color.White.copy(alpha = 0.10f)
     }
+    val tickColor = if (dynamic) scheme.onPrimaryContainer else BraunTitanium
     val shape = MaterialTheme.shapes.large
     Box(modifier) {
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
-                .background(face)
+                .background(effectiveBoard.face)
                 .border(1.dp, hairline, shape),
         ) {
-            HeroAtmosphereOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
-            BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
-            androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
+            HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
+            BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
+            androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides effectiveBoard) {
                 content()
             }
         }
@@ -295,7 +305,11 @@ private fun HeroAtmosphereOverlay(signal: Color, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun BraunScaleOverlay(@Suppress("UNUSED_PARAMETER") signal: Color, modifier: Modifier = Modifier) {
+private fun BraunScaleOverlay(
+    @Suppress("UNUSED_PARAMETER") signal: Color,
+    tickBase: Color = BraunTitanium,
+    modifier: Modifier = Modifier,
+) {
     Canvas(modifier) {
         val pad = 16.dp.toPx()
         val step = 8.dp.toPx()
@@ -306,7 +320,7 @@ private fun BraunScaleOverlay(@Suppress("UNUSED_PARAMETER") signal: Color, modif
             val major = (idx % 4) == 0
             val len = if (major) 6.dp.toPx() else 3.dp.toPx()
             drawLine(
-                color = BraunTitanium.copy(alpha = if (major) 0.34f else 0.18f),
+                color = tickBase.copy(alpha = if (major) 0.34f else 0.18f),
                 start = Offset(x, baseY - len),
                 end = Offset(x, baseY),
                 strokeWidth = 1.dp.toPx(),
