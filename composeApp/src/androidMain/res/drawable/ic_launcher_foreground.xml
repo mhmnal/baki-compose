@@ -1,69 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Baki Lime offset cut-corner board edge -->
+    <!-- Braun Chalk geometric B monogram -->
     <path
-        android:fillColor="#DFF56A"
-        android:pathData="M25,28 L85,28 L85,68 L70,83 L25,83 Z" />
-
-    <!-- Obsidian Pine cut-corner board -->
-    <path
-        android:fillColor="#07110B"
-        android:pathData="M20,23 L80,23 L80,63 L65,78 L20,78 Z" />
-
-    <!-- Botanical Prism radial glow overlay -->
-    <path android:pathData="M20,23 L80,23 L80,63 L65,78 L20,78 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="67"
-                android:centerY="37"
-                android:gradientRadius="46"
-                android:type="radial">
-                <item android:color="#7ADFF56A" android:offset="0.0" />
-                <item android:color="#66228B54" android:offset="0.48" />
-                <item android:color="#0007110B" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Subtle top-left rim highlight -->
-    <path
-        android:pathData="M20.5,77.5 L20.5,23.5 L79.5,23.5"
-        android:strokeColor="#2E5941"
-        android:strokeWidth="1.2" />
-
-    <!-- Top-right debossed SoftBurst seal -->
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.25"
-        android:scaleY="0.25"
-        android:translateX="11"
-        android:translateY="-16">
-        <path
-            android:fillAlpha="0.32"
-            android:fillColor="#F6F0E4"
-            android:pathData="M54.00,29.00 L55.69,28.28 L57.63,26.46 L59.89,24.39 L62.28,23.09 L64.44,23.26 L66.02,24.99 L66.93,27.78 L67.44,30.73 L68.05,32.98 L69.30,34.06 L71.45,34.10 L74.33,33.67 L77.33,33.54 L79.68,34.29 L80.79,36.10 L80.52,38.69 L79.35,41.50 L78.11,44.01 L77.70,45.95 L78.63,47.40 L80.79,48.67 L83.47,50.12 L85.66,51.93 L86.50,54.00 L85.66,56.07 L83.47,57.88 L80.79,59.33 L78.63,60.60 L77.70,62.05 L78.11,63.99 L79.35,66.50 L80.52,69.31 L80.79,71.90 L79.68,73.71 L77.33,74.46 L74.33,74.33 L71.45,73.90 L69.30,73.94 L68.05,75.02 L67.44,77.27 L66.93,80.22 L66.02,83.01 L64.44,84.74 L62.28,84.91 L59.89,83.61 L57.63,81.54 L55.69,79.72 L54.00,79.00 L52.31,79.72 L50.37,81.54 L48.11,83.61 L45.72,84.91 L43.56,84.74 L41.98,83.01 L41.07,80.22 L40.56,77.27 L39.95,75.02 L38.70,73.94 L36.55,73.90 L33.67,74.33 L30.67,74.46 L28.32,73.71 L27.21,71.90 L27.48,69.31 L28.65,66.50 L29.89,63.99 L30.30,62.05 L29.37,60.60 L27.21,59.33 L24.53,57.88 L22.34,56.07 L21.50,54.00 L22.34,51.93 L24.53,50.12 L27.21,48.67 L29.37,47.40 L30.30,45.95 L29.89,44.01 L28.65,41.50 L27.48,38.69 L27.21,36.10 L28.32,34.29 L30.67,33.54 L33.67,33.67 L36.55,34.10 L38.70,34.06 L39.95,32.98 L40.56,30.73 L41.07,27.78 L41.98,24.99 L43.56,23.26 L45.72,23.09 L48.11,24.39 L50.37,26.46 L52.31,28.28 Z" />
-        <group
-            android:pivotX="54"
-            android:pivotY="54"
-            android:scaleX="0.76"
-            android:scaleY="0.76">
-            <path
-                android:fillAlpha="0.95"
-                android:fillColor="#F6F0E4"
-                android:pathData="M54.00,29.00 L55.69,28.28 L57.63,26.46 L59.89,24.39 L62.28,23.09 L64.44,23.26 L66.02,24.99 L66.93,27.78 L67.44,30.73 L68.05,32.98 L69.30,34.06 L71.45,34.10 L74.33,33.67 L77.33,33.54 L79.68,34.29 L80.79,36.10 L80.52,38.69 L79.35,41.50 L78.11,44.01 L77.70,45.95 L78.63,47.40 L80.79,48.67 L83.47,50.12 L85.66,51.93 L86.50,54.00 L85.66,56.07 L83.47,57.88 L80.79,59.33 L78.63,60.60 L77.70,62.05 L78.11,63.99 L79.35,66.50 L80.52,69.31 L80.79,71.90 L79.68,73.71 L77.33,74.46 L74.33,74.33 L71.45,73.90 L69.30,73.94 L68.05,75.02 L67.44,77.27 L66.93,80.22 L66.02,83.01 L64.44,84.74 L62.28,84.91 L59.89,83.61 L57.63,81.54 L55.69,79.72 L54.00,79.00 L52.31,79.72 L50.37,81.54 L48.11,83.61 L45.72,84.91 L43.56,84.74 L41.98,83.01 L41.07,80.22 L40.56,77.27 L39.95,75.02 L38.70,73.94 L36.55,73.90 L33.67,74.33 L30.67,74.46 L28.32,73.71 L27.21,71.90 L27.48,69.31 L28.65,66.50 L29.89,63.99 L30.30,62.05 L29.37,60.60 L27.21,59.33 L24.53,57.88 L22.34,56.07 L21.50,54.00 L22.34,51.93 L24.53,50.12 L27.21,48.67 L29.37,47.40 L30.30,45.95 L29.89,44.01 L28.65,41.50 L27.48,38.69 L27.21,36.10 L28.32,34.29 L30.67,33.54 L33.67,33.67 L36.55,34.10 L38.70,34.06 L39.95,32.98 L40.56,30.73 L41.07,27.78 L41.98,24.99 L43.56,23.26 L45.72,23.09 L48.11,24.39 L50.37,26.46 L52.31,28.28 Z" />
-        </group>
-    </group>
-
-    <!-- Warm-oat architectural B monogram -->
-    <path
-        android:fillColor="#F6F0E4"
+        android:fillColor="#F0EDE5"
         android:fillType="evenOdd"
-        android:pathData="M29,39 H39.2 C44.5,39 48,41.8 48,46.2 C48,49.5 45.8,51.8 42.4,52.8 C46.6,53.7 49.4,56.5 49.4,60.4 C49.4,65.4 45.2,68.8 39.2,68.8 H29 Z M34.4,43.6 V50.6 H38.8 C41.4,50.6 42.9,49.4 42.9,47.1 C42.9,44.8 41.4,43.6 38.8,43.6 Z M34.4,55.2 V64.1 H39.6 C42.4,64.1 44.2,62.7 44.2,59.7 C44.2,56.6 42.4,55.2 39.6,55.2 Z" />
+        android:pathData="M36,35 H50.5 C57.2,35 61.5,38.4 61.5,43.8 C61.5,47.8 58.9,50.8 54.8,52.0 C59.8,53.1 63.0,56.5 63.0,61.6 C63.0,68.2 58.0,73 50.5,73 H36 Z M43.2,40.8 V49.5 H49.6 C52.8,49.5 54.6,47.9 54.6,45.1 C54.6,42.3 52.8,40.8 49.6,40.8 Z M43.2,55.2 V67.2 H50.4 C54.0,67.2 56.2,65.2 56.2,61.2 C56.2,57.2 54.0,55.2 50.4,55.2 Z" />
+
+    <!-- Braun Signal Vermilion power-LED dot -->
+    <path
+        android:fillColor="#D94516"
+        android:pathData="M69.5,35.7 A4.8,4.8 0 1,0 69.5,45.3 A4.8,4.8 0 1,0 69.5,35.7 Z" />
 </vector>
