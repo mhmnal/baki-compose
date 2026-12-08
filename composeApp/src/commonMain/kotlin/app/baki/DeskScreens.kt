@@ -119,10 +119,15 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DeskCard(
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = InstrumentShape,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(modifier, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(
+        modifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+    ) {
         Column(Modifier.padding(Space.l), content = content)
     }
 }
@@ -1048,10 +1053,10 @@ private fun DeskSegmentedGroup(
     onSelect: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        options.forEachIndexed { index, (key, label) ->
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+        options.forEach { (key, label) ->
             val selected = key == selectedKey
-            val shape = m3eSegmentShape(index, options.size, selected)
+            val shape = MaterialTheme.shapes.small
             Text(
                 label,
                 color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
@@ -1059,6 +1064,11 @@ private fun DeskSegmentedGroup(
                 modifier = Modifier
                     .clip(shape)
                     .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+                    .border(
+                        1.dp,
+                        if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.65f),
+                        shape,
+                    )
                     .clickable { onSelect(key) }
                     .padding(horizontal = Space.m, vertical = 9.dp),
             )
@@ -1704,7 +1714,12 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
                 }
             }
             Spacer(Modifier.height(Space.m))
-            Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = scheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2033,11 +2048,20 @@ private fun DeskAuditPlate(
         AuditBadgeTone.ALERT -> scheme.errorContainer to scheme.onErrorContainer
         AuditBadgeTone.NEUTRAL -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
     }
-    Surface(shape = shape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        shape = shape,
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).semantics { heading() })
-                Surface(shape = CircleShape, color = badgeBg) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = badgeBg,
+                    border = BorderStroke(1.dp, badgeInk.copy(alpha = 0.35f)),
+                ) {
                     Text(
                         trailing,
                         color = badgeInk,
@@ -2170,6 +2194,7 @@ internal fun DeskYear(
                             Spacer(Modifier.height(Space.s))
                             FilledTonalButton(
                                 onClick = { statementOpen = true },
+                                shape = MaterialTheme.shapes.small,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = scheme.primaryContainer,
@@ -2269,9 +2294,9 @@ internal fun DeskYear(
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (label == month) FontWeight.Bold else FontWeight.Medium),
                                             modifier = Modifier.width(88.dp),
                                         )
-                                        Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)) {
+                                        Box(Modifier.weight(1f).height(8.dp).clip(MaterialTheme.shapes.extraSmall).background(scheme.surfaceContainerHigh)) {
                                             if (fraction > 0f) {
-                                                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(if (isNeg) scheme.secondary else scheme.primary))
+                                                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(MaterialTheme.shapes.extraSmall).background(if (isNeg) scheme.secondary else scheme.primary))
                                             }
                                         }
                                         Text(
@@ -2560,7 +2585,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                         runCatching { repo.sync() }
                         note("Connection saved and synced")
                     }
-                }, colors = ButtonDefaults.filledTonalButtonColors(
+                }, shape = MaterialTheme.shapes.small, colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.primaryContainer,
                     contentColor = scheme.onPrimaryContainer,
                 )) { Text("Save & sync") }
@@ -2613,7 +2638,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             FilledTonalButton(onClick = {
                 repo.setRouteSync(routeSync, routeKey)
                 note("Route sync saved")
-            }, colors = ButtonDefaults.filledTonalButtonColors(
+            }, shape = MaterialTheme.shapes.small, colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = scheme.primaryContainer,
                 contentColor = scheme.onPrimaryContainer,
             )) { Text("Save route settings") }
@@ -2632,6 +2657,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                         PlatformEffects.openPhonePreview()
                         note("Opening Phone Preview")
                     },
+                    shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = scheme.primaryContainer,
                         contentColor = scheme.onPrimaryContainer,
@@ -2650,7 +2676,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 onSelect = { repo.setThemeMode(it.lowercase()) },
             )
             Spacer(Modifier.height(Space.xs))
-            Text("Oat & Pine · fixed light and dark palettes.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text("Braun Chalk & Carbon · fixed light and dark palettes.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -2683,7 +2709,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     val f = "baki-${todayStamp()}.csv"
                     PlatformEffects.exportFile(f, "text/csv", exportCsv(repo.store))
                     note("Exported $f")
-                }, colors = tonalColors) { Text("CSV") }
+                }, shape = MaterialTheme.shapes.small, colors = tonalColors) { Text("CSV") }
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val json = runCatching { backupBundleJson(repo) }.getOrNull()
@@ -2698,19 +2724,20 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                             },
                         )
                     }
-                }, colors = tonalColors) { Text("Backup JSON") }
+                }, shape = MaterialTheme.shapes.small, colors = tonalColors) { Text("Backup JSON") }
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val routes = runCatching { RouteStore.routesSince(addDays(todayIso(), -30)) }.getOrDefault(emptyList())
                         PlatformEffects.exportFile("baki-${todayStamp()}-routes.gpx", "application/gpx+xml", exportGpx(todayIso(), routes))
                         note("Exported ${routes.size} routes")
                     }
-                }, colors = tonalColors) { Text("Routes GPX") }
+                }, shape = MaterialTheme.shapes.small, colors = tonalColors) { Text("Routes GPX") }
                 FilledTonalButton(
                     onClick = { pickRestore() },
+                    shape = MaterialTheme.shapes.small,
                     colors = tonalColors,
                 ) { Text("Restore backup") }
-                FilledTonalButton(onClick = { backupPassMode = "create" }, colors = tonalColors) { Text("Encrypted") }
+                FilledTonalButton(onClick = { backupPassMode = "create" }, shape = MaterialTheme.shapes.small, colors = tonalColors) { Text("Encrypted") }
             }
             saved?.let {
                 Spacer(Modifier.height(Space.xs))

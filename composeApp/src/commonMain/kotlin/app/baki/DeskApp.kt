@@ -449,10 +449,11 @@ private fun DeskHeader(
             Spacer(Modifier.width(Space.m))
         }
         Surface(
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.small,
             color = scheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(MaterialTheme.shapes.small)
                 .clickable(onClick = onShortcuts)
                 .semantics {
                     role = Role.Button
@@ -465,10 +466,11 @@ private fun DeskHeader(
         }
         Spacer(Modifier.width(Space.s))
         Surface(
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.extraSmall,
             color = scheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(MaterialTheme.shapes.extraSmall)
                 .clickable(onClick = onSync)
                 .semantics {
                     role = Role.Button
