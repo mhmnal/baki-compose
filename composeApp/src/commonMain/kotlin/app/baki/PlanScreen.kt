@@ -221,13 +221,9 @@ fun PlanScreen(
                                 }
                             }
                             Spacer(Modifier.height(Space.xs))
-                            LinearProgressIndicator(
-                                progress = { barFrac },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            BraunGaugeBar(
+                                progress = barFrac,
                                 color = if (remaining == 0L) scheme.tertiary else scheme.primary,
-                                trackColor = scheme.surfaceContainerHigh,
-                                gapSize = 0.dp,
-                                drawStopIndicator = {},
                             )
                             Spacer(Modifier.height(Space.xs))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -403,13 +399,9 @@ fun PlanScreen(
                                 }
                             }
                             Spacer(Modifier.height(Space.s))
-                            LinearProgressIndicator(
-                                progress = { barFrac },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            BraunGaugeBar(
+                                progress = barFrac,
                                 color = ink,
-                                trackColor = scheme.surfaceContainerHigh,
-                                gapSize = 0.dp,
-                                drawStopIndicator = {},
                             )
                         }
                     }

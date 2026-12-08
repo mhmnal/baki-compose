@@ -382,13 +382,9 @@ fun TodayScreen(
                                 animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
                                 label = "todayTargetProgress",
                             )
-                            LinearProgressIndicator(
-                                progress = { animTarget },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            BraunGaugeBar(
+                                progress = animTarget,
                                 color = scheme.primary,
-                                trackColor = scheme.surfaceContainerHigh,
-                                gapSize = 0.dp,
-                                drawStopIndicator = {},
                             )
                         }
                         if (shiftExpanded) {
@@ -1064,13 +1060,9 @@ private fun FoodStrip(
                 CoverMark(cover != null, paidUntil)
             }
             Spacer(Modifier.height(Space.s))
-            LinearProgressIndicator(
-                progress = { if (animate && !reduced) fraction else target },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+            BraunGaugeBar(
+                progress = if (animate && !reduced) fraction else target,
                 color = if (food?.over == true) scheme.error else scheme.primary,
-                trackColor = scheme.surfaceContainerHigh,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
             )
         }
     }

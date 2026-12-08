@@ -379,3 +379,36 @@ fun desktopTypography(base: Typography): Typography = base.copy(
     titleSmall = base.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp),
     titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
 )
+
+/** Calibrated Dieter Rams accounting bar with subtle 25% / 50% / 75% hairline ticks. */
+@Composable
+fun BraunGaugeBar(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+) {
+    val p = progress.coerceIn(0f, 1f)
+    val tickColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    androidx.compose.foundation.Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape),
+    ) {
+        drawRect(color = trackColor)
+        if (p > 0f) {
+            drawRect(color = color, size = androidx.compose.ui.geometry.Size(size.width * p, size.height))
+        }
+        val tickW = 1.dp.toPx()
+        for (q in 1..3) {
+            val x = size.width * (q * 0.25f)
+            drawLine(
+                color = tickColor,
+                start = androidx.compose.ui.geometry.Offset(x, 0f),
+                end = androidx.compose.ui.geometry.Offset(x, size.height),
+                strokeWidth = tickW,
+            )
+        }
+    }
+}

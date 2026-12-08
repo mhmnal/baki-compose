@@ -227,7 +227,9 @@ fun BakiCoverBoard(
                 .border(1.dp, Color(0xFF3A3A38), shape),
         ) {
             BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
-            content()
+            androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
+                content()
+            }
         }
     }
 }
@@ -249,7 +251,9 @@ fun VaultMastheadBoard(
             .border(1.dp, Color(0xFF3A3A38), shape),
     ) {
         BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
+            content()
+        }
     }
 }
 

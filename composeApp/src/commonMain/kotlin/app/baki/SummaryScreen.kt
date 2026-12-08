@@ -777,6 +777,7 @@ private fun Md3Card(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = contentColor),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         MaterialTheme(
@@ -1198,13 +1199,9 @@ private fun WhereItWent(
                 animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
                 label = "whereItWent",
             )
-            LinearProgressIndicator(
-                progress = { animShare },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+            BraunGaugeBar(
+                progress = animShare,
                 color = scheme.primary,
-                trackColor = scheme.surfaceContainerHigh,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
             )
             if (index != cats.lastIndex) {
                 Spacer(Modifier.height(Space.s))
@@ -1275,13 +1272,9 @@ private fun FundRow(
             animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
             label = "fundProgress",
         )
-        LinearProgressIndicator(
-            progress = { animProgress },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+        BraunGaugeBar(
+            progress = animProgress,
             color = if (fund.balance >= 0) scheme.onSurface else scheme.error,
-            trackColor = scheme.surfaceContainerHigh,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
         )
         Spacer(Modifier.height(Space.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -101,23 +101,12 @@ internal fun ReceiptCard(
             translationY = (1f - progress) * 12.dp.toPx()
         },
     ) {
-        val paper = ReceiptShape()
         val isDark = scheme.surface.luminance() < 0.5f
-        val shadowInk = if (isDark) {
-            Color(0xFF090706).copy(alpha = 0.78f)
-        } else {
-            scheme.primary.copy(alpha = 0.18f)
-        }
-        Box(
-            Modifier.matchParentSize()
-                .offset(x = 5.dp, y = 5.dp)
-                .background(shadowInk, paper),
-        )
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = paper,
-            color = scheme.surface,
-            border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.55f)),
+            shape = MaterialTheme.shapes.small,
+            color = if (isDark) scheme.surface else scheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
         ) {
             Column(Modifier.padding(Space.l), content = content)
         }
