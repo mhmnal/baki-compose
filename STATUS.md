@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.124.0 (2026-12-08)
+
+| | |
+|---|---|
+| Version | **0.124.0** |
+| versionCode | **330** |
+| APK | `dist/baki-compose-0.124.0.apk` · R8 · **8.03 MB** (`8,029,041` bytes) |
+| SHA-256 | `69494479bd7bfbce40f9110b150041612a4bf898146ce7c1a106f81b46cdf622` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.124.0 R8 installed** (code 330); Braun launcher icon checked |
+| Desktop | **0.124.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Braun launcher icon: Carbon plate, Chalk B and Signal Vermilion LED.
+- Refreshed adaptive foreground/background/monochrome and round mipmaps.
+
 ## Release — 0.123.0 (2026-12-08)
+
 
 | | |
 |---|---|
