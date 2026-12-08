@@ -95,11 +95,22 @@ fun HoursHeatmap(store: Store) {
                     } else {
                         "${dayNames[d]} $start–$end, no driving"
                     }
+                    val isPeak = has && rate >= peak * 0.999
+                    val cellBg = when {
+                        !has -> scheme.surfaceContainerHigh
+                        isPeak -> BraunSignalYellow
+                        else -> scheme.onSurface.copy(alpha = 0.14f + fraction * 0.72f)
+                    }
+                    val cellShape = MaterialTheme.shapes.extraSmall
                     Box(
                         Modifier.weight(1f).height(22.dp)
-                            .clip(if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall)
-                            .background(if (has) scheme.primary.copy(alpha = 0.15f + fraction * 0.85f) else scheme.surfaceContainerHigh)
-                            .then(if (isSel) Modifier.border(1.5.dp, scheme.onSurface, if (has) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall) else Modifier)
+                            .clip(cellShape)
+                            .background(cellBg)
+                            .border(
+                                width = if (isSel) 1.5.dp else 0.5.dp,
+                                color = if (isSel) scheme.secondary else scheme.outlineVariant.copy(alpha = 0.45f),
+                                shape = cellShape,
+                            )
                             .hoverable(cellInter)
                             .clickable(interactionSource = cellInter, indication = androidx.compose.foundation.LocalIndication.current) {
                                 PlatformEffects.haptic(Haptic.Tick)
@@ -124,11 +135,19 @@ fun HoursHeatmap(store: Store) {
                         .clip(MaterialTheme.shapes.extraSmall)
                         .background(
                             if (step == 0f) scheme.surfaceContainerHigh
-                            else scheme.primary.copy(alpha = 0.15f + step * 0.85f),
+                            else scheme.onSurface.copy(alpha = 0.14f + step * 0.72f),
                         ),
                 )
             }
-            Text("High · empty = off", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            Text("High", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.width(Space.xs))
+            Box(
+                Modifier
+                    .size(width = 14.dp, height = 10.dp)
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(BraunSignalYellow),
+            )
+            Text("Peak", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
         val active = selected ?: hovered
         androidx.compose.animation.AnimatedVisibility(

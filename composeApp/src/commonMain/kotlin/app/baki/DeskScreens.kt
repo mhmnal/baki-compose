@@ -670,40 +670,34 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
             val plotW = (size.width - rightLabelPad).coerceAtLeast(1f)
             val step = plotW / points.size.coerceAtLeast(1)
             val offsets = points.mapIndexed { i, p -> Offset((i + 0.5f) * step, yFor(p.total / 100.0)) }
-            drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(plotW, zeroY), 1.dp.toPx())
-            val area = Path().apply {
-                moveTo(0f, zeroY)
-                offsets.forEach { lineTo(it.x, it.y) }
-                lineTo(offsets.last().x, zeroY)
-                close()
-            }
-            drawPath(
-                area,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        (if (total < 0) scheme.error else scheme.primary).copy(alpha = 0.16f),
-                        Color.Transparent,
-                    ),
-                    startY = topPad,
-                    endY = size.height - bottomPad,
-                ),
-            )
+            // Whisper-quiet Swiss gridlines + crisp zero-baseline
+            drawLine(scheme.outlineVariant.copy(alpha = 0.45f), Offset(0f, topPad), Offset(plotW, topPad), 0.5.dp.toPx())
+            drawLine(scheme.outlineVariant.copy(alpha = 0.45f), Offset(0f, size.height - bottomPad), Offset(plotW, size.height - bottomPad), 0.5.dp.toPx())
+            drawLine(scheme.outline, Offset(0f, zeroY), Offset(plotW, zeroY), 1.dp.toPx())
+
+            val lineColor = if (total < 0) scheme.error else scheme.onSurface
             val path = Path().apply {
                 moveTo(0f, zeroY)
                 offsets.forEach { lineTo(it.x, it.y) }
             }
-            drawPath(path, if (total < 0) scheme.error else scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, lineColor, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+            // Peak point in Signal Green (when positive)
+            val peakIdx = points.indices.maxByOrNull { points[it].total }
+            if (peakIdx != null && points[peakIdx].total > 0L && peakIdx != offsets.lastIndex) {
+                drawCircle(scheme.tertiary, radius = 4.dp.toPx(), center = offsets[peakIdx])
+            }
+
             hoveredIdx?.takeIf { it in offsets.indices }?.let { hi ->
                 val hp = offsets[hi]
-                drawLine(scheme.outline.copy(alpha = 0.55f), Offset(hp.x, topPad), Offset(hp.x, size.height - bottomPad), 1.dp.toPx())
-                drawCircle(scheme.primary, radius = 5.dp.toPx(), center = hp)
-                drawCircle(scheme.surface, radius = 2.dp.toPx(), center = hp)
+                drawLine(scheme.secondary.copy(alpha = 0.75f), Offset(hp.x, topPad), Offset(hp.x, size.height - bottomPad), 1.dp.toPx())
+                drawCircle(scheme.secondary, radius = 4.5.dp.toPx(), center = hp)
+                drawCircle(scheme.surface, radius = 1.5.dp.toPx(), center = hp)
             }
             val end = offsets.last()
-            val endColor = if (total < 0) scheme.error else scheme.primary
-            drawCircle(endColor, radius = 6.dp.toPx(), center = end)
-            drawCircle(scheme.surface, radius = 2.dp.toPx(), center = end)
-            drawCircle(endColor, radius = 8.dp.toPx(), center = end, style = Stroke(width = 1.dp.toPx()))
+            val endColor = if (total < 0) scheme.error else scheme.secondary
+            drawCircle(endColor, radius = 4.5.dp.toPx(), center = end)
+            drawCircle(scheme.surface, radius = 1.5.dp.toPx(), center = end)
         }
         Column(
             Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 2.dp),

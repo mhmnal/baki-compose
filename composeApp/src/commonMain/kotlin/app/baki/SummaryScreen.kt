@@ -1006,25 +1006,20 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                 .coerceIn(topPad, size.height - topPad)
             val step = size.width / shown.size.coerceAtLeast(1)
 
-            // Selection: quiet vertical wash + crisp 1 dp hairline
+            // Selection: crisp 1 dp Signal Vermilion hairline crosshair (no bulky wash)
             if (selected != null && selected!! in shown.indices) {
-                val left = selected!! * step + step * 0.12f
-                drawRoundRect(
-                    color = scheme.primaryContainer.copy(alpha = 0.28f),
-                    topLeft = Offset(left, topPad),
-                    size = Size(step * 0.76f, size.height - topPad * 2),
-                    cornerRadius = CornerRadius(step * 0.38f, step * 0.38f),
-                )
                 val hx = (selected!! + 0.5f) * step
-                drawLine(scheme.primary.copy(alpha = 0.45f), Offset(hx, topPad), Offset(hx, size.height - topPad), 1.dp.toPx())
+                drawLine(scheme.secondary.copy(alpha = 0.75f), Offset(hx, topPad), Offset(hx, size.height - topPad), 1.dp.toPx())
             }
-            drawLine(scheme.outlineVariant, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
+            // Whisper-quiet horizontal calibration rule + crisp zero-baseline
+            drawLine(scheme.outlineVariant.copy(alpha = 0.45f), Offset(0f, topPad + usable * 0.5f), Offset(size.width, topPad + usable * 0.5f), 0.5.dp.toPx())
+            drawLine(scheme.outline, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
             if (range == 7 && targetPerDay > 0.01) {
                 drawLine(
-                    color = scheme.tertiary.copy(alpha = 0.75f),
+                    color = scheme.tertiary.copy(alpha = 0.85f),
                     start = Offset(0f, targetY), end = Offset(size.width, targetY),
-                    strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
                 )
             }
 
@@ -1034,15 +1029,19 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                     val x = (i + 0.5f) * step
                     val y = (zeroY - (value / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad)
                     if (day.active) {
-                        val color = if (value < 0) scheme.error else scheme.primary
+                        val color = when {
+                            value < 0 -> scheme.error
+                            targetPerDay > 0.01 && value >= targetPerDay -> scheme.tertiary
+                            else -> scheme.onSurface
+                        }
                         drawLine(color, Offset(x, zeroY), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
-                        drawCircle(color, radius = 5.dp.toPx(), center = Offset(x, y))
+                        drawCircle(color, radius = 3.5.dp.toPx(), center = Offset(x, y))
                     } else {
                         drawCircle(
                             color = scheme.outlineVariant,
-                            radius = 3.5.dp.toPx(),
+                            radius = 2.5.dp.toPx(),
                             center = Offset(x, zeroY),
-                            style = Stroke(width = 1.2.dp.toPx()),
+                            style = Stroke(width = 1.dp.toPx()),
                         )
                     }
                 }
@@ -1051,33 +1050,26 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                     Offset((i + 0.5f) * step, (zeroY - (total / 100.0 / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad))
                 }
                 if (points.isNotEmpty()) {
-                    val fillPath = Path().apply {
-                        moveTo(0f, zeroY)
-                        points.forEach { lineTo(it.x, it.y) }
-                        lineTo(points.last().x, zeroY)
-                        close()
-                    }
-                    drawPath(
-                        fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(scheme.primary.copy(alpha = 0.16f), Color.Transparent),
-                            startY = topPad,
-                            endY = zeroY,
-                        ),
-                    )
+                    val lineColor = if (runningTotal < 0L) scheme.error else scheme.onSurface
                     val path = Path().apply {
                         moveTo(0f, zeroY)
                         points.forEach { lineTo(it.x, it.y) }
                     }
-                    drawPath(path, scheme.primary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(path, lineColor, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+                    val peakIdx = runningPoints.indices.maxByOrNull { runningPoints[it] }
+                    if (peakIdx != null && runningPoints[peakIdx] > 0L && peakIdx != points.lastIndex) {
+                        drawCircle(scheme.tertiary, radius = 4.dp.toPx(), center = points[peakIdx])
+                    }
+
                     val focusPt = selected?.takeIf { it in points.indices }?.let { points[it] } ?: points.last()
                     val focusNeg = selected?.takeIf { it in runningPoints.indices }?.let { runningPoints[it] < 0 } ?: (runningTotal < 0)
                     drawCircle(
-                        color = if (focusNeg) scheme.error else scheme.primary,
-                        radius = 6.dp.toPx(), center = focusPt,
+                        color = if (focusNeg) scheme.error else scheme.secondary,
+                        radius = 4.5.dp.toPx(), center = focusPt,
                     )
                     drawCircle(
-                        color = scheme.surface, radius = 2.5.dp.toPx(), center = focusPt,
+                        color = scheme.surface, radius = 1.5.dp.toPx(), center = focusPt,
                     )
                 }
             }
