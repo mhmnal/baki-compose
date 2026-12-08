@@ -133,7 +133,6 @@ fun SummaryScreen(
         contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
     ) {
         item {
-            val board = LocalBakiBoard.current
             val largeText = LocalDensity.current.fontScale >= 1.3f
             val reduceMotion = LocalReducedMotion.current
             val cashMood = if (allTimeCash.cashNet < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
@@ -145,6 +144,7 @@ fun SummaryScreen(
                     bloom = BloomKind.VAULT,
                     mood = cashMood,
                 ) {
+                    val board = LocalBakiBoard.current
                     HeroAmount(
                         cents = allTimeCash.cashNet,
                         reducedMotion = reduceMotion,

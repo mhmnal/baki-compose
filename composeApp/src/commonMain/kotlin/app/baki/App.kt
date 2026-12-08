@@ -1295,12 +1295,12 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind.TODAY) {
-    val board = LocalBakiBoard.current
     val mood = if (amountCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
         Spacer(Modifier.height(Space.s))
         BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom, mood = mood) {
+            val board = LocalBakiBoard.current
             HeroAmount(
                 cents = amountCents,
                 reducedMotion = LocalReducedMotion.current,

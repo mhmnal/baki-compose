@@ -798,9 +798,9 @@ private fun TodayCover(
     stampKey: Int = 0,
     mood: BloomMood = BloomMood.NORMAL,
 ) {
-    val board = LocalBakiBoard.current
     Column(Modifier.fillMaxWidth()) {
         BakiCoverBoard(Modifier.fillMaxWidth(), bloom = if (live) BloomKind.LIVE else BloomKind.TODAY, mood = mood) {
+            val board = LocalBakiBoard.current
             if (live) {
                 androidx.compose.foundation.layout.Box(
                     Modifier
