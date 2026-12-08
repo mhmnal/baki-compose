@@ -1118,28 +1118,39 @@ private fun QuickActionsMenu(
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)),
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.75f)),
         modifier = Modifier.widthIn(max = 300.dp),
     ) {
         Column(Modifier.padding(vertical = Space.xs)) {
-            Text(
-                "/ QUICK ENTRY",
-                color = scheme.onPrimaryContainer.copy(alpha = 0.65f),
-                fontFamily = LocalBakiMono.current,
-                letterSpacing = 1.1.sp,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs),
-            )
-            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
-            SlipAction("Add spending", BakiIcons.Receipt, staggerMs = 70, onClick = onSpending)
-            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
-            SlipAction("Add income", BakiIcons.Wallet, staggerMs = 35, onClick = onIncome)
-            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
-            SlipAction("Log shift", BakiIcons.Car, onClick = onShift)
-            ReceiptRule(color = scheme.onPrimaryContainer.copy(alpha = 0.22f))
-            SlipAction("Payment QR", BakiIcons.Phone, onClick = onQr)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "/ QUICK ENTRY",
+                    color = scheme.onSurfaceVariant,
+                    fontFamily = LocalBakiMono.current,
+                    letterSpacing = 1.2.sp,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    "01–04",
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
+            SlipAction("Add spending", BakiIcons.Receipt, index = "01", signalColor = BraunSignalVermilion, staggerMs = 70, onClick = onSpending)
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
+            SlipAction("Add income", BakiIcons.Wallet, index = "02", signalColor = BraunSignalGreen, staggerMs = 35, onClick = onIncome)
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
+            SlipAction("Log shift", BakiIcons.Car, index = "03", signalColor = BraunSignalYellow, staggerMs = 15, onClick = onShift)
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
+            SlipAction("Payment QR", BakiIcons.Phone, index = "04", signalColor = BraunTitanium, onClick = onQr)
         }
     }
 }
@@ -1148,6 +1159,8 @@ private fun QuickActionsMenu(
 private fun SlipAction(
     label: String,
     icon: ImageVector,
+    index: String,
+    signalColor: Color,
     staggerMs: Long = 0,
     onClick: () -> Unit,
 ) {
@@ -1190,15 +1203,35 @@ private fun SlipAction(
             .heightIn(min = 52.dp)
             .padding(horizontal = Space.m, vertical = Space.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(IconSize.row))
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(signalColor),
+        )
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(scheme.surfaceContainerLow)
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(16.dp))
+        }
         Text(
             label,
-            color = scheme.onPrimaryContainer,
-            fontFamily = LocalBakiMono.current,
-            letterSpacing = 0.6.sp,
+            color = scheme.onSurface,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            index,
+            color = scheme.onSurfaceVariant,
+            fontFamily = LocalBakiMono.current,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         )
     }
 }
