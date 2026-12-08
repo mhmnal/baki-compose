@@ -1379,7 +1379,7 @@ internal fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                shape = CircleShape,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.weight(1f),
             ) { Text("Top up") }
             TextButton(

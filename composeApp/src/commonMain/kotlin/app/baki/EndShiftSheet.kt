@@ -91,7 +91,7 @@ fun EndShiftSheet(
                         Button(
                             onClick = onDiscard,
                             colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
-                            shape = CircleShape,
+                            shape = MaterialTheme.shapes.small,
                             modifier = Modifier.weight(1f).height(48.dp),
                         ) { Text("Confirm discard") }
                     }
@@ -104,7 +104,7 @@ fun EndShiftSheet(
                         },
                         enabled = grossCents > 0L,
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                        shape = CircleShape,
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         Text(
@@ -168,7 +168,7 @@ fun EndShiftSheet(
             onDigitsChange = { grossDigits = it },
             label = "Final shift gross (RM)",
             textStyle = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
-            shape = MaterialTheme.shapes.large,
+            shape = MaterialTheme.shapes.small,
             filled = true,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
                 focusedContainerColor = scheme.primaryContainer,

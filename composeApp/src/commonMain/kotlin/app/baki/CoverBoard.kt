@@ -349,7 +349,12 @@ fun CashTruthBridge(truth: CashTruth, modifier: Modifier = Modifier) {
     val cashColor = if (cash < 0L) scheme.error else scheme.primary
     val cashLabel = "${if (cash < 0L) "−" else ""}RM ${rm(kotlin.math.abs(cash))}"
 
-    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = scheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
         if (largeText) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),

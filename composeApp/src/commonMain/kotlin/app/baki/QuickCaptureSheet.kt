@@ -90,7 +90,7 @@ fun QuickCaptureSheet(
                     onClick = { if (cents > 0) onSave(type, cents, cat, note, parsedOdo) },
                     enabled = cents > 0,
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text("Save", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
                 TextButton(onClick = { onMoreDetails(type, cat, cents, note, odoText) }, modifier = Modifier.fillMaxWidth()) {
@@ -101,7 +101,7 @@ fun QuickCaptureSheet(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(38.dp).background(scheme.tertiaryContainer, CircleShape),
+                Modifier.size(38.dp).background(scheme.tertiaryContainer, MaterialTheme.shapes.extraSmall),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(if (type == "income") "+" else "−", color = scheme.onTertiaryContainer, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
@@ -132,7 +132,7 @@ fun QuickCaptureSheet(
             onDigitsChange = { digits = it },
             label = "HOW MUCH?",
             textStyle = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"),
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = MaterialTheme.shapes.small,
             filled = true,
             focusRequester = focus,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
@@ -154,11 +154,12 @@ fun QuickCaptureSheet(
                 catRecents.forEach { preset ->
                     val inter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Surface(
-                        shape = CircleShape,
-                        color = scheme.surfaceContainerHigh,
+                        shape = MaterialTheme.shapes.small,
+                        color = scheme.surfaceContainerLow,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .bakiPressSquish(inter)
-                            .clip(CircleShape)
+                            .clip(MaterialTheme.shapes.small)
                             .clickable(interactionSource = inter, indication = androidx.compose.foundation.LocalIndication.current) {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 digits = centsDigits(preset)
@@ -185,7 +186,8 @@ fun QuickCaptureSheet(
                         Modifier
                             .heightIn(min = 48.dp)
                             .bakiPressSquish(chipInter)
-                            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, CircleShape)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerLow, MaterialTheme.shapes.small)
                             .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 cat = c.id

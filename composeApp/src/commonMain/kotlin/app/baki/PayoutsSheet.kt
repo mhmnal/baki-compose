@@ -88,7 +88,7 @@ fun PayoutsSheet(
                 Button(
                     onClick = { adding = true },
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) { Text("Add payout", fontWeight = FontWeight.Bold) }
             }
@@ -100,7 +100,7 @@ fun PayoutsSheet(
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(scheme.tertiaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -130,9 +130,10 @@ fun PayoutsSheet(
             val boxBg = if (truth.isSettled) scheme.tertiaryContainer else scheme.secondaryContainer
             val boxFg = if (truth.isSettled) scheme.onTertiaryContainer else scheme.onSecondaryContainer
             Surface(
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 color = boxBg,
                 contentColor = boxFg,
+                border = androidx.compose.foundation.BorderStroke(1.dp, boxFg.copy(alpha = 0.22f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
@@ -166,13 +167,13 @@ fun PayoutsSheet(
                     val dismiss = rememberSwipeToDismissBoxState()
                     SwipeToDismissBox(
                         state = dismiss,
-                        modifier = Modifier.clip(MaterialTheme.shapes.large),
+                        modifier = Modifier.clip(MaterialTheme.shapes.medium),
                         enableDismissFromStartToEnd = false,
                         enableDismissFromEndToStart = editable,
                         backgroundContent = {
                             Row(
                                 Modifier.fillMaxSize()
-                                    .clip(MaterialTheme.shapes.large)
+                                    .clip(MaterialTheme.shapes.medium)
                                     .background(scheme.error.copy(alpha = 0.22f))
                                     .padding(horizontal = Space.ml),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +187,7 @@ fun PayoutsSheet(
                         Column(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.fillMaxWidth()
-                                .clip(MaterialTheme.shapes.large)
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(scheme.surfaceContainerHigh)
                                 .clickable(enabled = editable) { editing = index }
                                 .semantics {
@@ -205,7 +206,7 @@ fun PayoutsSheet(
                             Box(
                                 Modifier
                                     .size(28.dp)
-                                    .clip(CircleShape)
+                                    .clip(MaterialTheme.shapes.extraSmall)
                                     .background(scheme.tertiaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -285,7 +286,7 @@ private fun PayoutAmountDialog(
                     enabled = amount > 0,
                     onClick = { onConfirm(amount) },
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) { Text("$confirm RM ${rm(amount)}", fontWeight = FontWeight.Bold) }
                 TextButton(onClick = onDismiss) {
@@ -298,7 +299,7 @@ private fun PayoutAmountDialog(
             Box(
                 Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(scheme.tertiaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -314,11 +315,12 @@ private fun PayoutAmountDialog(
             listOf(5_000L, 10_000L, 15_000L).forEach { preset ->
                 val inter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Surface(
-                    shape = CircleShape,
-                    color = scheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.small,
+                    color = scheme.surfaceContainerLow,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .bakiPressSquish(inter)
-                        .clip(CircleShape)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable(interactionSource = inter, indication = androidx.compose.foundation.LocalIndication.current) {
                             PlatformEffects.haptic(Haptic.Tick)
                             text = centsDigits(preset)
@@ -340,7 +342,7 @@ private fun PayoutAmountDialog(
             isError = text.isNotBlank() && amount <= 0,
             supportingText = if (text.isNotBlank() && amount <= 0) "Enter an amount greater than zero" else null,
             textStyle = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"),
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = MaterialTheme.shapes.small,
             filled = true,
             contentDescription = "Payout amount in Malaysian ringgit",
             focusRequester = focus,

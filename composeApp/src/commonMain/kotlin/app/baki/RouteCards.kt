@@ -165,7 +165,7 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
             Box(
                 modifier = Modifier
                     .heightIn(min = Control.primary)
-                    .clip(CircleShape)
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .clickable { expanded = true }
                     .padding(horizontal = Space.m),
                 contentAlignment = Alignment.Center,

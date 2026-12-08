@@ -1665,13 +1665,6 @@ fun LiveCard(
                         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
                         label = "liveBreakEven",
                     )
-                    val shimmer = remember { Animatable(0f) }
-                    LaunchedEffect(live.payouts.size, be.covered, reducedMotion) {
-                        if (!reducedMotion && (live.payouts.isNotEmpty() || be.covered)) {
-                            shimmer.snapTo(0f)
-                            shimmer.animateTo(1f, tween(650))
-                        }
-                    }
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Break-even", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
@@ -1681,31 +1674,10 @@ fun LiveCard(
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                         )
                     }
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)) {
-                        LinearProgressIndicator(
-                            progress = { beFrac },
-                            modifier = Modifier.fillMaxSize(),
-                            color = if (be.covered) scheme.tertiary else scheme.primary,
-                            trackColor = scheme.surfaceContainerHigh,
-                            gapSize = 0.dp,
-                            drawStopIndicator = {},
-                        )
-                        if (shimmer.value in 0.01f..0.99f) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val sweepW = size.width * 0.25f
-                                val x = -sweepW + (size.width + sweepW) * shimmer.value
-                                drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent),
-                                        startX = x,
-                                        endX = x + sweepW,
-                                    ),
-                                    topLeft = Offset(x, 0f),
-                                    size = Size(sweepW, size.height),
-                                )
-                            }
-                        }
-                    }
+                    BraunGaugeBar(
+                        progress = beFrac,
+                        color = if (be.covered) scheme.tertiary else scheme.primary,
+                    )
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1818,13 +1790,14 @@ fun LiveCard(
             listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food").forEach { (catId, label) ->
                 val chipInter = remember { MutableInteractionSource() }
                 Surface(
-                    shape = CircleShape,
-                    color = scheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.small,
+                    color = scheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = Control.primary)
                         .bakiPressSquish(chipInter)
-                        .clip(CircleShape)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
                             PlatformEffects.haptic(Haptic.Tick)
                             onQuickLog(catId)
@@ -2516,7 +2489,7 @@ private fun BillEditorDialog(
                         )
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) { Text("Save bill", fontWeight = FontWeight.Bold) }
             }
@@ -2775,7 +2748,7 @@ private fun MoreScreen(
                         onClick = { editingProfit = true },
                         enabled = !repo.readOnly,
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
-                        shape = CircleShape,
+                        shape = MaterialTheme.shapes.small,
                     ) { Text("Edit costs") }
                 }
             }
@@ -2837,12 +2810,13 @@ private fun MoreScreen(
             )
             Spacer(Modifier.height(Space.m))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Button( shape = CircleShape,
+                Button( shape = MaterialTheme.shapes.small,
                     onClick = { repo.setServer(url, token) },
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                 ) { Text("Save & sync") }
                 FilledTonalButton(
                     onClick = { scope.launch { repo.sync() } },
+                    shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = scheme.primaryContainer,
                         contentColor = scheme.onPrimaryContainer,
@@ -2970,7 +2944,7 @@ private fun MoreScreen(
             )
             Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Button( shape = CircleShape,
+                Button( shape = MaterialTheme.shapes.small,
                     onClick = {
                         repo.setRouteSync(routeSync, routeKey)
                         routeSaved = true
@@ -3452,7 +3426,7 @@ private fun MoreScreen(
         )
         Spacer(Modifier.height(Space.xs))
         Text(
-            "Oat & Pine · fixed light and dark palettes.",
+            "Braun Chalk & Carbon · fixed light and dark palettes.",
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(Space.s))

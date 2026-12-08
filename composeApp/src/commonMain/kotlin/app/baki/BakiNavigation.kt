@@ -117,15 +117,10 @@ fun BakiBottomNavigation(
         return
     }
 
-    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        listOf(
-            androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
-            scheme.outlineVariant.copy(alpha = if (isDark) 0.45f else 0.30f),
-        ),
-    )
+    val rimColor = scheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f)
     val boxMod = (if (compactDock) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m))
     Box(boxMod) {
-        // Solid dock pill with a machined specular rim and optional recessed action socket.
+        // Solid matte Braun hardware dock with a 1dp hairline rim and optional action socket.
         Box(
             Modifier.matchParentSize()
                 .drawBehind {
@@ -134,7 +129,7 @@ fun BakiBottomNavigation(
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                     )
                     drawRoundRect(
-                        brush = rimBrush,
+                        color = rimColor,
                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                         style = Stroke(width = 1.dp.toPx()),
                     )
@@ -384,15 +379,28 @@ fun BakiExtendedFab(
         label = "extendedFabRotation",
     )
     val showLabel = expanded && !open && LocalDensity.current.fontScale < 1.3f
+    val containerColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (open) scheme.surfaceContainerHighest else BraunSignalYellow,
+        animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+        label = "extendedFabBg",
+    )
+    val contentColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (open) scheme.onSurface else BraunCarbon,
+        animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+        label = "extendedFabFg",
+    )
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = MaterialTheme.shapes.large,
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.small,
+        color = containerColor,
+        contentColor = contentColor,
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (open) scheme.outlineVariant else BraunCarbon.copy(alpha = 0.24f),
+        ),
         modifier = modifier
             .heightIn(min = 56.dp)
             .bakiPressSquish(interactionSource)
@@ -609,10 +617,10 @@ fun BakiWideNavigation(
     )
     Surface(
         modifier = modifier.width(width).fillMaxHeight().padding(vertical = Space.m, horizontal = Space.s),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.medium,
         color = scheme.surfaceContainerHigh,
         contentColor = scheme.onSurfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(Modifier.fillMaxHeight().padding(horizontal = if (expanded) Space.m else Space.s)) {
             Row(
@@ -638,19 +646,24 @@ fun BakiWideNavigation(
             if (showAdd) {
                 Spacer(Modifier.height(Space.s))
                 val addColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                    containerColor = scheme.primaryContainer,
-                    contentColor = scheme.onPrimaryContainer,
+                    containerColor = BraunSignalYellow,
+                    contentColor = BraunCarbon,
                 )
+                val addBorder = androidx.compose.foundation.BorderStroke(1.dp, BraunCarbon.copy(alpha = 0.24f))
                 if (expanded) {
                     FilledTonalButton(
                         onClick = onAdd,
                         colors = addColors,
+                        shape = MaterialTheme.shapes.small,
+                        border = addBorder,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Add spending", maxLines = 1, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
                 } else {
                     FilledTonalButton(
                         onClick = onAdd,
                         colors = addColors,
+                        shape = MaterialTheme.shapes.small,
+                        border = addBorder,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     ) {
@@ -687,7 +700,7 @@ private fun RailItem(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clip(MaterialTheme.shapes.large)
+            .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
             .testTag("nav-$label")
             .semantics {
@@ -702,8 +715,12 @@ private fun RailItem(
         Box(
             Modifier
                 .size(36.dp)
-                .clip(CircleShape)
-                .background(if (selected) scheme.primaryContainer else ColorTransparent),
+                .clip(MaterialTheme.shapes.small)
+                .background(if (selected) scheme.primaryContainer else ColorTransparent)
+                .then(
+                    if (selected) Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.small)
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

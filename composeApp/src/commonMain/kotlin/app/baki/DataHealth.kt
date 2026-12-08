@@ -173,7 +173,7 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
         Button(
             onClick = onOpen,
             colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier.height(48.dp),
         ) { Text("Review", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
     }
@@ -193,7 +193,7 @@ fun DataHealthSheet(
     BakiSheet(onDismiss = onDismiss) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).background(scheme.tertiaryContainer, CircleShape),
+                Modifier.size(40.dp).background(scheme.tertiaryContainer, MaterialTheme.shapes.extraSmall),
                 contentAlignment = Alignment.Center,
             ) { Text("!", color = scheme.onTertiaryContainer, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) }
             Spacer(Modifier.width(Space.m))

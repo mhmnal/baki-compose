@@ -40,7 +40,7 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
             Button(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                shape = CircleShape,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text("Done", fontWeight = FontWeight.Bold) }
         },
@@ -188,7 +188,7 @@ fun CategoriesCard(repo: BakiRepo, editable: Boolean = true) {
                     color = if (used > 0 || !editable) scheme.onSurfaceVariant.copy(alpha = 0.35f) else scheme.error,
                     modifier = Modifier
                         .heightIn(min = Control.primary)
-                        .clip(CircleShape)
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .clickable(enabled = used == 0 && editable) {
                             scope.launch { repo.removeCategory(c.id) }
                         }

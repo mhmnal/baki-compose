@@ -64,10 +64,10 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
         ) {
         Column(Modifier.fillMaxWidth()) {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.small,
                 color = scheme.surfaceContainerHigh,
                 contentColor = scheme.onSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
@@ -102,7 +102,7 @@ fun BakiSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier
                     data.visuals.actionLabel?.let { label ->
                         Box(
                             Modifier
-                                .clip(CircleShape)
+                                .clip(MaterialTheme.shapes.extraSmall)
                                 .heightIn(min = 48.dp)
                                 .clickable {
                                     PlatformEffects.haptic(Haptic.Tick)

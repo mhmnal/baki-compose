@@ -981,6 +981,7 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
     val action: @Composable () -> Unit = {
         FilledTonalButton(
             onClick = onStart,
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier.height(48.dp),
             colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                 containerColor = scheme.primary,
@@ -997,6 +998,7 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
             readout()
             FilledTonalButton(
                 onClick = onStart,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.primary,
