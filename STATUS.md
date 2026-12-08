@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.123.0 (2026-12-08)
+
+| | |
+|---|---|
+| Version | **0.123.0** |
+| versionCode | **329** |
+| APK | `dist/baki-compose-0.123.0.apk` · R8 · **8.09 MB** (`8,090,593` bytes) |
+| SHA-256 | `e17ac69516c4c3fd953e328969c8c953b4d901aac51f6f38ab7902b6a8531bce` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.123.0 R8 installed** (code 329); Braun Quick Entry tray checked |
+| Desktop | **0.123.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Braun Quick Entry instrument selector tray.
+- ET66 signal LEDs and numbered instrument rows for Spending, Income, Shift and Payment QR.
+
 ## Release — 0.122.0 (2026-12-08)
+
 
 | | |
 |---|---|
