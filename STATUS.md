@@ -10,7 +10,7 @@
 | SHA-256 | `4bff0b66ae2618390355fd20f33e4918625549ad1b2c8501ad1bade11d643b1c` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
 | Tests | **279 tests, 0 failures** |
-| Phone | **install pending — Pixel 8a not connected** |
+| Phone | **0.125.0 R8 installed on Pixel 8a** (code 331); dynamic-color device check opened |
 | Desktop | **0.125.0 installed** at `~/.local/opt/baki` |
 
 ### Changed
