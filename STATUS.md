@@ -1,6 +1,31 @@
 # Baki — current status
 
+## Release — 0.122.0 (2026-12-08)
+
+| | |
+|---|---|
+| Version | **0.122.0** |
+| versionCode | **328** |
+| APK | `dist/baki-compose-0.122.0.apk` · R8 · **8.09 MB** (`8,090,593` bytes) |
+| SHA-256 | `0c16f9dce5b88293f9ca10292702f4a3f7fb4a0b810dead0783ecefb890eaaf6` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.122.0 R8 installed** (code 328); Braun matte hero; idle settles to 0 |
+| Desktop | **0.122.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Braun Phase 6A: desktop panels, segmented keys, audit badges and buttons.
+- Braun Phase 6B: Extended FAB, rail, matte Dock, sheets, snackbar and gauges.
+- Braun Phase 6C: Carbon/Chalk Android widgets and launcher background.
+- Refreshed golden screenshots.
+
+### Note
+
+A post-launch burst of ~273 frames / 4 s was measured once, then settled to 0 frames / 5 s. Watch this transient in future performance checks.
+
 ## Release — 0.121.0 (2026-12-08)
+
 
 | | |
 |---|---|
