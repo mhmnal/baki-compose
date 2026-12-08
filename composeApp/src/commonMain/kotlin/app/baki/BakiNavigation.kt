@@ -619,12 +619,7 @@ fun BakiWideNavigation(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(24.dp)
-                        .clip(MaterialShapes.SoftBurst.toShape())
-                        .background(scheme.primary),
-                )
+                BakiBrandMark()
                 Spacer(Modifier.weight(1f))
                 IconButton(
                     onClick = onToggle,

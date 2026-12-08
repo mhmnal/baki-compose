@@ -1,5 +1,7 @@
 package app.baki
 
+import androidx.compose.foundation.border
+
 import androidx.compose.material3.Surface
 
 import androidx.compose.foundation.shape.CircleShape
@@ -100,6 +102,7 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
         Surface(
             color = scheme.surfaceContainerLow,
             shape = InstrumentShape,
+            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = modifier.fillMaxWidth().padding(vertical = Space.s),
         ) {
             Row(Modifier.padding(Space.ml), verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +139,8 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
         modifier
             .fillMaxWidth()
             .clip(InstrumentShape)
-            .background(scheme.surfaceContainerLow),
+            .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), InstrumentShape),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 12.dp),

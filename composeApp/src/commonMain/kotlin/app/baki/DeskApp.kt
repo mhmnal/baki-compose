@@ -339,7 +339,7 @@ private fun DeskRail(
                 modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onToggleCollapse).padding(vertical = 4.dp),
                 horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
             ) {
-                Box(Modifier.size(24.dp).clip(MaterialShapes.SoftBurst.toShape()).background(scheme.primary))
+                BakiBrandMark()
                 if (!collapsed) {
                     Spacer(Modifier.width(Space.s))
                     Column {

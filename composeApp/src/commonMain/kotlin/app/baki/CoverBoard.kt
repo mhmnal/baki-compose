@@ -258,16 +258,9 @@ fun VaultMastheadBoard(
 }
 
 @Composable
-private fun BraunScaleOverlay(signal: Color, modifier: Modifier = Modifier) {
+private fun BraunScaleOverlay(@Suppress("UNUSED_PARAMETER") signal: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val barW = 24.dp.toPx()
-        val barH = 3.dp.toPx()
         val pad = 16.dp.toPx()
-        drawRect(
-            color = signal,
-            topLeft = Offset(pad, pad),
-            size = Size(barW, barH),
-        )
         val step = 8.dp.toPx()
         val baseY = size.height
         var x = pad

@@ -40,13 +40,13 @@ fun BakiStamp(
     val scheme = MaterialTheme.colorScheme
     val board = LocalBakiBoard.current
     val fill = when (tone) {
-        StampTone.Lime -> board.edge
+        StampTone.Lime -> scheme.tertiaryContainer
         StampTone.Outline -> scheme.surface.copy(alpha = 0.55f)
         StampTone.Pine -> scheme.primary
         StampTone.Alert -> scheme.secondaryContainer
     }
     val ink = when (tone) {
-        StampTone.Lime -> board.face
+        StampTone.Lime -> scheme.onTertiaryContainer
         StampTone.Outline -> scheme.onSurfaceVariant
         StampTone.Pine -> scheme.onPrimary
         StampTone.Alert -> scheme.onSecondaryContainer
@@ -72,7 +72,14 @@ fun BakiStamp(
         shape = ReceiptCorner,
         color = fill,
         contentColor = ink,
-        border = BorderStroke(1.dp, if (tone == StampTone.Outline) scheme.outline.copy(alpha = 0.55f) else ColorTransparent),
+        border = BorderStroke(
+            1.dp,
+            when (tone) {
+                StampTone.Outline -> scheme.outline.copy(alpha = 0.55f)
+                StampTone.Lime -> scheme.tertiary.copy(alpha = 0.45f)
+                else -> ColorTransparent
+            },
+        ),
     ) {
         Row(
             Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

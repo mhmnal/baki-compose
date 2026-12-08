@@ -282,6 +282,7 @@ fun TodayScreen(
                 Surface(
                     shape = InstrumentShape,
                     color = scheme.surfaceContainerLow,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -956,7 +957,12 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val largeText = LocalDensity.current.fontScale >= 1.6f
     val readout: @Composable () -> Unit = {
-        Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            shape = InstrumentShape,
+            color = scheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
                 Text(
                     "Live shift",
@@ -971,6 +977,7 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
             }
         }
     }
+    val startDotColor = scheme.tertiary
     val action: @Composable () -> Unit = {
         FilledTonalButton(
             onClick = onStart,
@@ -979,7 +986,11 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
                 containerColor = scheme.primary,
                 contentColor = scheme.onPrimary,
             ),
-        ) { Text("Start", style = MaterialTheme.typography.labelLargeEmphasized) }
+        ) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(startDotColor))
+            Spacer(Modifier.width(6.dp))
+            Text("Start", style = MaterialTheme.typography.labelLargeEmphasized)
+        }
     }
     if (largeText) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -991,7 +1002,11 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
                     containerColor = scheme.primary,
                     contentColor = scheme.onPrimary,
                 ),
-            ) { Text("Start", style = MaterialTheme.typography.labelLargeEmphasized) }
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(startDotColor))
+                Spacer(Modifier.width(6.dp))
+                Text("Start", style = MaterialTheme.typography.labelLargeEmphasized)
+            }
         }
     } else {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -1037,6 +1052,7 @@ private fun FoodStrip(
         modifier.then(if (onClick != null) Modifier.clip(InstrumentShape).clickable(onClick = onClick) else Modifier),
         shape = InstrumentShape,
         color = scheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.ml, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -227,7 +227,7 @@ fun ConnectedChoiceGroup(
 
 /** One filter shape; selection is carried by fill and icon, not by changing geometry. */
 fun morphChipShape(selected: Boolean): androidx.compose.ui.graphics.Shape =
-    RoundedCornerShape(24.dp)
+    RoundedCornerShape(8.dp)
 
 
 /** Shared nested scheme for content placed on a tinted card. Kept testable so card contrast cannot regress. */
@@ -380,13 +380,34 @@ fun desktopTypography(base: Typography): Typography = base.copy(
     titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
 )
 
+/** Geometric Dieter Rams / Braun brand mark: matte carbon/chalk square with Signal Vermilion indicator dot. */
+@Composable
+fun BakiBrandMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 24.dp) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .size(size)
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(scheme.onSurface),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .size(6.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(BraunSignalVermilionDark),
+        )
+    }
+}
+
 /** Calibrated Dieter Rams accounting bar with subtle 25% / 50% / 75% hairline ticks. */
 @Composable
 fun BraunGaugeBar(
     progress: Float,
     color: Color,
     modifier: Modifier = Modifier,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    trackColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
 ) {
     val p = progress.coerceIn(0f, 1f)
     val tickColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)

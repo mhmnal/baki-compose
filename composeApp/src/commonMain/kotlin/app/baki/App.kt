@@ -1034,12 +1034,7 @@ fun Header(
             .padding(start = Space.l, end = Space.m, top = Space.xs, bottom = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(24.dp)
-                .clip(MaterialShapes.SoftBurst.toShape())
-                .background(MaterialTheme.colorScheme.primary),
-        )
+        BakiBrandMark()
         Spacer(Modifier.width(10.dp))
         Text(
             "Baki",

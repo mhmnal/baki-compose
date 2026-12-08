@@ -213,7 +213,7 @@ fun BakiTheme(
     }
     val effectiveReducedMotion = reducedMotion || platformReducedMotion()
     PlatformSystemBars(dark)
-    val board = BakiBoardColors(hex(0xFF07110B), BakiCoverInk, hex(0xFFDFF56A), OatBloom)
+    val board = boardFor(BloomKind.TODAY)
     val sans = bakiSansFamily()
     val mono = bakiMonoFamily()
     val type = remember(sans) { bakiTypography(sans) }
