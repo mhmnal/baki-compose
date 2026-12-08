@@ -218,13 +218,25 @@ fun BakiCoverBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(bloom, mood)
+    val dynamic = LocalBakiDynamicColor.current
+    val scheme = MaterialTheme.colorScheme
+    val face = if (dynamic) {
+        androidx.compose.ui.graphics.lerp(board.face, scheme.primary, 0.18f)
+    } else {
+        board.face
+    }
+    val hairline = if (dynamic) {
+        scheme.outlineVariant.copy(alpha = 0.55f)
+    } else {
+        Color.White.copy(alpha = 0.10f)
+    }
     val shape = MaterialTheme.shapes.large
     Box(modifier) {
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
-                .background(board.face)
-                .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+                .background(face)
+                .border(1.dp, hairline, shape),
         ) {
             HeroAtmosphereOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
             BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())

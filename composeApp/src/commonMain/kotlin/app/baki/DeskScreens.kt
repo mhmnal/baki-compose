@@ -126,7 +126,6 @@ internal fun DeskCard(
         modifier,
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(Modifier.padding(Space.l), content = content)
     }

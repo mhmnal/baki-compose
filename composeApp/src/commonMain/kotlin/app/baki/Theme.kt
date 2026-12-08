@@ -51,6 +51,9 @@ private val Md3Shapes = Shapes(
 /** Desktop motion can be removed without changing layout or contrast. */
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
+/** True when the active scheme came from the Android wallpaper Dynamic Color. */
+val LocalBakiDynamicColor = staticCompositionLocalOf { false }
+
 /** One bundled mono so Android and desktop label typography match exactly. */
 val LocalBakiMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
 
@@ -219,7 +222,12 @@ fun BakiTheme(
     val sans = bakiSansFamily()
     val mono = bakiMonoFamily()
     val type = remember(sans) { bakiTypography(sans) }
-    CompositionLocalProvider(LocalReducedMotion provides effectiveReducedMotion, LocalBakiMono provides mono, LocalBakiBoard provides board) {
+    CompositionLocalProvider(
+        LocalReducedMotion provides effectiveReducedMotion,
+        LocalBakiMono provides mono,
+        LocalBakiBoard provides board,
+        LocalBakiDynamicColor provides (dynamicScheme != null),
+    ) {
     MaterialTheme(
         colorScheme = scheme,
         typography = type,
