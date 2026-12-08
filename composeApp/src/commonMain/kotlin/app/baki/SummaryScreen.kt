@@ -776,9 +776,8 @@ private fun Md3Card(
     )
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = shape,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = contentColor),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         MaterialTheme(

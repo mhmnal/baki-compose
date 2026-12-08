@@ -11,3 +11,8 @@ actual fun secureRandomHex(bytes: Int): String {
     java.security.SecureRandom().nextBytes(data)
     return data.joinToString("") { "%02x".format(it) }
 }
+
+actual fun supportsDynamicColor(): Boolean = false
+
+@androidx.compose.runtime.Composable
+actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme? = null

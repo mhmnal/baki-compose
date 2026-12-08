@@ -241,14 +241,41 @@ private fun LiquidGlassNavBar(
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
     }
 
-    // Matte Braun hardware floating dock with M3E spring-driven sliding keycap
+    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
+            scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
+        ),
+    )
+    val dockGlassModifier = if (backdrop != null && !reduced) {
+        Modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = { CircleShape },
+            effects = {
+                vibrancy()
+                blur(18.dp.toPx())
+            },
+            onDrawSurface = {
+                drawRect(scheme.surfaceContainerLow.copy(alpha = if (isDark) 0.72f else 0.80f))
+            },
+        )
+    } else {
+        Modifier.background(scheme.surfaceContainerLow, CircleShape)
+    }
+
+    // Android 17 frosted-depth floating dock with M3E spring-driven sliding keycap
     Box(
         outerBase
             .height(60.dp)
             .onSizeChanged { barWidthPx = it.width.toFloat() }
+            .graphicsLayer {
+                shadowElevation = if (backdrop != null) 8.dp.toPx() else 4.dp.toPx()
+                shape = CircleShape
+                clip = false
+            }
             .clip(CircleShape)
-            .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant, CircleShape)
+            .then(dockGlassModifier)
+            .border(1.dp, rimBrush, CircleShape)
             .pointerInput(labels.size) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->

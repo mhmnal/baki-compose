@@ -146,6 +146,7 @@ fun App(repo: BakiRepo = remember { BakiRepo() }) {
         mode = repo.config.themeMode,
         edition = repo.config.edition,
         highContrast = repo.config.highContrast,
+        dynamicColor = repo.config.dynamicColor,
         reducedMotion = repo.config.reducedMotion,
     ) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
@@ -1117,10 +1118,12 @@ private fun QuickActionsMenu(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerHigh,
         contentColor = scheme.onSurface,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.75f)),
+        shadowElevation = 10.dp,
+        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier.widthIn(max = 300.dp),
     ) {
         Column(Modifier.padding(vertical = Space.xs)) {
@@ -3459,9 +3462,18 @@ private fun MoreScreen(
         )
         Spacer(Modifier.height(Space.xs))
         Text(
-            "Braun Chalk & Carbon · fixed light and dark palettes.",
+            if (repo.config.dynamicColor) "Pixel wallpaper palette · Material You."
+            else "Braun Chalk & Carbon · fixed light and dark palettes.",
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
+        if (supportsDynamicColor()) {
+            Spacer(Modifier.height(Space.s))
+            SwitchRow(
+                title = "Dynamic color",
+                sub = if (repo.config.dynamicColor) "Pixel wallpaper palette" else "Braun Chalk & Carbon",
+                checked = repo.config.dynamicColor,
+            ) { repo.setDynamicColor(it) }
+        }
         Spacer(Modifier.height(Space.s))
         SwitchRow(
             title = "High contrast",

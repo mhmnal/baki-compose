@@ -10,3 +10,17 @@ actual fun secureRandomHex(bytes: Int): String {
     java.security.SecureRandom().nextBytes(data)
     return data.joinToString("") { "%02x".format(it) }
 }
+
+actual fun supportsDynamicColor(): Boolean =
+    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+
+@androidx.compose.runtime.Composable
+actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme? {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return null
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return if (dark) {
+        androidx.compose.material3.dynamicDarkColorScheme(context)
+    } else {
+        androidx.compose.material3.dynamicLightColorScheme(context)
+    }
+}

@@ -6,3 +6,10 @@ expect fun nowIso(): String
 
 /** Cryptographically secure random bytes, hex encoded. */
 expect fun secureRandomHex(bytes: Int): String
+
+/** True on Android 12+ where Material You wallpaper palettes are available. */
+expect fun supportsDynamicColor(): Boolean
+
+/** Platform Material You dynamic color scheme, or null when unsupported. */
+@androidx.compose.runtime.Composable
+expect fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme?

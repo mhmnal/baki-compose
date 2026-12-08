@@ -197,6 +197,7 @@ fun BakiTheme(
     mode: String = "auto",
     edition: String = "oat",
     highContrast: Boolean = false,
+    dynamicColor: Boolean = false,
     reducedMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -205,7 +206,8 @@ fun BakiTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val scheme = when {
+    val dynamicScheme = if (dynamicColor && !highContrast) platformDynamicColorScheme(dark) else null
+    val scheme = dynamicScheme ?: when {
         highContrast && dark -> BakiDarkHighContrast
         highContrast -> BakiLightHighContrast
         dark -> BakiDarkColors

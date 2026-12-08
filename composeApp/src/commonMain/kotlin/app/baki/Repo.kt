@@ -1637,6 +1637,13 @@ class BakiRepo(
         PlatformEffects.tapFeedback()
     }
 
+    fun setDynamicColor(on: Boolean) {
+        config = config.copy(dynamicColor = on)
+        persistConfig(config)
+        ActionFeedback.show(if (on) "Dynamic color on" else "Braun palette")
+        PlatformEffects.tapFeedback()
+    }
+
     fun setEdition(id: String) {
         val clean = BakiEdition.from(id).id
         config = config.copy(edition = clean)

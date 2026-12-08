@@ -280,9 +280,8 @@ fun TodayScreen(
                 val largeText = LocalDensity.current.fontScale >= 1.6f
                 val reduced = LocalReducedMotion.current
                 Surface(
-                    shape = InstrumentShape,
+                    shape = MaterialTheme.shapes.large,
                     color = scheme.surfaceContainerLow,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -958,9 +957,8 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
     val largeText = LocalDensity.current.fontScale >= 1.6f
     val readout: @Composable () -> Unit = {
         Surface(
-            shape = InstrumentShape,
+            shape = MaterialTheme.shapes.large,
             color = scheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
@@ -1051,10 +1049,9 @@ private fun FoodStrip(
         } else null
     }
     Surface(
-        modifier.then(if (onClick != null) Modifier.clip(InstrumentShape).clickable(onClick = onClick) else Modifier),
-        shape = InstrumentShape,
+        modifier.then(if (onClick != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick) else Modifier),
+        shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.ml, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

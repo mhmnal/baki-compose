@@ -118,9 +118,8 @@ fun PlanScreen(
                 }
                 Spacer(Modifier.height(Space.xs))
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = scheme.surfaceContainerLow,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val cashLabel = if (repo.readOnly) "CASH" else "CASH ✎"

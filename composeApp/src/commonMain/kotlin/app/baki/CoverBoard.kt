@@ -207,7 +207,7 @@ private fun rememberHoverTilt(enabled: Boolean): Pair<Modifier, Offset> {
     return mod to smoothTilt
 }
 
-/** Dieter Rams / Braun matte hardware chassis with calibrated bottom tick rail and single signal key. */
+/** Dieter Rams / Braun matte hardware chassis with atmospheric depth, calibrated tick rail and signal LED. */
 @Composable
 fun BakiCoverBoard(
     modifier: Modifier = Modifier,
@@ -218,14 +218,15 @@ fun BakiCoverBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(bloom, mood)
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large
     Box(modifier) {
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
                 .background(board.face)
-                .border(1.dp, Color(0xFF3A3A38), shape),
+                .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
         ) {
+            HeroAtmosphereOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
             BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
             androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
                 content()
@@ -234,7 +235,7 @@ fun BakiCoverBoard(
     }
 }
 
-/** Sleek horizontal Braun hardware masthead for desktop Overview. */
+/** Sleek horizontal Braun hardware masthead with subtle depth for desktop Overview. */
 @Composable
 fun VaultMastheadBoard(
     modifier: Modifier = Modifier,
@@ -242,18 +243,42 @@ fun VaultMastheadBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(BloomKind.VAULT, mood)
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large
     Box(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(board.face)
-            .border(1.dp, Color(0xFF3A3A38), shape),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
     ) {
+        HeroAtmosphereOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
         BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }
+    }
+}
+
+@Composable
+private fun HeroAtmosphereOverlay(signal: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val glowRadius = size.maxDimension * 0.78f
+        val glowCenter = Offset(size.width * 0.85f, size.height * 0.18f)
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                0.0f to signal.copy(alpha = 0.16f),
+                0.45f to signal.copy(alpha = 0.05f),
+                1.0f to Color.Transparent,
+                center = glowCenter,
+                radius = glowRadius.coerceAtLeast(1f),
+            ),
+        )
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = 0.06f),
+                0.28f to Color.Transparent,
+            ),
+        )
     }
 }
 
@@ -350,9 +375,8 @@ fun CashTruthBridge(truth: CashTruth, modifier: Modifier = Modifier) {
     val cashLabel = "${if (cash < 0L) "−" else ""}RM ${rm(kotlin.math.abs(cash))}"
 
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         if (largeText) {
