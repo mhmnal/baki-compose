@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.121.0 (2026-12-08)
+
+| | |
+|---|---|
+| Version | **0.121.0** |
+| versionCode | **327** |
+| APK | `dist/baki-compose-0.121.0.apk` · R8 · **8.09 MB** (`8,090,593` bytes) |
+| SHA-256 | `062fedc75f16dbf11d681e49a3c26df84358dece74d3dfff43dd85d624ec5f71` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.121.0 R8 installed** (code 327); Braun matte hero; idle ~1 frame / 4 s |
+| Desktop | **0.121.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Braun Phase 1: Chalk/Carbon theme, matte Hero Boards, Hardware Dock, ET66 Yellow FAB.
+- Braun Phase 2: hairline receipts, instrument borders, calibrated gauges, LED parity.
+- Braun Phase 3: Swiss/Rams calibrated charts and heatmaps.
+- Braun Phase 4: geometric brand mark, card unity, Braun stamps and gauge fix.
+- Braun Phase 5: final hardware/badge sweep.
+- Matte hero boards replace the shader covers by design; no AGSL active on the hero.
+
 ## Release — 0.120.0 (2026-12-08)
+
 
 | | |
 |---|---|
