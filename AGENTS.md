@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 5 December 2026
 
 ```text
-Version       0.124.0
-Code          330
+Version       0.125.0
+Code          331
 Tests         279 green
-R8 APK        dist/baki-compose-0.124.0.apk (8,029,041 bytes, signed, published on /dl)
-Phone         0.124.0 R8 installed (code 330); Braun launcher icon
-Desktop       0.124.0 installed at ~/.local/opt/baki
+R8 APK        dist/baki-compose-0.125.0.apk (8,045,425 bytes, signed, published on /dl)
+Phone         install pending — Pixel 8a not connected
+Desktop       0.125.0 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -236,6 +236,7 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 1. Keep `master` and `handoff/0.94-seal` aligned; no unreleased source.
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
-4. No known release-blocking issue in 0.124.0.
+4. Install 0.125.0 on the Pixel 8a when connected.
+5. No known release-blocking issue in 0.125.0.
 5. Watch the post-launch frame burst; idle settles to 0.
 5. Watch Liquid Glass nav cost and post-launch frame bursts on the low-end phone.
