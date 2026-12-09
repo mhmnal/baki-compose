@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.toShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedTextField
@@ -1205,6 +1206,98 @@ private fun WhereItWent(
             }
         }
         Spacer(Modifier.height(Space.xs))
+    }
+}
+
+/** One account list for rolling reserves and monthly category caps. */
+@Composable
+internal fun UnifiedFundsSection(
+    accounts: List<MoneyBucket>,
+    store: Store,
+    onManageReserve: (String) -> Unit,
+    onOpenCategory: ((String) -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        accounts.forEachIndexed { index, account ->
+            if (index > 0) {
+                Spacer(Modifier.height(Space.s))
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+                Spacer(Modifier.height(Space.s))
+            }
+            when (account.kind) {
+                BucketKind.RESERVE -> {
+                    val balance = account.balanceCents / 100.0
+                    val configured = store.settings.reserveTargets[account.id] ?: 0.0
+                    val target = configured.takeIf { it > 0.0 } ?: maxOf(kotlin.math.abs(balance), 1.0)
+                    val progress = (balance.coerceAtLeast(0.0) / target).coerceIn(0.0, 1.0).toFloat()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(account.label, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            "RM ${rm(account.balanceCents)}",
+                            color = if (account.warning) scheme.error else scheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                        )
+                        Spacer(Modifier.width(Space.xs))
+                        TextButton(
+                            onClick = { onManageReserve(account.id) },
+                            contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 36.dp),
+                        ) {
+                            Text("Manage", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                    Spacer(Modifier.height(Space.xs))
+                    BraunGaugeBar(progress = progress, color = if (account.warning) scheme.error else scheme.onSurface)
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        "target RM ${rm((target * 100).roundToLong())}" + if (configured > 0.0) "" else " · one-month default",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                BucketKind.CAP -> {
+                    val limitCents = account.limitCents ?: 0L
+                    val spentCents = (limitCents - account.balanceCents).coerceAtLeast(0L)
+                    val fraction = if (limitCents > 0) spentCents.toFloat() / limitCents else 0f
+                    val ink = when {
+                        account.warning && spentCents > limitCents -> scheme.error
+                        account.warning -> scheme.secondary
+                        else -> scheme.tertiary
+                    }
+                    val name = store.settings.cats.catsOut.firstOrNull { it.id == account.id.removePrefix("cap-") }?.name
+                        ?: account.label
+                    val amount = "RM ${rm(spentCents)} / ${rm(limitCents)}" +
+                        if (spentCents > limitCents) " · RM ${rm(spentCents - limitCents)} over"
+                        else " · RM ${rm(limitCents - spentCents)} left"
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .then(
+                                if (onOpenCategory != null) Modifier.clickable {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    onOpenCategory(account.id.removePrefix("cap-"))
+                                } else Modifier,
+                            )
+                            .padding(vertical = Space.xs),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                            Text(amount, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                        }
+                        Spacer(Modifier.height(Space.xs))
+                        BraunGaugeBar(progress = fraction.coerceIn(0f, 1f), color = ink)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            "fuel/wear are rolling provisions · envelope caps reset monthly · savings goals stay separate",
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

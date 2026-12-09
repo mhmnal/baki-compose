@@ -60,8 +60,7 @@ fun PlanScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val allTimeCash = remember(store) { cashTruth(store, null) }
-    val funds = remember(store, month) { fundStats(store, month) }
-    val caps = remember(store, month) { budgetUsage(store, month) }
+    val fundAccounts = remember(store, month) { reservesAndCaps(store, month) }
     val bills = remember(store, month) { Bills.due(store, month).sortedBy { it.dueDay ?: 99 } }
     val goals = store.settings.goals
 
@@ -355,57 +354,16 @@ fun PlanScreen(
         }
 
         item {
-            InstrumentPlate("Reserves & Caps", if (caps.isEmpty()) "rolling" else "rolling + monthly") {
-                FundsSection(repo = repo, funds = funds, onManage = { managingFund = it })
-                if (caps.isNotEmpty()) {
-                    Spacer(Modifier.height(Space.m))
-                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
-                    Spacer(Modifier.height(Space.s))
-                    PhoneSectionLabel("monthly caps")
-                    Spacer(Modifier.height(Space.xs))
-                    val stackCap = LocalDensity.current.fontScale >= 1.3f
-                    caps.forEach { b ->
-                        val name = store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
-                        val ink = when {
-                            b.over -> scheme.error
-                            b.fraction >= 0.8 -> scheme.secondary
-                            else -> scheme.tertiary
-                        }
-                        val targetFrac = b.fraction.toFloat().coerceIn(0f, 1f)
-                        val barFrac by animateFloatAsState(
-                            targetValue = targetFrac,
-                            animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
-                            label = "plan-cap-bar-${b.cat}",
-                        )
-                        val amountText = "RM ${rm(b.spent)} / ${rm(b.limit)}" +
-                            if (b.over) " · RM ${rm(-b.remaining)} over" else " · RM ${rm(b.remaining)} left"
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable(enabled = onOpenCategory != null) {
-                                    PlatformEffects.haptic(Haptic.Tick)
-                                    onOpenCategory?.invoke(b.cat)
-                                }
-                                .padding(vertical = Space.s),
-                        ) {
-                            if (stackCap) {
-                                Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                            } else {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                                    Text(amountText, color = ink, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                                }
-                            }
-                            Spacer(Modifier.height(Space.s))
-                            BraunGaugeBar(
-                                progress = barFrac,
-                                color = ink,
-                            )
-                        }
-                    }
-                }
+            InstrumentPlate(
+                "Reserves & Caps",
+                if (fundAccounts.size <= 2) "rolling" else "${fundAccounts.size} accounts",
+            ) {
+                UnifiedFundsSection(
+                    accounts = fundAccounts,
+                    store = store,
+                    onManageReserve = { managingFund = it },
+                    onOpenCategory = onOpenCategory,
+                )
             }
         }
     }
