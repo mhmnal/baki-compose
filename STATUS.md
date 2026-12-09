@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.127.2 (2026-12-09)
+
+| | |
+|---|---|
+| Version | **0.127.2** |
+| versionCode | **336** |
+| APK | `dist/baki-compose-0.127.2.apk` · R8 · **8.05 MB** (`8,045,425` bytes) |
+| SHA-256 | `c3c99afb50a83da9212de80a95db18a662297840eec0ced61cb15de577b394a7` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.127.2 R8 installed on Nothing** (code 336); Pixel on 0.126.1 test build |
+| Desktop | **0.127.2 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Dynamic Color coverage previews for closed-week foil, sheet and snackbar.
+- Desktop `VaultMastheadBoard` now uses dynamic `primaryContainer`/ink/edge under Dynamic Color.
+- Braun desktop hero remains matte Carbon.
+
 ## Release — 0.127.1 (2026-12-09)
+
 
 | | |
 |---|---|
