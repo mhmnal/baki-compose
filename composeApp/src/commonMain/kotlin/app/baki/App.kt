@@ -334,6 +334,7 @@ private fun AppContent(repo: BakiRepo) {
             railStart + ((maxWidth - railStart - 960.dp).coerceAtLeast(0.dp) / 2)
         } else 0.dp
         val barHeight = 80.dp
+        val navFloatLift = 14.dp
         val measuredNavHeight = if (navHeightPx > 0) {
             with(LocalDensity.current) { navHeightPx.toDp() }
         } else barHeight
@@ -607,6 +608,7 @@ private fun AppContent(repo: BakiRepo) {
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = Space.m)
+                    .padding(bottom = navFloatLift)
                     .onSizeChanged { navHeightPx = it.height },
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
                 verticalAlignment = Alignment.CenterVertically,
@@ -641,6 +643,7 @@ private fun AppContent(repo: BakiRepo) {
                 backdrop = navBackdrop,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .padding(bottom = navFloatLift)
                     .onSizeChanged { navHeightPx = it.height }
                     .testTag("bottom-navigation"),
             )
@@ -1325,7 +1328,7 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
             sheen.snapTo(1f)
         } else {
             sheen.snapTo(0f)
-            sheen.animateTo(1f, tween(360))
+            sheen.animateTo(1f, tween(300))
         }
     }
     val sheenColor = MaterialTheme.colorScheme.onPrimary
@@ -1345,7 +1348,7 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                sheenColor.copy(alpha = 0.22f),
+                                sheenColor.copy(alpha = 0.16f),
                                 Color.Transparent,
                             ),
                             start = Offset(x, 0f),

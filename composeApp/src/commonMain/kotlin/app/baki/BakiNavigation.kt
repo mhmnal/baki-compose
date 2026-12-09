@@ -335,12 +335,12 @@ private fun LiquidGlassNavBar(
                     label = "glassIconScale-$i",
                 )
                 val keyScale by animateFloatAsState(
-                    targetValue = if (pressed) 0.94f else 1f,
+                    targetValue = if (pressed) 0.95f else 1f,
                     animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
                     label = "glassKeyScale-$i",
                 )
                 val keyDrop by animateDpAsState(
-                    targetValue = if (pressed) 1.5.dp else 0.dp,
+                    targetValue = if (pressed) 1.dp else 0.dp,
                     animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
                     label = "glassKeyDrop-$i",
                 )

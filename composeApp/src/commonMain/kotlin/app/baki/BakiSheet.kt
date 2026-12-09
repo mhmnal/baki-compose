@@ -52,7 +52,7 @@ fun BakiSheet(
     val reduced = LocalReducedMotion.current
     val seam = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (reduced) seam.snapTo(1f) else seam.animateTo(1f, tween(520))
+        if (reduced) seam.snapTo(1f) else seam.animateTo(1f, tween(460))
     }
     val seamColor = MaterialTheme.colorScheme.primary
 
@@ -68,7 +68,7 @@ fun BakiSheet(
         tonalElevation = 0.dp,
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val seamAlpha = (sin(seam.value * PI).toFloat() * 0.42f).coerceIn(0f, 0.42f)
+        val seamAlpha = (sin(seam.value * PI).toFloat() * 0.34f).coerceIn(0f, 0.34f)
         Canvas(Modifier.fillMaxWidth().height(1.dp)) {
             drawRect(
                 brush = Brush.horizontalGradient(
