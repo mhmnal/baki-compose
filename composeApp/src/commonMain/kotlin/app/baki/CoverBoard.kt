@@ -265,17 +265,30 @@ fun VaultMastheadBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val board = boardFor(BloomKind.VAULT, mood)
+    val dynamic = LocalBakiDynamicColor.current
+    val scheme = MaterialTheme.colorScheme
+    val effectiveBoard = if (dynamic) {
+        board.copy(
+            face = scheme.primaryContainer,
+            ink = scheme.onPrimaryContainer,
+            edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
+        )
+    } else {
+        board
+    }
     val shape = MaterialTheme.shapes.large
+    val hairline = if (dynamic) scheme.outlineVariant.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f)
+    val tickColor = if (dynamic) scheme.onPrimaryContainer else BraunTitanium
     Box(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(board.face)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+            .background(effectiveBoard.face)
+            .border(1.dp, hairline, shape),
     ) {
-        HeroAtmosphereOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
-        BraunScaleOverlay(signal = board.edge, modifier = Modifier.matchParentSize())
-        androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
+        HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
+        BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
+        androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides effectiveBoard) {
             content()
         }
     }
