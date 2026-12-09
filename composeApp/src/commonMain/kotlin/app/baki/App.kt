@@ -1645,6 +1645,7 @@ fun LiveCard(
     val badgeBg = if (dynamic) scheme.surfaceContainerHighest else Color(0xFF1B1917)
     val badgeInk = if (dynamic) scheme.onSurface else board.ink
     val reducedMotion = LocalReducedMotion.current
+    val roadMotion = rememberLiveRoadMotion(active = !onBreak, reducedMotion = reducedMotion)
     val animLeadAccent by animateColorAsState(
         targetValue = signalColor,
         animationSpec = BakiMotion.tweenOrSnap(350),
@@ -1667,6 +1668,13 @@ fun LiveCard(
             color = cockpitBg,
             border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
         ) {
+            Box(Modifier.fillMaxWidth()) {
+            LiveCockpitSheen(
+                motion = roadMotion,
+                active = !onBreak,
+                accent = animLeadAccent,
+                modifier = Modifier.matchParentSize(),
+            )
             Column(Modifier.fillMaxWidth().padding(Space.l)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1782,12 +1790,13 @@ fun LiveCard(
                 Spacer(Modifier.height(Space.s))
                 LiveRoadTrack(
                     active = !onBreak,
+                    motion = roadMotion,
                     trailAccent = titanium,
                     leadAccent = animLeadAccent,
                     ink = cockpitInk,
-                    reducedMotion = reducedMotion,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
             }
         }
 
@@ -1966,22 +1975,20 @@ fun LiveCard(
     }
 }
 
+private class LiveRoadMotion {
+    var phase by mutableFloatStateOf(0f)
+    var travel by mutableFloatStateOf(0f)
+}
+
+/** One frame clock for the road rail and the cockpit sheen. */
 @Composable
-private fun LiveRoadTrack(
-    active: Boolean,
-    trailAccent: Color,
-    leadAccent: Color,
-    ink: Color,
-    reducedMotion: Boolean,
-    modifier: Modifier = Modifier,
-) {
+private fun rememberLiveRoadMotion(active: Boolean, reducedMotion: Boolean): LiveRoadMotion {
     val speed by animateFloatAsState(
         targetValue = if (active && !reducedMotion) 1f else 0f,
         animationSpec = tween(550),
         label = "roadSpeed",
     )
-    var phase by remember { mutableFloatStateOf(0f) }
-
+    val motion = remember { LiveRoadMotion() }
     LaunchedEffect(active, reducedMotion) {
         if (reducedMotion) return@LaunchedEffect
         var lastNs = 0L
@@ -1989,20 +1996,61 @@ private fun LiveRoadTrack(
             withFrameNanos { ns ->
                 if (lastNs != 0L) {
                     val dt = ((ns - lastNs).coerceAtMost(50_000_000L)) / 1_000_000_000f
-                    phase = (phase + dt * 52f * speed) % 34f
+                    motion.phase = (motion.phase + dt * 52f * speed) % 34f
+                    motion.travel = (motion.travel + dt * 0.18f * speed) % 1f
                 }
                 lastNs = ns
             }
         }
     }
+    return motion
+}
 
+/** A slow specular band behind the cockpit content; same live-only phase, no text movement. */
+@Composable
+private fun LiveCockpitSheen(
+    motion: LiveRoadMotion,
+    active: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        if (!active) return@Canvas
+        val travel = motion.travel
+        val radius = size.maxDimension * 0.34f
+        val centerX = size.width + radius - travel * (size.width + radius * 2f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accent.copy(alpha = 0.055f),
+                    Color.White.copy(alpha = 0.018f),
+                    Color.Transparent,
+                ),
+                center = Offset(centerX, size.height * 0.5f),
+                radius = radius,
+            ),
+            radius = radius,
+            center = Offset(centerX, size.height * 0.5f),
+        )
+    }
+}
+
+@Composable
+private fun LiveRoadTrack(
+    active: Boolean,
+    motion: LiveRoadMotion,
+    trailAccent: Color,
+    leadAccent: Color,
+    ink: Color,
+    modifier: Modifier = Modifier,
+) {
     Canvas(modifier.height(28.dp)) {
         val cy = size.height * 0.42f
         val dashW = 18.dp.toPx()
         val gap = 16.dp.toPx()
         val period = dashW + gap
         val dashH = 2.5.dp.toPx()
-        val offsetPx = (phase / 34f) * period
+        val offsetPx = (motion.phase / 34f) * period
 
         // Calibrated Braun scale ticks along the lower rail (every 4th tick taller)
         val tickStep = period / 4f
