@@ -1,6 +1,30 @@
 # Baki — current status
 
+## Release — 0.127.0 (2026-12-09)
+
+| | |
+|---|---|
+| Version | **0.127.0** |
+| versionCode | **334** |
+| APK | `dist/baki-compose-0.127.0.apk` · R8 · **8.05 MB** (`8,045,425` bytes) |
+| SHA-256 | `23f6f60419b08e69fab2a72e0b9ec702182bff0a2a598bd7be9c3e97a3a3a650` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **not installed** — Pixel and Nothing remain on 0.126.1 steering test builds |
+| Desktop | **0.127.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Deterministic Dynamic Color preview fixture with light/dark modes.
+- Test-only `LocalBakiDynamicSchemeOverride`; production uses platform Dynamic Color.
+- Dynamic-aware Summary delta badge.
+- Dynamic-aware `FoilSecurityStrip` face, ink, outline and LED.
+- Dynamic-aware quick-entry signal LEDs.
+- LiveCard adopts Dynamic Color through colors only: `primaryContainer` face, `onPrimaryContainer` ink, dynamic signal/badge/rail roles; layout and motion unchanged.
+- Added a test-only LiveCard preview image.
+
 ## Release — 0.126.1 (2026-12-09)
+
 
 | | |
 |---|---|
