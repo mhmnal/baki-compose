@@ -2,11 +2,23 @@ package app.baki
 
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
@@ -154,6 +166,9 @@ class PhoneShot {
                         }
                     }
                 }
+                if (screenFilter.isEmpty() || "chrome" in screenFilter) {
+                    renderChrome(phoneDir, mode, scheme)
+                }
             }
 
             if (wantPhoneXl) {
@@ -181,6 +196,91 @@ class PhoneShot {
         PhonePreview.active = false
         PhonePreview.initialTab = 0
         PhonePreview.desktopView = null
+    }
+
+    /** Closed-week foil, modal sheet and snackbar in the same palette as the app. */
+    private fun renderChrome(outDir: File, mode: PreviewMode, scheme: androidx.compose.material3.ColorScheme?) {
+        fun themed(block: @Composable () -> Unit): @Composable () -> Unit = {
+            CompositionLocalProvider(LocalBakiDynamicSchemeOverride provides scheme) {
+                BakiTheme(
+                    mode = mode.theme,
+                    dynamicColor = mode.dynamic,
+                    reducedMotion = true,
+                ) {
+                    block()
+                }
+            }
+        }
+
+        render(File(outDir, "chrome-foil.png"), 780, 1688, 2f, content = themed {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(Space.l),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    Text(
+                        "/ FOIL STRIP",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = LocalBakiMono.current,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FoilSecurityStrip("WEEK CLOSED · RECONCILED", "RM 138.76")
+                    Spacer(Modifier.height(Space.s))
+                    FoilSecurityStrip("WEEK CLOSED · OVERSPENT", "−RM 24.20", mood = BloomMood.NEGATIVE)
+                }
+            }
+        })
+
+        render(File(outDir, "chrome-sheet.png"), 780, 1688, 2f, content = themed {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(Space.l),
+            ) {
+                Text(
+                    "/ SHEET PREVIEW\nDynamic container, seam and drag handle.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                BakiSheet(onDismiss = {}) {
+                    Text(
+                        "/ QUICK CAPTURE",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = LocalBakiMono.current,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        "Dynamic sheet",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    Text(
+                        "Surface container low · 12 dp top corners · no borders.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(onClick = {}) { Text("Save") }
+                }
+            }
+        })
+
+        render(File(outDir, "chrome-snackbar.png"), 780, 1688, 2f, content = themed {
+            val host = remember { SnackbarHostState() }
+            LaunchedEffect(Unit) {
+                host.showSnackbar(
+                    message = "Saved shift · RM 86.30",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Indefinite,
+                )
+            }
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                BakiSnackbarHost(
+                    host,
+                    Modifier.align(Alignment.BottomCenter).padding(Space.l),
+                )
+            }
+        })
     }
 
     /** Composes one frame series and writes the settled image; the scene owns its own disposal. */
