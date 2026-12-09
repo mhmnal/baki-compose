@@ -1,6 +1,7 @@
 package app.baki
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.runBlocking
@@ -33,7 +34,14 @@ class PhoneShot {
         "compare", "year", "audit", "settings",
     )
 
-    private val modes = listOf("dark", "light")
+    private data class PreviewMode(val name: String, val theme: String, val dynamic: Boolean)
+
+    private val modes = listOf(
+        PreviewMode("dark", "dark", false),
+        PreviewMode("light", "light", false),
+        PreviewMode("dynamic-dark", "dark", true),
+        PreviewMode("dynamic-light", "light", true),
+    )
 
     @Test
     fun renderAll() = runBlocking {
@@ -57,7 +65,7 @@ class PhoneShot {
             .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         val shellFilter = System.getProperty("baki.preview.shells").orEmpty()
             .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        val activeModes = if (modeFilter.isEmpty()) modes else modes.filter { it in modeFilter }
+        val activeModes = if (modeFilter.isEmpty()) modes else modes.filter { it.name in modeFilter }
         val activePhone = if (screenFilter.isEmpty()) phoneTabs else phoneTabs.filter { it.second in screenFilter }
         val activeDesk = if (screenFilter.isEmpty()) desktopViews else desktopViews.filter { it in screenFilter }
         val wantPhone = shellFilter.isEmpty() || "phone" in shellFilter
@@ -73,13 +81,20 @@ class PhoneShot {
                     storageEngine = "json",
                     serverUrl = "http://127.0.0.1:1",
                     allowWrites = true,
-                    themeMode = mode,
+                    themeMode = mode.theme,
+                    dynamicColor = mode.dynamic,
                     reducedMotion = true,
                 ),
             )
-            val phoneDir = File(root, "$mode/phone").apply { mkdirs() }
-            val phoneXlDir = File(root, "$mode/phone-xl").apply { mkdirs() }
-            val deskDir = File(root, "$mode/desk").apply { mkdirs() }
+            val scheme = if (mode.dynamic) dynamicPreviewScheme(dark = mode.theme == "dark") else null
+            val content: @Composable () -> Unit = {
+                CompositionLocalProvider(LocalBakiDynamicSchemeOverride provides scheme) {
+                    App(repo)
+                }
+            }
+            val phoneDir = File(root, "${mode.name}/phone").apply { mkdirs() }
+            val phoneXlDir = File(root, "${mode.name}/phone-xl").apply { mkdirs() }
+            val deskDir = File(root, "${mode.name}/desk").apply { mkdirs() }
 
             if (wantPhone) {
                 // phone: 390x844 dp at 2x = 780x1688 px
@@ -87,19 +102,19 @@ class PhoneShot {
                 for ((index, name) in activePhone) {
                     PhonePreview.initialTab = index
                     ActionFeedback.clear()
-                    render(File(phoneDir, "$name.png"), 780, 1688, 2f) { App(repo) }
+                    render(File(phoneDir, "$name.png"), 780, 1688, 2f, content = content)
                 }
                 if (screenFilter.isEmpty() || "menu" in screenFilter) {
                     PhonePreview.menuOpen = true
                     PhonePreview.initialTab = 0
                     ActionFeedback.clear()
-                    render(File(phoneDir, "menu.png"), 780, 1688, 2f) { App(repo) }
+                    render(File(phoneDir, "menu.png"), 780, 1688, 2f, content = content)
                     PhonePreview.menuOpen = false
                 }
                 if (screenFilter.isEmpty() || "narrow" in screenFilter) {
                     PhonePreview.initialTab = 0
                     ActionFeedback.clear()
-                    render(File(phoneDir, "narrow.png"), 720, 1560, 2f) { App(repo) }
+                    render(File(phoneDir, "narrow.png"), 720, 1560, 2f, content = content)
                 }
             }
 
@@ -109,7 +124,7 @@ class PhoneShot {
                 for ((index, name) in activePhone) {
                     PhonePreview.initialTab = index
                     ActionFeedback.clear()
-                    render(File(phoneXlDir, "$name.png"), 780, 1688, 2f, fontScale = 1.6f) { App(repo) }
+                    render(File(phoneXlDir, "$name.png"), 780, 1688, 2f, fontScale = 1.6f, content = content)
                 }
             }
 
@@ -120,7 +135,7 @@ class PhoneShot {
                 for (view in activeDesk) {
                     PhonePreview.desktopView = view
                     ActionFeedback.clear()
-                    render(File(deskDir, "$view.png"), 1440, 900, 1f) { App(repo) }
+                    render(File(deskDir, "$view.png"), 1440, 900, 1f, content = content)
                 }
             }
         }

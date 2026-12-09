@@ -54,6 +54,9 @@ val LocalReducedMotion = staticCompositionLocalOf { false }
 /** True when the active scheme came from the Android wallpaper Dynamic Color. */
 val LocalBakiDynamicColor = staticCompositionLocalOf { false }
 
+/** Test/preview seam: substitutes a deterministic ColorScheme for platform Dynamic Color. */
+val LocalBakiDynamicSchemeOverride = staticCompositionLocalOf<ColorScheme?> { null }
+
 /** One bundled mono so Android and desktop label typography match exactly. */
 val LocalBakiMono = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
 
@@ -209,7 +212,11 @@ fun BakiTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val dynamicScheme = if (dynamicColor && !highContrast) platformDynamicColorScheme(dark) else null
+    val dynamicScheme = if (dynamicColor && !highContrast) {
+        LocalBakiDynamicSchemeOverride.current ?: platformDynamicColorScheme(dark)
+    } else {
+        null
+    }
     val scheme = dynamicScheme ?: when {
         highContrast && dark -> BakiDarkHighContrast
         highContrast -> BakiLightHighContrast
