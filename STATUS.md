@@ -1,6 +1,30 @@
 # Baki — current status
 
+## Release — 0.128.0 (2026-12-09)
+
+| | |
+|---|---|
+| Version | **0.128.0** |
+| versionCode | **337** |
+| APK | `dist/baki-compose-0.128.0.apk` · R8 · **8.05 MB** (`8,045,425` bytes) |
+| SHA-256 | `0e0308c62f36e8283b89a226db1d3da35945852f50ddcf014725a57876566e38` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.128.0 R8 installed on Nothing** (code 337); Pixel on 0.126.1 test build |
+| Desktop | **0.128.0 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Floating nav and FAB lifted 14 dp, with content insets following measured dock height.
+- FAB one-shot specular sweep, 300 ms at 16% alpha.
+- Dock key press travel: 0.95 scale, 1 dp drop, M3E spatial spring.
+- BakiSheet one-shot top seam, 460 ms at 34% alpha.
+- Live cockpit glow driven by the existing road phase; fixed needle, dashes, ticks and pulse unchanged.
+- Live glow is soft radial, right-to-left, live-only, stopped on pause/background/reduced motion.
+- Updated live golden baseline, verified deterministic twice.
+
 ## Release — 0.127.2 (2026-12-09)
+
 
 | | |
 |---|---|
