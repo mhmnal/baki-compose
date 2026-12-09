@@ -1,9 +1,16 @@
 package app.baki
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
@@ -115,6 +122,37 @@ class PhoneShot {
                     PhonePreview.initialTab = 0
                     ActionFeedback.clear()
                     render(File(phoneDir, "narrow.png"), 720, 1560, 2f, content = content)
+                }
+                if (screenFilter.isEmpty() || "live" in screenFilter) {
+                    val liveStart = nowMillis() - 2 * 60 * 60 * 1000L
+                    render(File(phoneDir, "live.png"), 780, 1688, 2f) {
+                        CompositionLocalProvider(LocalBakiDynamicSchemeOverride provides scheme) {
+                            BakiTheme(
+                                mode = mode.theme,
+                                dynamicColor = mode.dynamic,
+                                reducedMotion = true,
+                            ) {
+                                Box(
+                                    Modifier.fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(16.dp),
+                                ) {
+                                    LiveCard(
+                                        repo = repo,
+                                        live = LiveShift(
+                                            id = "preview-live",
+                                            start = liveStart,
+                                            km = 12.4,
+                                        ),
+                                        onPayout = {},
+                                        onPayouts = {},
+                                        onQuickLog = {},
+                                        onEndShift = {},
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

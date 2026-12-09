@@ -1548,9 +1548,19 @@ fun LiveCard(
 
     val liveMood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL
     val board = boardFor(BloomKind.LIVE, liveMood)
-    val titanium = Color(0xFF9E988E)
-    val signalColor = if (onBreak) Color(0xFFEBC86E) else Color(0xFFFF6B2B)
-    val inkMuted = board.ink.copy(alpha = 0.72f)
+    val dynamic = LocalBakiDynamicColor.current
+    val cockpitInk = if (dynamic) scheme.onPrimaryContainer else board.ink
+    val titanium = if (dynamic) scheme.onPrimaryContainer else Color(0xFF9E988E)
+    val signalColor = when {
+        dynamic && net < 0 -> scheme.error
+        dynamic && onBreak -> scheme.secondary
+        dynamic -> scheme.primary
+        onBreak -> Color(0xFFEBC86E)
+        else -> Color(0xFFFF6B2B)
+    }
+    val inkMuted = cockpitInk.copy(alpha = 0.72f)
+    val badgeBg = if (dynamic) scheme.surfaceContainerHighest else Color(0xFF1B1917)
+    val badgeInk = if (dynamic) scheme.onSurface else board.ink
     val reducedMotion = LocalReducedMotion.current
     val animLeadAccent by animateColorAsState(
         targetValue = signalColor,
@@ -1561,7 +1571,13 @@ fun LiveCard(
     Column(Modifier.fillMaxWidth()) {
         // ---- Top Hero: Dieter Rams / Braun Matte Instrument Surface (flower-free, zero glow) ----
         val cockpitShape = MaterialTheme.shapes.medium
-        val cockpitBg = if (onBreak) Color(0xFF171410) else Color(0xFF11100F)
+        val cockpitBg = if (dynamic) {
+            scheme.primaryContainer
+        } else if (onBreak) {
+            Color(0xFF171410)
+        } else {
+            Color(0xFF11100F)
+        }
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = cockpitShape,
@@ -1590,7 +1606,7 @@ fun LiveCard(
 
                     Surface(
                         shape = MaterialTheme.shapes.extraSmall,
-                        color = Color(0xFF1B1917),
+                        color = badgeBg,
                         border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
                     ) {
                         Row(
@@ -1621,7 +1637,7 @@ fun LiveCard(
                             ) { pausedNow ->
                                 Text(
                                     if (pausedNow) "PAUSED" else "LIVE",
-                                    color = board.ink,
+                                    color = badgeInk,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 )
                             }
@@ -1633,7 +1649,7 @@ fun LiveCard(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             liveClock(worked),
-                            color = board.ink,
+                            color = cockpitInk,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum",
@@ -1659,7 +1675,11 @@ fun LiveCard(
                         Text("NET SO FAR", color = inkMuted, style = MaterialTheme.typography.labelSmall)
                         RollingMoneyText(
                             cents = netCents,
-                            color = if (net < 0) Color(0xFFFFB4AB) else board.ink,
+                            color = if (net < 0) {
+                                if (dynamic) scheme.error else Color(0xFFFFB4AB)
+                            } else {
+                                cockpitInk
+                            },
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontWeight = FontWeight.Black,
                                 fontFeatureSettings = "tnum",
@@ -1681,7 +1701,7 @@ fun LiveCard(
                     active = !onBreak,
                     trailAccent = titanium,
                     leadAccent = animLeadAccent,
-                    ink = board.ink,
+                    ink = cockpitInk,
                     reducedMotion = reducedMotion,
                     modifier = Modifier.fillMaxWidth(),
                 )
