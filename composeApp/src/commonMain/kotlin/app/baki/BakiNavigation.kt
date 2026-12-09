@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -327,10 +328,21 @@ private fun LiquidGlassNavBar(
             labels.forEachIndexed { i, label ->
                 val isSelected = selected == i
                 val interactionSource = remember { MutableInteractionSource() }
+                val pressed by interactionSource.collectIsPressedAsState()
                 val iconScale by animateFloatAsState(
                     targetValue = if (isSelected) 1.06f else 1f,
                     animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
                     label = "glassIconScale-$i",
+                )
+                val keyScale by animateFloatAsState(
+                    targetValue = if (pressed) 0.94f else 1f,
+                    animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+                    label = "glassKeyScale-$i",
+                )
+                val keyDrop by animateDpAsState(
+                    targetValue = if (pressed) 1.5.dp else 0.dp,
+                    animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
+                    label = "glassKeyDrop-$i",
                 )
                 val tint = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant
                 val signalDot = when (i) {
@@ -343,6 +355,11 @@ private fun LiquidGlassNavBar(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = keyScale
+                            scaleY = keyScale
+                            translationY = keyDrop.toPx()
+                        }
                         .clickable(interactionSource = interactionSource, indication = null) { onSelect(i) }
                         .testTag("nav-$label")
                         .semantics {

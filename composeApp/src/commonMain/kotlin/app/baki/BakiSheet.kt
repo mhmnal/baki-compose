@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -20,9 +23,16 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * Standard Material 3 modal bottom sheet.
@@ -39,6 +49,12 @@ fun BakiSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
+    val reduced = LocalReducedMotion.current
+    val seam = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (reduced) seam.snapTo(1f) else seam.animateTo(1f, tween(520))
+    }
+    val seamColor = MaterialTheme.colorScheme.primary
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -52,6 +68,15 @@ fun BakiSheet(
         tonalElevation = 0.dp,
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val seamAlpha = (sin(seam.value * PI).toFloat() * 0.42f).coerceIn(0f, 0.42f)
+        Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Transparent, seamColor.copy(alpha = seamAlpha), Color.Transparent),
+                ),
+                topLeft = Offset.Zero,
+            )
+        }
         Column(Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
             Column(
                 Modifier

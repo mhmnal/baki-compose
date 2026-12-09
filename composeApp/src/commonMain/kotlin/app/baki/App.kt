@@ -1315,6 +1315,20 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
         animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
         label = "addMenuRotation",
     )
+    val sheen = remember { Animatable(1f) }
+    var sheenPrimed by remember { mutableStateOf(true) }
+    LaunchedEffect(open, reduced) {
+        if (reduced) {
+            sheen.snapTo(1f)
+        } else if (sheenPrimed) {
+            sheenPrimed = false
+            sheen.snapTo(1f)
+        } else {
+            sheen.snapTo(0f)
+            sheen.animateTo(1f, tween(360))
+        }
+    }
+    val sheenColor = MaterialTheme.colorScheme.onPrimary
     val shape = RoundedCornerShape(radius)
     Box(
         Modifier
@@ -1323,6 +1337,23 @@ private fun QuickActionTab(open: Boolean, onClick: () -> Unit) {
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(MaterialTheme.colorScheme.primary)
+            .drawWithContent {
+                drawContent()
+                if (!reduced && sheen.value < 1f) {
+                    val x = size.width * (-0.5f + sheen.value * 2f)
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                sheenColor.copy(alpha = 0.22f),
+                                Color.Transparent,
+                            ),
+                            start = Offset(x, 0f),
+                            end = Offset(x + size.width * 0.55f, size.height),
+                        ),
+                    )
+                }
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
