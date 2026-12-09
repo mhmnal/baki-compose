@@ -1117,6 +1117,11 @@ private fun QuickActionsMenu(
     onQr: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dynamic = LocalBakiDynamicColor.current
+    val spendingSignal = if (dynamic) scheme.error else BraunSignalVermilion
+    val incomeSignal = if (dynamic) scheme.secondary else BraunSignalGreen
+    val shiftSignal = if (dynamic) scheme.tertiary else BraunSignalYellow
+    val qrSignal = if (dynamic) scheme.outline else BraunTitanium
     Surface(
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerHigh,
@@ -1147,13 +1152,13 @@ private fun QuickActionsMenu(
                 )
             }
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Add spending", BakiIcons.Receipt, index = "01", signalColor = BraunSignalVermilion, staggerMs = 70, onClick = onSpending)
+            SlipAction("Add spending", BakiIcons.Receipt, index = "01", signalColor = spendingSignal, staggerMs = 70, onClick = onSpending)
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Add income", BakiIcons.Wallet, index = "02", signalColor = BraunSignalGreen, staggerMs = 35, onClick = onIncome)
+            SlipAction("Add income", BakiIcons.Wallet, index = "02", signalColor = incomeSignal, staggerMs = 35, onClick = onIncome)
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Log shift", BakiIcons.Car, index = "03", signalColor = BraunSignalYellow, staggerMs = 15, onClick = onShift)
+            SlipAction("Log shift", BakiIcons.Car, index = "03", signalColor = shiftSignal, staggerMs = 15, onClick = onShift)
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Payment QR", BakiIcons.Phone, index = "04", signalColor = BraunTitanium, onClick = onQr)
+            SlipAction("Payment QR", BakiIcons.Phone, index = "04", signalColor = qrSignal, onClick = onQr)
         }
     }
 }

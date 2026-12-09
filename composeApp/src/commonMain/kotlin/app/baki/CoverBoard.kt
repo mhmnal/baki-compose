@@ -339,12 +339,31 @@ fun FoilSecurityStrip(
     modifier: Modifier = Modifier,
     mood: BloomMood = BloomMood.NORMAL,
 ) {
-    val board = boardFor(BloomKind.STRIP, mood).copy(ink = LocalBakiBoard.current.ink)
+    val scheme = MaterialTheme.colorScheme
+    val dynamic = LocalBakiDynamicColor.current
+    val board = if (dynamic) {
+        BakiBoardColors(
+            face = scheme.primaryContainer,
+            ink = scheme.onPrimaryContainer,
+            edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
+            bloom = boardFor(BloomKind.STRIP, mood).bloom,
+        )
+    } else {
+        boardFor(BloomKind.STRIP, mood).copy(ink = LocalBakiBoard.current.ink)
+    }
     val shape = MaterialTheme.shapes.small
-    val ledColor = when (mood) {
-        BloomMood.NEGATIVE -> BraunSignalVermilion
-        BloomMood.PAUSED -> BraunSignalYellow
-        BloomMood.NORMAL, BloomMood.TARGET_HIT -> BraunSignalGreen
+    val ledColor = if (dynamic) {
+        when (mood) {
+            BloomMood.NEGATIVE -> scheme.error
+            BloomMood.PAUSED -> scheme.tertiary
+            BloomMood.NORMAL, BloomMood.TARGET_HIT -> scheme.primary
+        }
+    } else {
+        when (mood) {
+            BloomMood.NEGATIVE -> BraunSignalVermilion
+            BloomMood.PAUSED -> BraunSignalYellow
+            BloomMood.NORMAL, BloomMood.TARGET_HIT -> BraunSignalGreen
+        }
     }
     Box(
         modifier
@@ -352,7 +371,11 @@ fun FoilSecurityStrip(
             .height(40.dp)
             .clip(shape)
             .background(board.face)
-            .border(1.dp, BraunTitanium.copy(alpha = 0.28f), shape),
+            .border(
+                1.dp,
+                if (dynamic) scheme.outlineVariant.copy(alpha = 0.45f) else BraunTitanium.copy(alpha = 0.28f),
+                shape,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(

@@ -821,9 +821,12 @@ private fun StatementCover(
             ),
         )
         val board = LocalBakiBoard.current
+        val dynamic = LocalBakiDynamicColor.current
+        val positive = if (dynamic) scheme.secondaryContainer else board.edge
+        val positiveInk = if (dynamic) scheme.onSecondaryContainer else board.face
         Surface(
-            color = if (delta >= 0) board.edge else scheme.errorContainer,
-            contentColor = if (delta >= 0) board.face else scheme.onErrorContainer,
+            color = if (delta >= 0) positive else scheme.errorContainer,
+            contentColor = if (delta >= 0) positiveInk else scheme.onErrorContainer,
             shape = ReceiptCorner,
         ) {
             Text(
