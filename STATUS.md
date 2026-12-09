@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.128.1 (2026-12-10)
+
+| | |
+|---|---|
+| Version | **0.128.1** |
+| versionCode | **338** |
+| APK | `dist/baki-compose-0.128.1.apk` · R8 · **8.06 MB** (`8,061,809` bytes) |
+| SHA-256 | `2b311d46f1ea1d497055624d80efa13f1fc03a43850c156debd2663aa8048c8f` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **published, not installed** — ADB lost during install; install from `/dl` |
+| Desktop | **0.128.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Dynamic Color now survives High contrast: wallpaper palette retained with stronger text/outlines.
+- Live Today cover no longer applies the fixed dark scrim in Dynamic Color.
+- Added dynamic high-contrast preview modes.
+
 ## Release — 0.128.0 (2026-12-09)
+
 
 | | |
 |---|---|
