@@ -1,6 +1,28 @@
 # Baki — current status
 
+## Release — 0.127.1 (2026-12-09)
+
+| | |
+|---|---|
+| Version | **0.127.1** |
+| versionCode | **335** |
+| APK | `dist/baki-compose-0.127.1.apk` · R8 · **8.05 MB** (`8,045,425` bytes) |
+| SHA-256 | `d114ddaf73d836adb69fc152cbbf2b2514bd23e8cf3af3c86a344011e5d7ecbb` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.127.1 R8 installed on Nothing** (code 335); Pixel untouched on 0.126.1 test build |
+| Desktop | **0.127.1 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Encrypted store now opens off the first composition, behind a static branded startup gate.
+- Added a device-captured Android startup baseline profile: 2,268 app rules.
+- AGP merged the profile into the R8 APK; validated startup at 183–232 ms / 5 janky frames in the local R8 validation build.
+- Published-install startup measured 134 ms to first frame on Nothing.
+- No new dependencies or macrobenchmark module.
+
 ## Release — 0.127.0 (2026-12-09)
+
 
 | | |
 |---|---|
