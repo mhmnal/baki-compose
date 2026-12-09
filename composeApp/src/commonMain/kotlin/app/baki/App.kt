@@ -116,7 +116,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun App(repo: BakiRepo = remember { BakiRepo() }) {
+fun App(initialRepo: BakiRepo? = null) {
+    // Encrypted store opening is real I/O. Do it off the composition thread so the brand gate
+    // gets the first frame instead of making the launch janky.
+    var loadedRepo by remember(initialRepo) { mutableStateOf(initialRepo) }
+    if (loadedRepo == null) {
+        LaunchedEffect(Unit) {
+            loadedRepo = withContext(Dispatchers.Default) { BakiRepo() }
+        }
+        StartupGate()
+        return
+    }
+    val repo = loadedRepo!!
 
     // A PDF shared into the app is a statement import; the effect keeps it off the composition thread.
     val shared = SharedStatement.pending
@@ -158,6 +169,44 @@ fun App(repo: BakiRepo = remember { BakiRepo() }) {
             }
             val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ActionFeedbackOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp + gestureInset))
+        }
+    }
+}
+
+/** Static first frame while the encrypted ledger opens off the UI thread. */
+@Composable
+private fun StartupGate() {
+    BakiTheme(mode = "auto") {
+        Box(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        Modifier.size(30.dp).clip(MaterialTheme.shapes.extraSmall).background(BraunCarbon),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(BraunSignalVermilion))
+                    }
+                    Text(
+                        "Baki",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+                Spacer(Modifier.height(Space.s))
+                Text(
+                    "LOCAL LEDGER",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = LocalBakiMono.current,
+                    letterSpacing = 1.4.sp,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                )
+            }
         }
     }
 }
