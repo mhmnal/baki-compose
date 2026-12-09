@@ -13,6 +13,8 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -193,6 +195,18 @@ fun boardFor(kind: BloomKind, mood: BloomMood = BloomMood.NORMAL): BakiBoardColo
 
 private fun hex(v: Long) = androidx.compose.ui.graphics.Color(v)
 
+/** Keep the wallpaper palette but strengthen text and outlines for high-contrast mode. */
+private fun ColorScheme.highContrastVariant(): ColorScheme {
+    val ink = if (background.luminance() < 0.5f) Color.White else Color.Black
+    return copy(
+        onBackground = ink,
+        onSurface = ink,
+        onSurfaceVariant = ink.copy(alpha = 0.86f),
+        outline = ink.copy(alpha = 0.88f),
+        outlineVariant = ink.copy(alpha = 0.58f),
+    )
+}
+
 /**
  * Baki's single signature identity: Oat & Pine (light) and Roast & Pine (dark), plus High Contrast.
  * MaterialTheme is the only design-token provider; there is no parallel palette.
@@ -212,12 +226,14 @@ fun BakiTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val dynamicScheme = if (dynamicColor && !highContrast) {
+    val dynamicScheme = if (dynamicColor) {
         LocalBakiDynamicSchemeOverride.current ?: platformDynamicColorScheme(dark)
     } else {
         null
     }
-    val scheme = dynamicScheme ?: when {
+    val scheme = when {
+        dynamicScheme != null && highContrast -> dynamicScheme.highContrastVariant()
+        dynamicScheme != null -> dynamicScheme
         highContrast && dark -> BakiDarkHighContrast
         highContrast -> BakiLightHighContrast
         dark -> BakiDarkColors

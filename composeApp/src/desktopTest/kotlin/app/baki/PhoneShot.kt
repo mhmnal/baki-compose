@@ -53,13 +53,20 @@ class PhoneShot {
         "compare", "year", "audit", "settings",
     )
 
-    private data class PreviewMode(val name: String, val theme: String, val dynamic: Boolean)
+    private data class PreviewMode(
+        val name: String,
+        val theme: String,
+        val dynamic: Boolean,
+        val highContrast: Boolean = false,
+    )
 
     private val modes = listOf(
         PreviewMode("dark", "dark", false),
         PreviewMode("light", "light", false),
         PreviewMode("dynamic-dark", "dark", true),
         PreviewMode("dynamic-light", "light", true),
+        PreviewMode("dynamic-dark-hc", "dark", true, true),
+        PreviewMode("dynamic-light-hc", "light", true, true),
     )
 
     @Test
@@ -102,6 +109,7 @@ class PhoneShot {
                     allowWrites = true,
                     themeMode = mode.theme,
                     dynamicColor = mode.dynamic,
+                    highContrast = mode.highContrast,
                     reducedMotion = true,
                 ),
             )
@@ -142,6 +150,7 @@ class PhoneShot {
                             BakiTheme(
                                 mode = mode.theme,
                                 dynamicColor = mode.dynamic,
+                                highContrast = mode.highContrast,
                                 reducedMotion = true,
                             ) {
                                 Box(
@@ -205,6 +214,7 @@ class PhoneShot {
                 BakiTheme(
                     mode = mode.theme,
                     dynamicColor = mode.dynamic,
+                    highContrast = mode.highContrast,
                     reducedMotion = true,
                 ) {
                     block()

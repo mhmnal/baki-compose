@@ -801,7 +801,8 @@ private fun TodayCover(
     Column(Modifier.fillMaxWidth()) {
         BakiCoverBoard(Modifier.fillMaxWidth(), bloom = if (live) BloomKind.LIVE else BloomKind.TODAY, mood = mood) {
             val board = LocalBakiBoard.current
-            if (live) {
+            val dynamic = LocalBakiDynamicColor.current
+            if (live && !dynamic) {
                 androidx.compose.foundation.layout.Box(
                     Modifier
                         .matchParentSize()
