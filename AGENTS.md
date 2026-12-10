@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 5 December 2026
 
 ```text
-Version       0.128.3
-Code          340
+Version       0.128.4
+Code          341
 Tests         279 green
-R8 APK        dist/baki-compose-0.128.3.apk (8,061,809 bytes, signed, published on /dl)
-Phone         0.128.3 R8 installed on Nothing (code 340); Pixel not connected
-Desktop       0.128.3 installed at ~/.local/opt/baki
+R8 APK        dist/baki-compose-0.128.4.apk
+Phone         0.128.4 R8 installed on Pixel (code 341); Nothing not connected
+Desktop       0.128.4 installed at ~/.local/opt/baki
 ```
 
 Standing decisions:
@@ -92,30 +92,6 @@ user can switch it on or off.
   - May diagnose, revert, or make a minimal release-blocking fix **from an existing
     Neon handoff**, but must not originate a new feature, screen or visual redesign
     unless the Gemini quota override is active.
-
-## Temporary device-test exception — 2026-12-10
-
-For `feat/pixel-native-color-fidelity` only, until this section is removed:
-
-Neon **may**:
-
-- build unminified test APKs with
-  `./scripts/gradle-capped.sh :composeApp:assembleRelease -PbakiMinify=false`
-- sign those test APKs with the local release keystore **for local test installs only**
-- install them on the Pixel 8a or Nothing Phone with `adb install -r`
-- capture screenshots and logcat
-- run the full desktop test suite
-
-Neon **must not**:
-
-- run R8 or `release-and-publish.sh`
-- publish or distribute any build
-- bump `baki.version` or `baki.versionCode`
-- push `master` or `handoff/0.94-seal`
-- edit `STATUS.md`, `AGENTS.md`, `DESIGN_LAW.md` or `HANDOFF.md`
-- claim the branch is release-ready without device evidence
-
-DeepSeek/dsh remains the release owner. Remove this exception when the experiment ends.
 
 ## Build safety — critical
 
@@ -261,6 +237,6 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
 4. Steering remains active unless the user returns to the split.
-5. No known release-blocking issue in 0.128.3.
+5. No known release-blocking issue in 0.128.4.
 5. Watch the post-launch frame burst; idle settles to 0.
 5. Watch Liquid Glass nav cost and post-launch frame bursts on the low-end phone.

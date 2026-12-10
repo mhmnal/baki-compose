@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.128.4 (2026-12-10)
+
+| | |
+|---|---|
+| Version | **0.128.4** |
+| versionCode | **341** |
+| Tests | **279 tests, 0 failures** |
+| Phone | Pixel installed via USB |
+| Desktop | installed |
+| Design | Full M3E surface and typography pass |
+
+### Changed
+
+- Removed Braun hero boards, seals, ticks, notches and dashed receipt rules.
+- M3E large shapes, sans typography and tonal surface hierarchy.
+- Hue/chroma accent selection for Pixel color styles.
+- Flat expressive surfaces retained for color monitoring.
+
 ## Release — 0.128.3 (2026-12-10)
+
 
 | | |
 |---|---|

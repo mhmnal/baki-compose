@@ -1,6 +1,22 @@
 # Baki Design Law
 
-**Canon version:** 0.128.3 · **Updated:** 2026-12-10
+**Canon version:** 0.128.4 · **Updated:** 2026-12-10
+
+## M3E canon (current)
+
+Baki now uses Material 3 Expressive as its visual language.
+
+- One flat expressive surface per money screen; no Braun board, cut corner, lime edge, seal, ticks or glow.
+- Large 28 dp instrument cards; 20 dp receipt/group corners.
+- Sans typography throughout. No Plex Mono UI labels.
+- Dynamic Color is the default visual palette; Hero uses `primaryContainer`, support surfaces use tonally related `surfaceContainer*` steps.
+- No dashed receipt rules, notches or paper borders.
+- Rounded 8 dp accounting bars.
+- Actions use scheme primary/onPrimary; no fixed Braun yellow.
+- Keep generous M3E spacing, expressive motion, accessible 48 dp controls.
+- High contrast remains an accessibility override, not a separate design language.
+
+The sections below are historical Braun notes retained for provenance; where they conflict with this M3E canon, this section wins.
 
 This is the only visual canon. It supersedes earlier design notes, migration logs and review packs.
 If a surface is not defined here, it is not a design rule yet.
