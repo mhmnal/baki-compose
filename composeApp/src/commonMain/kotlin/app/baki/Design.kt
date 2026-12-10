@@ -87,7 +87,7 @@ object Control {
 }
 
 /** Receipt stamp/pill corners; general cards keep the Material shape scale. */
-val ReceiptCorner = RoundedCornerShape(2.dp)
+val ReceiptCorner = RoundedCornerShape(20.dp)
 /** Desktop Vault Masthead corners. */
 val MastheadShape = RoundedCornerShape(Space.ml)
 
@@ -138,7 +138,7 @@ fun rememberM3eFabShape(open: Boolean): androidx.compose.ui.graphics.Shape {
 }
 
 /** Soft instrument surface: distinct from paper, quieter than a Material card. */
-val InstrumentShape = RoundedCornerShape(16.dp)
+val InstrumentShape = RoundedCornerShape(28.dp)
 
 /** Docked action tab: resting squircle radius, and the tighter press/open radius. */
 val ActionTabRadius = 16.dp
@@ -147,7 +147,7 @@ val ActionTabPressedRadius = 22.dp
 val ActionMoat = 6.dp
 
 /** Square icon stamp for instruments and navigation, never for actions. */
-val InstrumentStampShape = RoundedCornerShape(4.dp)
+val InstrumentStampShape = RoundedCornerShape(12.dp)
 
 /** The one empty state: an open ruled blank with one stamp. */
 @Composable
@@ -401,7 +401,7 @@ fun BakiBrandMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.
     }
 }
 
-/** Calibrated Dieter Rams accounting bar with subtle 25% / 50% / 75% hairline ticks. */
+/** M3E accounting bar: rounded fill, no instrument ticks. */
 @Composable
 fun BraunGaugeBar(
     progress: Float,
@@ -410,26 +410,15 @@ fun BraunGaugeBar(
     trackColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
 ) {
     val p = progress.coerceIn(0f, 1f)
-    val tickColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     androidx.compose.foundation.Canvas(
         modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(8.dp)
             .clip(androidx.compose.foundation.shape.CircleShape),
     ) {
         drawRect(color = trackColor)
         if (p > 0f) {
             drawRect(color = color, size = androidx.compose.ui.geometry.Size(size.width * p, size.height))
-        }
-        val tickW = 1.dp.toPx()
-        for (q in 1..3) {
-            val x = size.width * (q * 0.25f)
-            drawLine(
-                color = tickColor,
-                start = androidx.compose.ui.geometry.Offset(x, 0f),
-                end = androidx.compose.ui.geometry.Offset(x, size.height),
-                strokeWidth = tickW,
-            )
         }
     }
 }

@@ -417,8 +417,7 @@ fun BakiExtendedFab(
     val containerColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.surfaceContainerHighest
-            dynamic -> scheme.primary
-            else -> BraunSignalYellow
+            else -> scheme.primary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "extendedFabBg",
@@ -426,8 +425,7 @@ fun BakiExtendedFab(
     val contentColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.onSurface
-            dynamic -> scheme.onPrimary
-            else -> BraunCarbon
+            else -> scheme.onPrimary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "extendedFabFg",
@@ -515,8 +513,7 @@ fun BakiMorphFab(
     val containerColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.surfaceContainerHighest
-            dynamic -> scheme.primary
-            else -> BraunSignalYellow
+            else -> scheme.primary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabBg",
@@ -524,8 +521,7 @@ fun BakiMorphFab(
     val contentColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.onSurface
-            dynamic -> scheme.onPrimary
-            else -> BraunCarbon
+            else -> scheme.onPrimary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
@@ -706,10 +702,10 @@ fun BakiWideNavigation(
             if (showAdd) {
                 Spacer(Modifier.height(Space.s))
                 val addColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                    containerColor = BraunSignalYellow,
-                    contentColor = BraunCarbon,
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
                 )
-                val addBorder = androidx.compose.foundation.BorderStroke(1.dp, BraunCarbon.copy(alpha = 0.24f))
+                val addBorder = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f))
                 if (expanded) {
                     FilledTonalButton(
                         onClick = onAdd,

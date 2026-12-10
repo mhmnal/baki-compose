@@ -57,23 +57,13 @@ internal class ReceiptShape : Shape {
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val corner = with(density) { 4.dp.toPx() }
-        val notch = with(density) { 7.dp.toPx() }
-        val base = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    0f, 0f, size.width, size.height,
-                    CornerRadius(corner, corner),
-                ),
-            )
-        }
-        val notchY = with(density) { 52.dp.toPx() }.coerceIn(corner * 2f + notch, (size.height * 0.5f).coerceAtLeast(corner * 2f + notch))
-        val cuts = Path().apply {
-            addOval(Rect(center = Offset(0f, notchY), radius = notch))
-            addOval(Rect(center = Offset(size.width, notchY), radius = notch))
-        }
-        val outline = Path().apply { op(base, cuts, PathOperation.Difference) }
-        return Outline.Generic(outline)
+        val corner = with(density) { 24.dp.toPx() }
+        return Outline.Rounded(
+            RoundRect(
+                0f, 0f, size.width, size.height,
+                CornerRadius(corner, corner),
+            ),
+        )
     }
 }
 
@@ -104,9 +94,9 @@ internal fun ReceiptCard(
         val isDark = scheme.surface.luminance() < 0.5f
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-            color = if (isDark) scheme.surface else scheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, scheme.outlineVariant),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = scheme.surfaceContainerLow,
+            border = null,
         ) {
             Column(Modifier.padding(Space.l), content = content)
         }
@@ -117,11 +107,10 @@ internal fun ReceiptCard(
 internal fun ReceiptRule(color: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)) {
     Canvas(Modifier.fillMaxWidth().height(1.dp)) {
         drawLine(
-            color = color,
+            color = color.copy(alpha = 0.35f),
             start = Offset(0f, 0f),
             end = Offset(size.width, 0f),
             strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
         )
     }
 }
@@ -130,8 +119,7 @@ internal fun ReceiptRule(color: Color = MaterialTheme.colorScheme.outline.copy(a
 internal fun ReceiptTotalRule(color: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)) {
     Canvas(Modifier.fillMaxWidth().height(4.dp)) {
         val stroke = 1.dp.toPx()
-        drawLine(color = color, start = Offset(0f, 0.5f), end = Offset(size.width, 0.5f), strokeWidth = stroke)
-        drawLine(color = color, start = Offset(0f, size.height - 0.5f), end = Offset(size.width, size.height - 0.5f), strokeWidth = stroke)
+        drawLine(color = color.copy(alpha = 0.5f), start = Offset(0f, 2.dp.toPx()), end = Offset(size.width, 2.dp.toPx()), strokeWidth = stroke)
     }
 }
 

@@ -1410,7 +1410,6 @@ private fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind.
                 description = label.lowercase(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
         }
         Spacer(Modifier.height(6.dp))
     }

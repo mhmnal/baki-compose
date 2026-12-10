@@ -211,7 +211,7 @@ private fun rememberHoverTilt(enabled: Boolean): Pair<Modifier, Offset> {
     return mod to smoothTilt
 }
 
-/** Dieter Rams / Braun matte hardware chassis with atmospheric depth, calibrated tick rail and signal LED. */
+/** M3E expressive money surface. */
 @Composable
 fun BakiCoverBoard(
     modifier: Modifier = Modifier,
@@ -221,80 +221,33 @@ fun BakiCoverBoard(
     @Suppress("UNUSED_PARAMETER") edgeDp: Float = 6f,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val board = boardFor(bloom, mood)
-    val dynamic = LocalBakiDynamicColor.current
     val scheme = MaterialTheme.colorScheme
-    val effectiveBoard = if (dynamic) {
-        val dynamicSignal = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary
-        board.copy(
-            face = scheme.primaryContainer,
-            ink = scheme.onPrimaryContainer,
-            edge = dynamicSignal,
-        )
-    } else {
-        board
-    }
-    val hairline = if (dynamic) {
-        scheme.outlineVariant.copy(alpha = 0.45f)
-    } else {
-        Color.White.copy(alpha = 0.10f)
-    }
-    val tickColor = if (dynamic) scheme.onPrimaryContainer else BraunTitanium
-    val shape = MaterialTheme.shapes.large
-    val flat = LocalBakiFlatColor.current
-    Box(modifier) {
-        Box(
-            Modifier.fillMaxWidth()
-                .clip(shape)
-                .background(effectiveBoard.face)
-                .then(if (flat) Modifier else Modifier.border(1.dp, hairline, shape)),
-        ) {
-            if (!flat) {
-                HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
-                BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
-            }
-            androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides effectiveBoard) {
-                content()
-            }
+    val board = boardFor(bloom, mood).copy(
+        face = scheme.primaryContainer,
+        ink = scheme.onPrimaryContainer,
+        edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
+    )
+    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.primaryContainer)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
+            content()
         }
     }
 }
 
-/** Sleek horizontal Braun hardware masthead with subtle depth for desktop Overview. */
 @Composable
 fun VaultMastheadBoard(
     modifier: Modifier = Modifier,
     mood: BloomMood = BloomMood.NORMAL,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val board = boardFor(BloomKind.VAULT, mood)
-    val dynamic = LocalBakiDynamicColor.current
     val scheme = MaterialTheme.colorScheme
-    val effectiveBoard = if (dynamic) {
-        board.copy(
-            face = scheme.primaryContainer,
-            ink = scheme.onPrimaryContainer,
-            edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
-        )
-    } else {
-        board
-    }
-    val shape = MaterialTheme.shapes.large
-    val hairline = if (dynamic) scheme.outlineVariant.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f)
-    val tickColor = if (dynamic) scheme.onPrimaryContainer else BraunTitanium
-    val flat = LocalBakiFlatColor.current
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(effectiveBoard.face)
-            .then(if (flat) Modifier else Modifier.border(1.dp, hairline, shape)),
-    ) {
-        if (!flat) {
-            HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
-            BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
-        }
-        androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides effectiveBoard) {
+    val board = boardFor(BloomKind.VAULT, mood).copy(
+        face = scheme.primaryContainer,
+        ink = scheme.onPrimaryContainer,
+        edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
+    )
+    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.primaryContainer)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }
     }

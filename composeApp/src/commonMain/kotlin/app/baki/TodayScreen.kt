@@ -827,7 +827,6 @@ private fun TodayCover(
                 description = description,
                 modifier = Modifier.fillMaxWidth(),
             )
-            BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m), live = live, stampKey = stampKey)
         }
     }
 }

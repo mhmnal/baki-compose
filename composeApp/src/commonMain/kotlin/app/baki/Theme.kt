@@ -257,7 +257,7 @@ fun BakiTheme(
     PlatformSystemBars(dark)
     val board = boardFor(BloomKind.TODAY)
     val sans = bakiSansFamily()
-    val mono = bakiMonoFamily()
+    val mono = sans
     val type = remember(sans) { bakiTypography(sans) }
     CompositionLocalProvider(
         LocalReducedMotion provides effectiveReducedMotion,

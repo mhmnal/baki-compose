@@ -160,7 +160,6 @@ fun SummaryScreen(
                         description = "Cash on hand RM ${rm(anchoredCash)}",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.s))
                 CashTruthBridge(

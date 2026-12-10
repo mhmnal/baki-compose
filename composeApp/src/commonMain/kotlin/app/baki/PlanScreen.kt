@@ -113,7 +113,6 @@ fun PlanScreen(
                         description = "Safe to spend RM ${rm(safeToSpendCents)}",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.xs))
                 Surface(
