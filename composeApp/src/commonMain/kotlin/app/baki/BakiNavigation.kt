@@ -257,7 +257,7 @@ private fun LiquidGlassNavBar(
                 blur(18.dp.toPx())
             },
             onDrawSurface = {
-                drawRect(scheme.surfaceContainerLow.copy(alpha = if (isDark) 0.72f else 0.80f))
+                drawRect(scheme.surfaceContainerLow.copy(alpha = if (isDark) 0.82f else 0.88f))
             },
         )
     } else {

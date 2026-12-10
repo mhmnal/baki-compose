@@ -343,8 +343,8 @@ private fun DeskRail(
                 if (!collapsed) {
                     Spacer(Modifier.width(Space.s))
                     Column {
-                        Text("BAKI", color = scheme.onSurface, letterSpacing = 2.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
-                        Text("DESK · READ-ONLY", color = scheme.onSurfaceVariant, letterSpacing = 1.6.sp, style = MaterialTheme.typography.labelSmall)
+                        Text("Baki", color = scheme.onSurface, letterSpacing = 2.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
+                        Text("LOCAL LEDGER · READ-ONLY", color = scheme.onSurfaceVariant, letterSpacing = 1.6.sp, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

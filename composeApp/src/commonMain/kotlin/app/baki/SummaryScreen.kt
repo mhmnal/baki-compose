@@ -786,7 +786,7 @@ private fun Md3Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = contentColor),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (LocalBakiElevated.current && !LocalBakiFlatColor.current) 4.dp else 0.dp,
+            defaultElevation = if (LocalBakiElevated.current && !LocalBakiFlatColor.current) 3.dp else 0.dp,
         ),
     ) {
         MaterialTheme(

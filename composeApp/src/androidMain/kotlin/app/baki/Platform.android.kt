@@ -132,11 +132,11 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
         tertiaryContainer = tertiaryFamily.container,
         onTertiaryContainer = tertiaryFamily.onContainer,
         // M3E hierarchy: only the hero is fully tinted; cards are tonally related, not identical.
-        surfaceContainerLowest = tinted(base.surfaceContainerLowest, 0.10f),
-        surfaceContainerLow = tinted(base.surfaceContainerLow, 0.18f),
-        surfaceContainer = tinted(base.surfaceContainer, 0.24f),
-        surfaceContainerHigh = tinted(base.surfaceContainerHigh, 0.30f),
-        surfaceContainerHighest = tinted(base.surfaceContainerHighest, 0.36f),
+        surfaceContainerLowest = tinted(base.surfaceContainerLowest, 0.12f),
+        surfaceContainerLow = tinted(base.surfaceContainerLow, 0.22f),
+        surfaceContainer = tinted(base.surfaceContainer, 0.28f),
+        surfaceContainerHigh = tinted(base.surfaceContainerHigh, 0.34f),
+        surfaceContainerHighest = tinted(base.surfaceContainerHighest, 0.40f),
         onSurfaceVariant = base.onSurface.copy(alpha = 0.76f),
     )
     return scheme
