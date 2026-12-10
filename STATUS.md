@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.128.3 (2026-12-10)
+
+| | |
+|---|---|
+| Version | **0.128.3** |
+| versionCode | **340** |
+| APK | `dist/baki-compose-0.128.3.apk` · R8 · **8.06 MB** (`8,061,809` bytes) |
+| SHA-256 | `dce4e277d0439d251726c113095259f54d4c2ecfed8a635fc712cbfef3050e30` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.128.3 installed on Nothing** (code 340); Pixel not connected |
+| Desktop | **0.128.3 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Added opt-in **Wallpaper Atmosphere**: literal wallpaper, cached Gaussian blur, Dynamic Color tint, light/dark scrims.
+- Wallpaper changes refresh the Dynamic Color palette and background.
+- Glass bottom sheets and glass alert dialogs over the atmosphere.
+- Braun mode uses a Carbon/Chalk wash so the photo never competes with the matte instrument identity.
+- Permission fallback is explained in Settings and via toast.
+- Added Atmosphere preview modes.
+
 ## Release — 0.128.2 (2026-12-10)
+
 
 | | |
 |---|---|
