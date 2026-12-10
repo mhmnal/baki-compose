@@ -9,7 +9,7 @@ Version       0.128.4
 Code          341
 Tests         279 green
 R8 APK        dist/baki-compose-0.128.4.apk (8,061,809 bytes, signed, published on /dl)
-Phone         0.128.4 published; Pixel install pending (USB disconnected) — use /dl
+Phone         0.128.4 R8 installed on Pixel (code 341); Nothing not connected
 Desktop       0.128.4 installed at ~/.local/opt/baki
 ```
 

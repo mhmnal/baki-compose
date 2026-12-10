@@ -22,7 +22,7 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 - Tests: **279 green**
 - APK: `dist/baki-compose-0.128.4.apk`, published to `/dl`
 - Desktop: **0.128.4 installed**
-- Phone: **0.128.4 published; Pixel install pending — use /dl**
+- Phone: **0.128.4 R8 installed on Pixel**; Nothing not connected
 - No known release-blocking issue
 
 ## First task

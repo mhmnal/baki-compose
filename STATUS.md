@@ -10,7 +10,7 @@
 | SHA-256 | `38816ac05890287dff474537fb4a8ab2d19af7cb2a532d2f1111c6f3538ca8cd` |
 | Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
 | Tests | **279 tests, 0 failures** |
-| Phone | Published; Pixel USB disconnected during install — use `/dl` |
+| Phone | **0.128.4 R8 installed on Pixel** (code 341); Nothing not connected |
 | Desktop | **0.128.4 installed** at `~/.local/opt/baki` |
 
 ### Changed
