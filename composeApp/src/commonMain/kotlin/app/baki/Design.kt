@@ -126,7 +126,7 @@ fun m3eGroupShape(index: Int, count: Int): RoundedCornerShape = GroupTokens.item
 /** Shared section header + connected item container. Header aligns to the group edge. */
 @Composable
 fun ConnectedGroup(
-    header: String,
+    header: String? = null,
     modifier: Modifier = Modifier,
     itemSpacing: Dp = GroupTokens.DefaultGap,
     headerSubtext: String? = null,
@@ -135,30 +135,32 @@ fun ConnectedGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = Space.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    header,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                if (headerSubtext != null) {
+        if (header != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        headerSubtext,
+                        header,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    if (headerSubtext != null) {
+                        Text(
+                            headerSubtext,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+                if (trailingHeaderText != null) {
+                    Text(
+                        trailingHeaderText,
+                        color = trailingHeaderColor,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
-            }
-            if (trailingHeaderText != null) {
-                Text(
-                    trailingHeaderText,
-                    color = trailingHeaderColor,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                )
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(itemSpacing), content = content)

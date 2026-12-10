@@ -177,10 +177,8 @@ fun PlanScreen(
                     // Empty state lives in the footer action; keep the card short.
                 } else {
                     val stackGoal = LocalDensity.current.fontScale >= 1.3f
+                    ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
                     goals.forEachIndexed { idx, g ->
-                        if (idx > 0) {
-                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
-                        }
                         val target = g.targetCents.coerceAtLeast(1L)
                         val frac = (g.savedCents.toDouble() / target.toDouble()).toFloat().coerceIn(0f, 1f)
                         val barFrac by animateFloatAsState(
@@ -197,12 +195,16 @@ fun PlanScreen(
                             shiftsLeft > 0 -> "~$shiftsLeft shifts left · RM ${rm(g.perShiftCents)}/shift"
                             else -> "RM ${rm(remaining)} to go"
                         }
+                        Surface(
+                            shape = GroupTokens.itemShape(idx, goals.size),
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
                                 .clickable { editingGoal = g }
-                                .padding(vertical = Space.s),
+                                .padding(horizontal = Space.m, vertical = Space.m),
                         ) {
                             if (stackGoal) {
                                 Text(g.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
@@ -242,6 +244,8 @@ fun PlanScreen(
                                 }
                             }
                         }
+                    }
+                    }
                     }
                     Spacer(Modifier.height(Space.xs))
                 }
@@ -300,13 +304,18 @@ fun PlanScreen(
                         )
                         Spacer(Modifier.height(Space.s))
                     }
+                    ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
                     bills.forEachIndexed { idx, bill ->
-                        if (idx > 0) HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
                         val period = Bills.periodOf(bill, month)
                         val payment = Bills.payment(store, bill, period)
                         val isPaid = payment != null
+                        Surface(
+                            shape = GroupTokens.itemShape(idx, bills.size),
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = Space.s),
+                            Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -336,6 +345,8 @@ fun PlanScreen(
                                 ) { Text("Pay", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
                             }
                         }
+                        }
+                    }
                     }
                 }
                 Spacer(Modifier.height(Space.xs))
