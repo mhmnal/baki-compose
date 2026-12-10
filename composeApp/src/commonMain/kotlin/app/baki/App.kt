@@ -161,6 +161,11 @@ fun App(initialRepo: BakiRepo? = null) {
         reducedMotion = repo.config.reducedMotion,
     ) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            AtmosphereBackdrop(
+                active = repo.config.atmosphere && !repo.config.highContrast,
+                dark = LocalBakiDark.current,
+                modifier = Modifier.fillMaxSize(),
+            )
             if (Caps.isDesktop && !PhonePreview.active) {
                 // Desktop is a separate read-only review surface, not a stretched phone.
                 DeskApp(repo)
@@ -360,16 +365,19 @@ private fun AppContent(repo: BakiRepo) {
         Box(Modifier.fillMaxSize()) {
 
     Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().background(scheme.surface)) {}
-    // The system status bar is transparent under edge-to-edge. Paint its inset with the
-    // same surface as the app bar so the two never split into different bands.
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-            .align(Alignment.TopCenter)
-            .background(scheme.surface),
-    )
+    val atmosphereActive = repo.config.atmosphere && !repo.config.highContrast
+    if (!atmosphereActive) {
+        Box(Modifier.fillMaxSize().background(scheme.surface)) {}
+        // The system status bar is transparent under edge-to-edge. Paint its inset with the
+        // same surface as the app bar so the two never split into different bands.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                .align(Alignment.TopCenter)
+                .background(scheme.surface),
+        )
+    }
     Scaffold(
         containerColor = Color.Transparent,
         snackbarHost = {
@@ -3636,6 +3644,14 @@ private fun MoreScreen(
             sub = if (repo.config.highContrast) "stronger text and outlines" else "standard contrast",
             checked = repo.config.highContrast,
         ) { repo.setHighContrast(it) }
+        if (!Caps.isDesktop) {
+            Spacer(Modifier.height(Space.s))
+            SwitchRow(
+                title = "Wallpaper atmosphere",
+                sub = if (repo.config.atmosphere) "current wallpaper behind the app" else "off — opaque background",
+                checked = repo.config.atmosphere,
+            ) { repo.setAtmosphere(it) }
+        }
         Spacer(Modifier.height(Space.l))
         SectionTitle("MOTION")
         Spacer(Modifier.height(Space.s))

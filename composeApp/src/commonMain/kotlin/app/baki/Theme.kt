@@ -56,6 +56,9 @@ val LocalReducedMotion = staticCompositionLocalOf { false }
 /** True when the active scheme came from the Android wallpaper Dynamic Color. */
 val LocalBakiDynamicColor = staticCompositionLocalOf { false }
 
+/** Resolved light/dark state for atmospheric layers. */
+val LocalBakiDark = staticCompositionLocalOf { true }
+
 /** Test/preview seam: substitutes a deterministic ColorScheme for platform Dynamic Color. */
 val LocalBakiDynamicSchemeOverride = staticCompositionLocalOf<ColorScheme?> { null }
 
@@ -250,6 +253,7 @@ fun BakiTheme(
         LocalBakiMono provides mono,
         LocalBakiBoard provides board,
         LocalBakiDynamicColor provides (dynamicScheme != null),
+        LocalBakiDark provides dark,
     ) {
     MaterialTheme(
         colorScheme = scheme,

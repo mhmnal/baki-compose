@@ -146,6 +146,8 @@ actual object PlatformEffects {
 
     actual fun printStatement(html: String) {}
 
+    actual fun requestAtmosphereAccess() = MainActivity.requestAtmosphereAccess()
+
     actual fun notice(text: String) {
         val ctx = AppCtx.ctx ?: return
         runCatching {

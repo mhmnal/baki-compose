@@ -23,6 +23,8 @@ data class ClientConfig(
     val highContrast: Boolean = false,
     /** Use Android 12+ Material You wallpaper palette instead of Braun Chalk & Carbon. */
     val dynamicColor: Boolean = false,
+    /** Opt-in: blurred current wallpaper behind the app. Android media permission required. */
+    val atmosphere: Boolean = false,
     /** Opt-in: upload sealed traces so the desk can review them. Off by default. */
     val syncRoutes: Boolean = false,
     /** Shared passphrase for the sealed traces; blank disables route sync entirely. */

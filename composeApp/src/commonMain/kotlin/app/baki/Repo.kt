@@ -1644,6 +1644,14 @@ class BakiRepo(
         PlatformEffects.tapFeedback()
     }
 
+    fun setAtmosphere(on: Boolean) {
+        config = config.copy(atmosphere = on)
+        persistConfig(config)
+        if (on) PlatformEffects.requestAtmosphereAccess()
+        ActionFeedback.show(if (on) "Wallpaper atmosphere on" else "Wallpaper atmosphere off")
+        PlatformEffects.tapFeedback()
+    }
+
     fun setEdition(id: String) {
         val clean = BakiEdition.from(id).id
         config = config.copy(edition = clean)

@@ -47,6 +47,8 @@ expect object PlatformEffects {
     fun devToolsEnabled(): Boolean
     /** Desktop-only: launch the isolated interactive phone preview process. */
     fun openPhonePreview()
+    /** Ask for the media permission needed to read the current wallpaper bitmap. */
+    fun requestAtmosphereAccess()
     /** Short, non-blocking feedback (a Toast on Android, a log line on desktop). */
     fun notice(text: String)
 }

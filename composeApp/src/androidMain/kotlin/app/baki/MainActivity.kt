@@ -30,9 +30,17 @@ class MainActivity : ComponentActivity() {
         fun requestLiveNotificationPermission() {
             current?.get()?.requestNotificationPermission()
         }
+
+        /** Ask for media access so Atmosphere can read the current wallpaper once. */
+        fun requestAtmosphereAccess() {
+            current?.get()?.requestAtmospherePermission()
+        }
     }
 
     private var notificationRequested = false
+    private val askAtmosphere = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        app.baki.AtmosphereRefresh.version++
+    }
     private val askNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -55,6 +63,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             App()
+        }
+    }
+
+    private fun requestAtmospherePermission() {
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            app.baki.AtmosphereRefresh.version++
+        } else {
+            askAtmosphere.launch(permission)
         }
     }
 

@@ -57,6 +57,8 @@ actual object PlatformEffects {
         }.onFailure { println("[scheme] could not open phone preview: ${it.message}") }
     }
 
+    actual fun requestAtmosphereAccess() {}
+
     actual fun notice(text: String) {
         println("[scheme] $text")
     }
