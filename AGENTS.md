@@ -93,6 +93,30 @@ user can switch it on or off.
     Neon handoff**, but must not originate a new feature, screen or visual redesign
     unless the Gemini quota override is active.
 
+## Temporary device-test exception — 2026-12-10
+
+For `feat/pixel-native-color-fidelity` only, until this section is removed:
+
+Neon **may**:
+
+- build unminified test APKs with
+  `./scripts/gradle-capped.sh :composeApp:assembleRelease -PbakiMinify=false`
+- sign those test APKs with the local release keystore **for local test installs only**
+- install them on the Pixel 8a or Nothing Phone with `adb install -r`
+- capture screenshots and logcat
+- run the full desktop test suite
+
+Neon **must not**:
+
+- run R8 or `release-and-publish.sh`
+- publish or distribute any build
+- bump `baki.version` or `baki.versionCode`
+- push `master` or `handoff/0.94-seal`
+- edit `STATUS.md`, `AGENTS.md`, `DESIGN_LAW.md` or `HANDOFF.md`
+- claim the branch is release-ready without device evidence
+
+DeepSeek/dsh remains the release owner. Remove this exception when the experiment ends.
+
 ## Build safety — critical
 
 A plain R8 `assembleRelease` once reached **8.6 GB RSS** and the global OOM killer terminated the
