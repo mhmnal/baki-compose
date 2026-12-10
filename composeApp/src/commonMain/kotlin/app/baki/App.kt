@@ -409,7 +409,7 @@ private fun AppContent(repo: BakiRepo) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(scheme.surface)
+                    .background(if (atmosphereActive) Color.Transparent else scheme.surface)
                     .layerBackdrop(navBackdrop),
             ) {
             AnimatedContent(

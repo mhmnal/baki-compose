@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var notificationRequested = false
-    private val askAtmosphere = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    private val askAtmosphere = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         app.baki.AtmosphereRefresh.version++
     }
     private val askNotifications =
@@ -69,11 +69,13 @@ class MainActivity : ComponentActivity() {
     private fun requestAtmospherePermission() {
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
         else Manifest.permission.READ_EXTERNAL_STORAGE
-        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
-            app.baki.AtmosphereRefresh.version++
-        } else {
-            askAtmosphere.launch(permission)
+        val legacy = Manifest.permission.READ_EXTERNAL_STORAGE
+        val missing = buildList {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, permission) != PackageManager.PERMISSION_GRANTED) add(permission)
+            if (ContextCompat.checkSelfPermission(this@MainActivity, legacy) != PackageManager.PERMISSION_GRANTED) add(legacy)
         }
+        if (missing.isEmpty()) app.baki.AtmosphereRefresh.version++
+        else askAtmosphere.launch(missing.toTypedArray())
     }
 
     override fun onDestroy() {
