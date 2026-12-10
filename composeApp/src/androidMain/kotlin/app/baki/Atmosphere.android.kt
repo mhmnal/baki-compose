@@ -87,9 +87,14 @@ internal actual fun AtmosphereBackdrop(
             runCatching { context.getColor(android.R.color.system_accent1_500) }
                 .getOrDefault(android.graphics.Color.TRANSPARENT)
         )
+        val wallpaperDeep = Color(
+            runCatching {
+                context.getColor(if (dark) android.R.color.system_accent1_900 else android.R.color.system_accent1_50)
+            }.getOrDefault(android.graphics.Color.TRANSPARENT)
+        )
         Box(
             Modifier.fillMaxSize().background(
-                if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f),
+                if (dynamic && dark) wallpaperDeep.copy(alpha = 0.58f) else if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f),
             ),
         )
         if (dynamic) {
@@ -97,9 +102,9 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize().background(
                     Brush.linearGradient(
                         listOf(
-                            wallpaperTint.copy(alpha = if (dark) 0.54f else 0.34f),
-                            wallpaperAccent.copy(alpha = if (dark) 0.20f else 0.12f),
-                            wallpaperTint.copy(alpha = if (dark) 0.34f else 0.20f),
+                            wallpaperTint.copy(alpha = if (dark) 0.48f else 0.28f),
+                            wallpaperAccent.copy(alpha = if (dark) 0.26f else 0.12f),
+                            wallpaperDeep.copy(alpha = if (dark) 0.50f else 0.22f),
                         ),
                     ),
                 ),
