@@ -28,6 +28,12 @@ import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import baki_compose.composeapp.generated.resources.Res
@@ -148,6 +154,8 @@ val ActionMoat = 6.dp
 
 /** Square icon stamp for instruments and navigation, never for actions. */
 val InstrumentStampShape = RoundedCornerShape(12.dp)
+/** QS-style squircle inside connected receipt rows. */
+val IconWellShape = RoundedCornerShape(12.dp)
 
 /** The one empty state: an open ruled blank with one stamp. */
 @Composable
@@ -421,4 +429,24 @@ fun BraunGaugeBar(
             drawRect(color = color, size = androidx.compose.ui.geometry.Size(size.width * p, size.height))
         }
     }
+}
+
+
+/** A 1 dp top-edge rim, drawn inside the already clipped card bounds. */
+fun Modifier.qsInnerRimLight(
+    cornerRadius: Dp = 28.dp,
+    highlightAlpha: Float = 0.14f,
+    midAlpha: Float = 0.03f,
+): Modifier = drawWithContent {
+    drawContent()
+    val stroke = 1.dp.toPx()
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = highlightAlpha),
+            0.35f to Color.White.copy(alpha = midAlpha),
+            1.0f to Color.Transparent,
+        ),
+        cornerRadius = CornerRadius(cornerRadius.toPx()),
+        style = Stroke(width = stroke),
+    )
 }

@@ -759,7 +759,7 @@ fun RowCardIcon(
         Row(
             Modifier.fillMaxWidth()
                 .then(
-                    Modifier.clip(rowShape).background(if (receipt) scheme.surface else scheme.surfaceContainerLow)
+                    Modifier.clip(rowShape).background(if (receipt) scheme.surfaceContainerHigh else scheme.surfaceContainerLow)
                 )
                 .then(
                     if (editable) Modifier.pointerInput(title) {
@@ -774,7 +774,7 @@ fun RowCardIcon(
             Box(
                 Modifier
                     .size(if (compact) 28.dp else 36.dp)
-                    .clip(if (receipt) ReceiptCorner else CircleShape)
+                    .clip(if (receipt) IconWellShape else CircleShape)
                     .background(tint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (compact) 16.dp else IconSize.inline)) }

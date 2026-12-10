@@ -1087,7 +1087,7 @@ fun Header(
     val status = repo.status
     val scope = rememberCoroutineScope()
     val ink = when (status) {
-        "synced" -> MaterialTheme.colorScheme.tertiary
+        "synced" -> MaterialTheme.colorScheme.onSurfaceVariant
         "offline" -> MaterialTheme.colorScheme.onSurfaceVariant
         "cached" -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
@@ -1495,7 +1495,7 @@ fun RowCard(
             Modifier.fillMaxWidth()
                 .then(
                     Modifier.clip(rowShape).background(
-                        if (receipt) scheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
+                        if (receipt) scheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
                     )
                 )
                 .then(
@@ -1522,7 +1522,7 @@ fun RowCard(
                 Box(
                     Modifier
                         .size(if (compact) 28.dp else 34.dp)
-                        .clip(if (receipt) ReceiptCorner else InstrumentStampShape)
+                        .clip(if (receipt) IconWellShape else InstrumentStampShape)
                         .background(scheme.primaryContainer.copy(alpha = 0.75f)),
                     contentAlignment = Alignment.Center,
                 ) { Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(if (compact) 16.dp else IconSize.inline)) }
@@ -2450,7 +2450,7 @@ internal fun ReceiptHeader(title: String, trailing: String) {
         Column(Modifier.fillMaxWidth()) {
             Text(
                 title,
-                color = scheme.primary,
+                color = scheme.onSurfaceVariant,
                 fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.1.sp,
                 style = titleStyle,
@@ -2462,7 +2462,7 @@ internal fun ReceiptHeader(title: String, trailing: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
-                color = scheme.primary,
+                color = scheme.onSurfaceVariant,
                 fontFamily = LocalBakiMono.current,
                 letterSpacing = 1.1.sp,
                 style = titleStyle,

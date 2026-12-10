@@ -227,7 +227,7 @@ fun BakiCoverBoard(
         ink = scheme.onPrimaryContainer,
         edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
     )
-    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.primaryContainer)) {
+    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.primaryContainer).qsInnerRimLight()) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }
