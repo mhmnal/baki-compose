@@ -1432,9 +1432,10 @@ fun RowCard(
     onAction: (() -> Unit)? = null,
     receipt: Boolean = false,
     compact: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val rowShape = if (receipt) ReceiptCorner else InstrumentShape
+    val rowShape = shape ?: if (receipt) ReceiptCorner else InstrumentShape
     val ink = if (amountTint == Color.Unspecified) scheme.onSurface else amountTint
     val dot = if (dotTint == Color.Unspecified) ink else dotTint
     val gestureScope = rememberCoroutineScope()
@@ -2509,10 +2510,10 @@ private fun SpendDayReceipt(
                         onDelete = requestDelete,
                         receipt = true,
                         compact = compactRows,
+                        shape = m3eGroupShape(index, entries.size),
                     )
                 }
             }
-            if (index != entries.lastIndex) ReceiptRule()
         }
     }
 }
@@ -2560,10 +2561,10 @@ private fun ShiftWeekReceipt(
                         onLongPress = { onEditShift(sh) },
                         onDelete = requestDelete,
                         receipt = true,
+                        shape = m3eGroupShape(index, rows.size),
                     )
                 }
             }
-            if (index != rows.lastIndex) ReceiptRule()
         }
     }
 }

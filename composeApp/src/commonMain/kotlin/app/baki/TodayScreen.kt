@@ -654,7 +654,6 @@ private fun DayReceipt(
                     compact = compactRows,
                 )
             }
-            if (index != shifts.lastIndex || entries.isNotEmpty()) ReceiptRule()
         }
         entries.forEachIndexed { index, e ->
             key(e.id) {
@@ -674,10 +673,10 @@ private fun DayReceipt(
                     onEdit = { onEditEntry(e) },
                     onDelete = requestDelete,
                     compact = compactRows,
+                    shape = m3eGroupShape(shifts.size + index, shifts.size + entries.size),
                     )
                 }
             }
-            if (index != entries.lastIndex) ReceiptRule()
         }
     }
 }
@@ -695,9 +694,10 @@ fun RowCardIcon(
     onEdit: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
     compact: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val rowShape = if (receipt) ReceiptCorner else MaterialTheme.shapes.large
+    val rowShape = shape ?: if (receipt) ReceiptCorner else MaterialTheme.shapes.large
     val gestureScope = rememberCoroutineScope()
     var acted by remember { mutableStateOf(false) }
 
