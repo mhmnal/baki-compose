@@ -25,7 +25,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,20 +67,28 @@ internal actual fun AtmosphereBackdrop(
             bitmap = bitmap,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (Build.VERSION.SDK_INT >= 31) {
+                Modifier.fillMaxSize().blur(48.dp, BlurredEdgeTreatment.Unbounded)
+            } else {
+                Modifier.fillMaxSize()
+            },
         )
+        val tint = MaterialTheme.colorScheme.primary
         Box(
             Modifier.fillMaxSize().background(
-                if (dark) Color.Black.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.52f),
+                if (dark) Color.Black.copy(alpha = 0.59f) else Color.White.copy(alpha = 0.58f),
             ),
+        )
+        Box(
+            Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.10f else 0.06f)),
         )
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     listOf(
-                        if (dark) Color(0xFF0A1018).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.10f),
+                        if (dark) Color(0xFF07111D).copy(alpha = 0.26f) else Color.White.copy(alpha = 0.12f),
                         Color.Transparent,
-                        if (dark) Color(0xFF05070B).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.16f),
+                        if (dark) Color(0xFF05070B).copy(alpha = 0.32f) else Color.White.copy(alpha = 0.18f),
                     ),
                 ),
             ),
@@ -94,19 +106,28 @@ private fun loadWallpaperAtmosphere(context: Context): ImageBitmap? {
     if (!hasMediaPermission(context)) return null
     return try {
         val drawable = WallpaperManager.getInstance(context).getDrawable() ?: return null
-        val width = 360
+        val width = if (Build.VERSION.SDK_INT >= 31) {
+            drawable.intrinsicWidth.coerceIn(480, 720)
+        } else {
+            360
+        }
         val height = (width * drawable.intrinsicHeight.toFloat() / drawable.intrinsicWidth.coerceAtLeast(1))
-            .toInt().coerceIn(640, 900)
+            .toInt().coerceIn(if (Build.VERSION.SDK_INT >= 31) 960 else 640, if (Build.VERSION.SDK_INT >= 31) 1600 else 900)
         val sharp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sharp)
         drawable.setBounds(0, 0, width, height)
         drawable.draw(canvas)
-        // Deliberate downsample/upscale: a cached soft blur without per-frame GPU cost.
-        val tiny = Bitmap.createScaledBitmap(sharp, 90, (90 * height / width).coerceAtLeast(160), true)
-        val soft = Bitmap.createScaledBitmap(tiny, width, height, true)
-        sharp.recycle()
-        tiny.recycle()
-        soft.asImageBitmap()
+        if (Build.VERSION.SDK_INT >= 31) {
+            // API 31+: one cached image, Gaussian blur applied by the render layer.
+            sharp.asImageBitmap()
+        } else {
+            // API 24–30 fallback: downsample/upscale is cheaper than a software Gaussian.
+            val tiny = Bitmap.createScaledBitmap(sharp, 90, (90 * height / width).coerceAtLeast(160), true)
+            val soft = Bitmap.createScaledBitmap(tiny, width, height, true)
+            sharp.recycle()
+            tiny.recycle()
+            soft.asImageBitmap()
+        }
     } catch (t: Throwable) {
         Log.e("BakiAtmosphere", "wallpaper unavailable: ${t.javaClass.simpleName}", t)
         null
