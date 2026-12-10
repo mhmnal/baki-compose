@@ -39,33 +39,38 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
             "theme_customization_overlay_packages",
         )
     }.getOrDefault("?")
-    // Pixel style weights. Primary stays the identity; surface tint is deliberately low.
-    // Bold is multicolor: blue primary + green tertiary, never all-green.
-    val styleWeight = when {
-        style.contains("VIBRANT") -> 0.14f
-        style.contains("EXPRESSIVE") -> 0.10f
-        style.contains("TONAL_SPOT") -> 0.06f
-        style.contains("MONOCHROMATIC") -> 0.02f
-        else -> 0.06f
+    // Pixel labels map to system theme styles. Bold is color-coded, not restrained.
+    val isBold = style.contains("EXPRESSIVE")
+    val isBright = style.contains("VIBRANT")
+    val isSoft = style.contains("TONAL_SPOT") || style.contains("SPRITZ")
+    val accent = if (isBold) a3 else a1
+    val accentContainer = if (isBold) a3Container else a1Container
+    val accentOnContainer = if (isBold) a3OnContainer else a1OnContainer
+    // Bold cards visibly carry the green; Bright cards carry blue; Soft stays lighter.
+    val surfaceWeight = when {
+        isBold -> 0.52f
+        isBright -> 0.38f
+        isSoft -> 0.18f
+        else -> 0.05f
     }
-    // Ordered by visual weight: hero/primary first, low surfaces last.
     val surfaceWeights = floatArrayOf(
-        styleWeight * 0.60f, // surfaceContainerLowest
-        styleWeight * 0.80f, // surfaceContainerLow
-        styleWeight * 1.00f, // surfaceContainer
-        styleWeight * 1.20f, // surfaceContainerHigh
-        styleWeight * 1.40f, // surfaceContainerHighest
+        surfaceWeight * 0.60f,
+        surfaceWeight * 0.80f,
+        surfaceWeight * 1.00f,
+        surfaceWeight * 1.20f,
+        surfaceWeight * 1.40f,
     )
     fun mix(base: androidx.compose.ui.graphics.Color, weight: Float) =
-        androidx.compose.ui.graphics.lerp(base, a1Container, weight)
+        androidx.compose.ui.graphics.lerp(base, accentContainer, weight.coerceAtMost(0.72f))
     val scheme = base.copy(
-        primary = a1,
-        onPrimary = a1OnContainer,
-        primaryContainer = a1Container,
-        onPrimaryContainer = a1OnContainer,
-        secondary = a2,
-        secondaryContainer = a2Container,
-        onSecondaryContainer = a2OnContainer,
+        // Bold keeps a blue secondary so the palette stays multicolor, not monochrome green.
+        primary = accent,
+        onPrimary = accentOnContainer,
+        primaryContainer = accentContainer,
+        onPrimaryContainer = accentOnContainer,
+        secondary = if (isBold) a1 else a2,
+        secondaryContainer = if (isBold) a1Container else a2Container,
+        onSecondaryContainer = if (isBold) a1OnContainer else a2OnContainer,
         tertiary = a3,
         tertiaryContainer = a3Container,
         onTertiaryContainer = a3OnContainer,
