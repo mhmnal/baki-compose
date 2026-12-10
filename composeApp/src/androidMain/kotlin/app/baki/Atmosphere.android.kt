@@ -96,7 +96,7 @@ internal actual fun AtmosphereBackdrop(
         )
         Box(
             Modifier.fillMaxSize().background(
-                if (dynamic && dark) wallpaperDeep.copy(alpha = 0.62f) else if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f),
+                if (dynamic && dark) wallpaperDeep.copy(alpha = 0.82f) else if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f),
             ),
         )
         if (dynamic) {
@@ -104,9 +104,9 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize().background(
                     Brush.linearGradient(
                         listOf(
-                            wallpaperTint.copy(alpha = if (dark) 0.20f else 0.28f),
+                            wallpaperTint.copy(alpha = if (dark) 0.22f else 0.28f),
                             wallpaperAccent.copy(alpha = if (dark) 0.08f else 0.12f),
-                            wallpaperDeep.copy(alpha = if (dark) 0.28f else 0.22f),
+                            wallpaperDeep.copy(alpha = if (dark) 0.40f else 0.22f),
                         ),
                     ),
                 ),
@@ -123,9 +123,9 @@ internal actual fun AtmosphereBackdrop(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     listOf(
-                        if (dark) Color(0xFF07111D).copy(alpha = 0.48f) else Color.White.copy(alpha = 0.68f),
+                        if (dark) Color(0xFF07111D).copy(alpha = 0.52f) else Color.White.copy(alpha = 0.68f),
                         Color.Transparent,
-                        if (dark) wallpaperAccent.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.16f),
+                        if (dark) wallpaperAccent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.16f),
                     ),
                 ),
             ),
