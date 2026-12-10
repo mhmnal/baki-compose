@@ -40,31 +40,27 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
         )
     }.getOrDefault("?")
     // Pixel styles mapped against Pixel 8a Android 17 widgets:
-    // Bold (EXPRESSIVE) = sage-green containers (accent2_800) + sky-blue foreground (accent1_200)
-    // Bright (VIBRANT)  = royal navy containers (accent1_800) + sky-blue foreground (accent1_100)
-    // Soft (TONAL_SPOT / SPRITZ) = blue-slate containers (neutral2_800)
+    // Bold (EXPRESSIVE)          = sage-green containers (accent2_800 = #20352A) + accent1_100 (#DBE3F5)
+    // Bright (VIBRANT)           = royal navy containers (accent1_800 = #003060) + accent1_100 (#DAE2FF)
+    // Soft (TONAL_SPOT / SPRITZ) = blue-slate containers (accent2_800, matching #273141) + accent1_100 (#E2E2E7)
     val isBold = style.contains("EXPRESSIVE")
     val isBright = style.contains("VIBRANT")
     val a1Sky = role(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
     val a1InkOnSky = role(if (dark) android.R.color.system_accent1_900 else android.R.color.system_accent1_50)
     val solid = role(
         when {
-            dark && isBold -> android.R.color.system_accent2_800
             dark && isBright -> android.R.color.system_accent1_800
-            dark -> android.R.color.system_neutral2_800
-            isBold -> android.R.color.system_accent2_100
+            dark -> android.R.color.system_accent2_800
             isBright -> android.R.color.system_accent1_100
-            else -> android.R.color.system_neutral2_100
+            else -> android.R.color.system_accent2_100
         }
     )
     val solidHigh = role(
         when {
-            dark && isBold -> android.R.color.system_accent2_700
             dark && isBright -> android.R.color.system_accent1_700
-            dark -> android.R.color.system_neutral2_700
-            isBold -> android.R.color.system_accent2_200
+            dark -> android.R.color.system_accent2_700
             isBright -> android.R.color.system_accent1_200
-            else -> android.R.color.system_neutral2_200
+            else -> android.R.color.system_accent2_200
         }
     )
     val scheme = base.copy(
