@@ -118,9 +118,11 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
         weighted.name != "accent3" -> a3
         else -> a2
     }
+    fun tinted(base: androidx.compose.ui.graphics.Color, weight: Float) =
+        androidx.compose.ui.graphics.lerp(base, weighted.container, weight)
     val scheme = base.copy(
         primary = weighted.base,
-        onPrimary = weighted.on,
+        onPrimary = weighted.onContainer,
         primaryContainer = weighted.container,
         onPrimaryContainer = weighted.onContainer,
         secondary = secondaryFamily.base,
@@ -129,11 +131,13 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
         tertiary = tertiaryFamily.base,
         tertiaryContainer = tertiaryFamily.container,
         onTertiaryContainer = tertiaryFamily.onContainer,
-        surfaceContainerLowest = weighted.container,
-        surfaceContainerLow = weighted.container,
-        surfaceContainer = weighted.container,
-        surfaceContainerHigh = weighted.high,
-        surfaceContainerHighest = weighted.high,
+        // M3E hierarchy: only the hero is fully tinted; cards are tonally related, not identical.
+        surfaceContainerLowest = tinted(base.surfaceContainerLowest, 0.10f),
+        surfaceContainerLow = tinted(base.surfaceContainerLow, 0.18f),
+        surfaceContainer = tinted(base.surfaceContainer, 0.24f),
+        surfaceContainerHigh = tinted(base.surfaceContainerHigh, 0.30f),
+        surfaceContainerHighest = tinted(base.surfaceContainerHighest, 0.36f),
+        onSurfaceVariant = base.onSurface.copy(alpha = 0.76f),
     )
     return scheme
 }
