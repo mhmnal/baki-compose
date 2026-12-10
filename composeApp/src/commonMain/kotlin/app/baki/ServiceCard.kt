@@ -138,7 +138,7 @@ fun ServiceTargetDialog(
     val cleanKm = km.trim().toIntOrNull()
     val validKm = km.isBlank() || (cleanKm != null && cleanKm > 0)
 
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = scheme.surfaceContainerLow,
         title = { BakiDialogHeader("Next service", "when the car needs attention", "⌁") },
@@ -204,7 +204,7 @@ fun ServiceBaselineDialog(
     val scheme = MaterialTheme.colorScheme
     var km by remember { mutableStateOf(initialKm?.toString() ?: "") }
     var date by remember { mutableStateOf(initialDate ?: todayIso()) }
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = scheme.surfaceContainerHigh,
         title = { BakiDialogHeader("Service baseline", "new car or odometer reset", "◎") },

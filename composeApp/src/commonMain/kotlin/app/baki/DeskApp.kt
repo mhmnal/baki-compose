@@ -281,7 +281,7 @@ fun DeskApp(repo: BakiRepo) {
         }
 
         if (shortcutsOpen) {
-            AlertDialog(
+            BakiAlertDialog(
                 onDismissRequest = { shortcutsOpen = false },
                 title = { Text("Keyboard shortcuts", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
                 text = {

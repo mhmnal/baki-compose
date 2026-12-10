@@ -635,7 +635,7 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
             style = MaterialTheme.typography.bodySmall,
         )
         if (setAsideOpen) {
-            AlertDialog(
+            BakiAlertDialog(
                 onDismissRequest = { setAsideOpen = false },
                 title = { Text("Weekly set-aside") },
                 text = {
@@ -671,7 +671,7 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
         }
         if (allocateConfirm) {
             val amount = minOf(statementWeeklyCents, allocationCapacity)
-            androidx.compose.material3.AlertDialog(
+            BakiAlertDialog(
                 onDismissRequest = { allocateConfirm = false },
                 title = { Text("Allocate statement payout?") },
                 text = {

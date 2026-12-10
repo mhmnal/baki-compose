@@ -37,8 +37,8 @@ import kotlin.math.sin
 /**
  * Standard Material 3 modal bottom sheet.
  *
- * The sheet owns the scrim, drag handle, 28dp shape and dismiss gesture. The app deliberately
- * does not blur the content behind it: MD3 uses a standard scrim and tonal container instead.
+ * The sheet owns the scrim, drag handle, 28dp shape and dismiss gesture. It uses a tonal-glass
+ * container so the already-blurred atmosphere remains perceptible without sacrificing text contrast.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,11 +59,12 @@ fun BakiSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
         shape = MaterialTheme.shapes.medium.copy(
             bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp),
             bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp),
         ),
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.34f),
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)) },
         tonalElevation = 0.dp,
     ) {

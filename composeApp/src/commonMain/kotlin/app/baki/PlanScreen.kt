@@ -455,7 +455,7 @@ private fun GoalDialog(
     var savedText by remember(initial) { mutableStateOf(initial?.let { rm(it.savedCents) } ?: "0.00") }
     var perShiftText by remember(initial) { mutableStateOf(initial?.let { rm(it.perShiftCents) } ?: "30.00") }
 
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "New savings goal" else "Edit goal") },
         text = {
@@ -525,7 +525,7 @@ private fun CashAnchorDialog(
     val scheme = MaterialTheme.colorScheme
     var amountText by remember(anchoredCashCents) { mutableStateOf(rm(anchoredCashCents)) }
 
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sync real cash") },
         text = {
@@ -589,7 +589,7 @@ private fun SettleBillDialog(
         Bills.unlinkedExpensesInPeriod(store, bill, period).take(5)
     }
 
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settle ${bill.name}") },
         text = {

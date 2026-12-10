@@ -2818,7 +2818,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
     }
 
     restoreSummary?.let { summary ->
-        androidx.compose.material3.AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { restoreSummary = null; pendingRestore = null },
             title = { Text("Restore this backup?") },
             text = {

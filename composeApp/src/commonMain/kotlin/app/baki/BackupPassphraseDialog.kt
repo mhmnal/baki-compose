@@ -26,7 +26,7 @@ fun BackupPassphraseDialog(
 ) {
     var passphrase by remember { mutableStateOf("") }
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = scheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.extraLarge,

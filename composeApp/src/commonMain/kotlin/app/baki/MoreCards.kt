@@ -202,7 +202,7 @@ fun CategoriesCard(repo: BakiRepo, editable: Boolean = true) {
     }
 
     renaming?.let { cat ->
-        AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { renaming = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { BakiDialogHeader("Rename category", "keep the label personal", "A") },
@@ -228,7 +228,7 @@ fun CategoriesCard(repo: BakiRepo, editable: Boolean = true) {
     }
 
     if (adding) {
-        AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { adding = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { BakiDialogHeader("New category", "make it yours", "+") },

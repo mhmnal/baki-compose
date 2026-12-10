@@ -849,7 +849,7 @@ private fun AppContent(repo: BakiRepo) {
     }
 
     allocation?.let { (week, cents) ->
-        AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { allocation = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Allocate statement payout") },
@@ -3347,7 +3347,7 @@ private fun MoreScreen(
         }
             if (historyOpen) {
                 val rows = Bills.history(repo.store)
-                AlertDialog(
+                BakiAlertDialog(
                     onDismissRequest = { historyOpen = false },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     title = { BakiDialogHeader("Bill payments", "settle the month", "✓") },
@@ -3398,7 +3398,7 @@ private fun MoreScreen(
             }
             unlinkTarget?.let { (bill, period) ->
                 val link = Bills.payment(repo.store, bill, period)
-                AlertDialog(
+                BakiAlertDialog(
                     onDismissRequest = { unlinkTarget = null },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     title = { BakiDialogHeader("Unlink ${bill.name} · $period", "keep the ledger honest", "−") },
@@ -3438,7 +3438,7 @@ private fun MoreScreen(
             }
             linkTarget?.let { (bill, period) ->
                 val candidates = Bills.linkCandidates(repo.store, bill, period)
-                AlertDialog(
+                BakiAlertDialog(
                     onDismissRequest = { linkTarget = null },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     title = { BakiDialogHeader("Link ${bill.name} · $period", "attach a payment", "+") },
@@ -3958,7 +3958,7 @@ private fun MoreScreen(
     }
 
     StatementImportGate.queue.firstOrNull()?.let { conflict ->
-        AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { StatementImportGate.pop() },
             title = { Text("Replace week ${conflict.incoming.weekStart}?") },
             text = {
@@ -4032,7 +4032,7 @@ private fun MoreScreen(
     }
 
     restoreSummary?.let { summary ->
-        AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { restoreSummary = null; pendingRestore = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = MaterialTheme.shapes.extraLarge,
@@ -4081,7 +4081,7 @@ private fun MoreScreen(
     }
 
     if (confirmReset) {
-        AlertDialog(
+        BakiAlertDialog(
             onDismissRequest = { confirmReset = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
@@ -4893,7 +4893,7 @@ private fun EnvelopeMoveDialog(
     var to by remember { mutableStateOf(cats.getOrNull(1)?.first ?: "") }
     var amount by remember { mutableStateOf("") }
     val value = centsFromDigits(amount) / 100.0
-    AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.extraLarge,

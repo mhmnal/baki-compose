@@ -271,7 +271,7 @@ fun ManualOdometerDialog(
     val scheme = MaterialTheme.colorScheme
     var date by remember { mutableStateOf(todayIso()) }
     var km by remember { mutableStateOf("") }
-    androidx.compose.material3.AlertDialog(
+    BakiAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = scheme.surfaceContainerHigh,
         title = { BakiDialogHeader("Add odometer reading", "one anchor, no daily habit", "◎") },
