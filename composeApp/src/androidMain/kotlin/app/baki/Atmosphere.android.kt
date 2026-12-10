@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -62,25 +65,32 @@ internal actual fun AtmosphereBackdrop(
         AtmosphereFallback(dark, modifier)
         return
     }
+    val desaturate = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.58f) })
     Box(modifier) {
         Image(
             bitmap = bitmap,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            colorFilter = desaturate,
             modifier = if (Build.VERSION.SDK_INT >= 31) {
-                Modifier.fillMaxSize().blur(48.dp, BlurredEdgeTreatment.Unbounded)
+                Modifier.fillMaxSize().blur(56.dp, BlurredEdgeTreatment.Unbounded)
             } else {
                 Modifier.fillMaxSize()
             },
         )
-        val tint = MaterialTheme.colorScheme.primary
+        val primary = MaterialTheme.colorScheme.primary
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(primary.toArgb(), hsv)
+        hsv[1] = 0.95f
+        hsv[2] = if (dark) 0.30f else 0.82f
+        val tint = Color(android.graphics.Color.HSVToColor(hsv))
         Box(
             Modifier.fillMaxSize().background(
-                if (dark) Color.Black.copy(alpha = 0.53f) else Color.White.copy(alpha = 0.54f),
+                if (dark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.54f),
             ),
         )
         Box(
-            Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.20f else 0.14f)),
+            Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.72f else 0.12f)),
         )
         Box(
             Modifier.fillMaxSize().background(
