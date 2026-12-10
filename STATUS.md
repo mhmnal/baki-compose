@@ -1,6 +1,24 @@
 # Baki — current status
 
+## Release — 0.128.6 (2026-12-10)
+
+| | |
+|---|---|
+| Version | **0.128.6** |
+| versionCode | **343** |
+| APK | `dist/baki-compose-0.128.6.apk` · R8 · **8,061,809 bytes** |
+| SHA-256 | `52b9619b972fc9fc8004791c21a25276aa9c772cbbbd2038f60d846321025e2b` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.128.6 R8 installed on Pixel** (code 343); Nothing not connected |
+| Desktop | **0.128.6 installed** |
+
+### Fixed
+
+- ANR/crash after launch/scroll: route crypto and sync were running on the main dispatcher.
+- `BakiRepo.sync` and `pullRoutes` now run on `Dispatchers.Default`.
+
 ## Release — 0.128.5 (2026-12-10)
+
 
 | | |
 |---|---|
