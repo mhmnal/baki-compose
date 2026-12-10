@@ -76,19 +76,19 @@ internal actual fun AtmosphereBackdrop(
         val tint = MaterialTheme.colorScheme.primary
         Box(
             Modifier.fillMaxSize().background(
-                if (dark) Color.Black.copy(alpha = 0.59f) else Color.White.copy(alpha = 0.58f),
+                if (dark) Color.Black.copy(alpha = 0.53f) else Color.White.copy(alpha = 0.54f),
             ),
         )
         Box(
-            Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.10f else 0.06f)),
+            Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.20f else 0.14f)),
         )
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     listOf(
-                        if (dark) Color(0xFF07111D).copy(alpha = 0.26f) else Color.White.copy(alpha = 0.12f),
+                        if (dark) Color(0xFF07111D).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f),
                         Color.Transparent,
-                        if (dark) Color(0xFF05070B).copy(alpha = 0.32f) else Color.White.copy(alpha = 0.18f),
+                        if (dark) Color(0xFF05070B).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.16f),
                     ),
                 ),
             ),
