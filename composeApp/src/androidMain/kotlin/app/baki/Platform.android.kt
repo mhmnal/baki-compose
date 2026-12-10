@@ -67,16 +67,11 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
             else -> android.R.color.system_neutral2_200
         }
     )
-    val heroOnContainer = if (isBold) {
-        role(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_900)
-    } else {
-        a1OnContainer
-    }
     val scheme = base.copy(
         primary = a1Sky,
         onPrimary = a1InkOnSky,
         primaryContainer = solid,
-        onPrimaryContainer = heroOnContainer,
+        onPrimaryContainer = a1OnContainer,
         secondary = if (isBold) a1 else a2,
         secondaryContainer = if (isBold) a1Container else a2Container,
         onSecondaryContainer = if (isBold) a1OnContainer else a2OnContainer,
