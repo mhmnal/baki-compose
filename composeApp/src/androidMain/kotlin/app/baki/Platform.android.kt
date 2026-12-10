@@ -39,31 +39,41 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
             "theme_customization_overlay_packages",
         )
     }.getOrDefault("?")
-    // Pixel's Expressive/Bold widgets use accent3; TonalSpot/Bright uses accent1.
-    val useTertiary = style.contains("EXPRESSIVE")
-    val accent = if (useTertiary) a3 else a1
-    val accentContainer = if (useTertiary) a3Container else a1Container
-    val accentOnContainer = if (useTertiary) a3OnContainer else a1OnContainer
-    fun mix(base: androidx.compose.ui.graphics.Color) = androidx.compose.ui.graphics.lerp(
-        base,
-        accentContainer,
-        if (dark) 0.22f else 0.10f,
+    // Pixel style weights. Primary stays the identity; surface tint is deliberately low.
+    // Bold is multicolor: blue primary + green tertiary, never all-green.
+    val styleWeight = when {
+        style.contains("VIBRANT") -> 0.14f
+        style.contains("EXPRESSIVE") -> 0.10f
+        style.contains("TONAL_SPOT") -> 0.06f
+        style.contains("MONOCHROMATIC") -> 0.02f
+        else -> 0.06f
+    }
+    // Ordered by visual weight: hero/primary first, low surfaces last.
+    val surfaceWeights = floatArrayOf(
+        styleWeight * 0.60f, // surfaceContainerLowest
+        styleWeight * 0.80f, // surfaceContainerLow
+        styleWeight * 1.00f, // surfaceContainer
+        styleWeight * 1.20f, // surfaceContainerHigh
+        styleWeight * 1.40f, // surfaceContainerHighest
     )
+    fun mix(base: androidx.compose.ui.graphics.Color, weight: Float) =
+        androidx.compose.ui.graphics.lerp(base, a1Container, weight)
     val scheme = base.copy(
-        primary = accent,
-        onPrimary = accentOnContainer,
-        primaryContainer = accentContainer,
-        onPrimaryContainer = accentOnContainer,
+        primary = a1,
+        onPrimary = a1OnContainer,
+        primaryContainer = a1Container,
+        onPrimaryContainer = a1OnContainer,
         secondary = a2,
         secondaryContainer = a2Container,
         onSecondaryContainer = a2OnContainer,
         tertiary = a3,
         tertiaryContainer = a3Container,
         onTertiaryContainer = a3OnContainer,
-        surfaceContainerLow = mix(base.surfaceContainerLow),
-        surfaceContainer = mix(base.surfaceContainer),
-        surfaceContainerHigh = mix(base.surfaceContainerHigh),
-        surfaceContainerHighest = mix(base.surfaceContainerHighest),
+        surfaceContainerLowest = mix(base.surfaceContainerLowest, surfaceWeights[0]),
+        surfaceContainerLow = mix(base.surfaceContainerLow, surfaceWeights[1]),
+        surfaceContainer = mix(base.surfaceContainer, surfaceWeights[2]),
+        surfaceContainerHigh = mix(base.surfaceContainerHigh, surfaceWeights[3]),
+        surfaceContainerHighest = mix(base.surfaceContainerHighest, surfaceWeights[4]),
     )
     return scheme
 }
