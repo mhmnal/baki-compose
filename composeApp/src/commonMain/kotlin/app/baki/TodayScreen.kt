@@ -650,6 +650,7 @@ private fun DayReceipt(
                     amount = "RM ${rm(m.net)}",
                     tint = MaterialTheme.colorScheme.tertiary,
                     receipt = true,
+                    shape = m3eGroupShape(index, shifts.size + entries.size),
                     onEdit = { onEditEntry(Entry(sh.id, sh.date, "shift", "shift", 0)) },
                     compact = compactRows,
                 )
