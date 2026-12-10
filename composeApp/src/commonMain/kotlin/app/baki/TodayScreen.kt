@@ -634,12 +634,11 @@ private fun DayReceipt(
     LaunchedEffect(Unit) { linesIn = true }
     val compactRows = shifts.size + entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     ReceiptCard(reduceMotion = reduceMotion) {
-        ReceiptHeader(
-            "/ ${if (day == today) "TODAY" else day.uppercase()} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "LINE" else "LINES"}",
-            "RM ${rm(netCents)}",
-        )
-        Spacer(Modifier.height(Space.s))
-        ReceiptRule()
+        ConnectedGroup(
+            header = "/ ${if (day == today) "TODAY" else day.uppercase()} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "LINE" else "LINES"}",
+            itemSpacing = GroupTokens.LedgerGap,
+            trailingHeaderText = "RM ${rm(netCents)}",
+        ) {
         shifts.forEachIndexed { index, sh ->
             val m = shiftMetrics(sh, cfg, overheadPerHour(store, sh.date.take(7)))
             StaggeredReceiptRow(index, reduceMotion, linesIn) {
@@ -648,7 +647,7 @@ private fun DayReceipt(
                     title = "Shift ${sh.start.ifEmpty { sh.date }}",
                     sub = "${"%.1f".format(sh.hours)}h · ${"%.0f".format(m.km)} km",
                     amount = "RM ${rm(m.net)}",
-                    tint = MaterialTheme.colorScheme.tertiary,
+                    tint = MaterialTheme.colorScheme.resolvedPositiveColor(),
                     receipt = true,
                     shape = m3eGroupShape(index, shifts.size + entries.size),
                     onEdit = { onEditEntry(Entry(sh.id, sh.date, "shift", "shift", 0)) },
@@ -668,7 +667,7 @@ private fun DayReceipt(
                         loggedTime(e.loggedAt)?.let { "logged $it" },
                     ).joinToString(" · "),
                     amount = (if (e.type == "income") "+" else "−") + rm(e.amount),
-                    tint = if (e.type == "income") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                    tint = if (e.type == "income") MaterialTheme.colorScheme.resolvedPositiveColor() else MaterialTheme.colorScheme.error,
                     sharedKey = "entry-${e.id}",
                     receipt = true,
                     onEdit = { onEditEntry(e) },
@@ -678,6 +677,7 @@ private fun DayReceipt(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -773,8 +773,8 @@ fun RowCardIcon(
         ) {
             Box(
                 Modifier
-                    .size(if (compact) 28.dp else 36.dp)
-                    .clip(if (receipt) IconWellShape else CircleShape)
+                    .size(if (compact) 28.dp else GroupTokens.IconWellSize)
+                    .clip(if (receipt) GroupTokens.IconWellShape else CircleShape)
                     .background(tint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (compact) 16.dp else IconSize.inline)) }

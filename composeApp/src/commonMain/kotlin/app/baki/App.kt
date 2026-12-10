@@ -1521,8 +1521,8 @@ fun RowCard(
             if (icon != null) {
                 Box(
                     Modifier
-                        .size(if (compact) 28.dp else 34.dp)
-                        .clip(if (receipt) IconWellShape else InstrumentStampShape)
+                        .size(if (compact) 28.dp else if (receipt) GroupTokens.IconWellSize else 34.dp)
+                        .clip(if (receipt) GroupTokens.IconWellShape else InstrumentStampShape)
                         .background(scheme.primaryContainer.copy(alpha = 0.75f)),
                     contentAlignment = Alignment.Center,
                 ) { Icon(icon, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(if (compact) 16.dp else IconSize.inline)) }
@@ -2488,12 +2488,11 @@ private fun SpendDayReceipt(
     val compactRows = entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     val out = entries.filter { it.type != "income" }.sumOf { it.amount }
     ReceiptCard(reduceMotion = reduceMotion) {
-        ReceiptHeader(
-            "/ ${weekdayShort(date)} ${prettyDate(date).uppercase()}",
-            "RM ${rm(out)} OUT",
-        )
-        Spacer(Modifier.height(Space.s))
-        ReceiptRule()
+        ConnectedGroup(
+            header = "/ ${weekdayShort(date)} ${prettyDate(date).uppercase()}",
+            itemSpacing = GroupTokens.LedgerGap,
+            trailingHeaderText = "RM ${rm(out)} OUT",
+        ) {
         entries.forEachIndexed { index, e ->
             key(e.id) {
                 ReceiptLine(index, reduceMotion, linesIn, onDelete = { onDeleteEntry(e) }) { requestDelete ->
@@ -2504,7 +2503,7 @@ private fun SpendDayReceipt(
                         loggedTime(e.loggedAt)?.let { if (isNotEmpty()) append(" · "); append("logged $it") }
                     },
                     (if (e.type == "income") "+" else "−") + rm(e.amount),
-                    if (e.type == "income") scheme.tertiary else scheme.onSurface,
+                    if (e.type == "income") scheme.resolvedPositiveColor() else scheme.onSurface,
                     icon = categoryIcon(e.cat),
                         onLongPress = { onEditEntry(e) },
                         onDelete = requestDelete,
@@ -2516,6 +2515,7 @@ private fun SpendDayReceipt(
             }
         }
     }
+        }
 }
 
 @Composable
@@ -2532,17 +2532,12 @@ private fun ShiftWeekReceipt(
     LaunchedEffect(Unit) { linesIn = true }
     val weekNet = rows.sumOf { it.second.net }
     ReceiptCard(reduceMotion = reduceMotion) {
-        ReceiptHeader(
-            "/ WEEK OF ${prettyDateShort(week).uppercase()}",
-            "RM ${rm(weekNet)} NET",
-        )
-        Text(
-            "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(rows.sumOf { it.first.hours })}h · ${"%.0f".format(rows.sumOf { it.first.km })} km",
-            color = scheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-        )
-        Spacer(Modifier.height(Space.s))
-        ReceiptRule()
+        ConnectedGroup(
+            header = "/ WEEK OF ${prettyDateShort(week).uppercase()}",
+            itemSpacing = GroupTokens.DefaultGap,
+            headerSubtext = "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(rows.sumOf { it.first.hours })}h · ${"%.0f".format(rows.sumOf { it.first.km })} km",
+            trailingHeaderText = "RM ${rm(weekNet)} NET",
+        ) {
         rows.forEachIndexed { index, row ->
             val sh = row.first
             val m = row.second
@@ -2567,6 +2562,7 @@ private fun ShiftWeekReceipt(
             }
         }
     }
+        }
 }
 
 @Composable

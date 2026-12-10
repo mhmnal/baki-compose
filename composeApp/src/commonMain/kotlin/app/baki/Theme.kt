@@ -31,6 +31,28 @@ import baki_compose.composeapp.generated.resources.ibm_plex_mono_semibold
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
+/** Role-aware contrast levels for dynamic-color text. */
+enum class ContrastRole(val minRatio: Float) {
+    BodyOrRowValue(4.5f),
+    LargeDisplay(3.0f),
+}
+
+fun calculateContrastRatio(foreground: Color, background: Color): Float {
+    val l1 = foreground.luminance() + 0.05f
+    val l2 = background.luminance() + 0.05f
+    return maxOf(l1, l2) / minOf(l1, l2)
+}
+
+/** Prefer tertiary, then primary, then plain onSurface for positive money values. */
+fun ColorScheme.resolvedPositiveColor(
+    container: Color = surfaceContainerHigh,
+    role: ContrastRole = ContrastRole.BodyOrRowValue,
+): Color = when {
+    calculateContrastRatio(tertiary, container) >= role.minRatio -> tertiary
+    calculateContrastRatio(primary, container) >= role.minRatio -> primary
+    else -> onSurface
+}
+
 /** Warm paper ink used on the dark cover board in both light and dark themes. */
 val BakiCoverInk = androidx.compose.ui.graphics.Color(0xFFF0EDE5)
 val BraunChalk = androidx.compose.ui.graphics.Color(0xFFF0EDE5)

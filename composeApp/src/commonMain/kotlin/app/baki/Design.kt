@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -97,12 +98,71 @@ val ReceiptCorner = RoundedCornerShape(20.dp)
 /** Desktop Vault Masthead corners. */
 val MastheadShape = RoundedCornerShape(Space.ml)
 
-/** M3 Expressive grouped list item shape: 20dp outer ends, 4dp inner seams. */
-fun m3eGroupShape(index: Int, count: Int): RoundedCornerShape = when {
-    count <= 1 -> RoundedCornerShape(Space.ml)
-    index == 0 -> RoundedCornerShape(topStart = Space.ml, topEnd = Space.ml, bottomStart = Space.xs, bottomEnd = Space.xs)
-    index == count - 1 -> RoundedCornerShape(topStart = Space.xs, topEnd = Space.xs, bottomStart = Space.ml, bottomEnd = Space.ml)
-    else -> RoundedCornerShape(Space.xs)
+/** M3E connected-group geometry and shared icon-well tokens. */
+object GroupTokens {
+    val OuterRadius = Space.ml
+    val InnerRadius = Space.xs
+    val DefaultGap = Space.xxs
+    val LedgerGap = 0.dp
+    val IconWellSize = 40.dp
+    val IconWellShape: RoundedCornerShape = RoundedCornerShape(12.dp)
+
+    fun itemShape(index: Int, count: Int): RoundedCornerShape = when {
+        count <= 1 -> RoundedCornerShape(OuterRadius)
+        index == 0 -> RoundedCornerShape(
+            topStart = OuterRadius, topEnd = OuterRadius,
+            bottomStart = InnerRadius, bottomEnd = InnerRadius,
+        )
+        index == count - 1 -> RoundedCornerShape(
+            topStart = InnerRadius, topEnd = InnerRadius,
+            bottomStart = OuterRadius, bottomEnd = OuterRadius,
+        )
+        else -> RoundedCornerShape(InnerRadius)
+    }
+}
+
+fun m3eGroupShape(index: Int, count: Int): RoundedCornerShape = GroupTokens.itemShape(index, count)
+
+/** Shared section header + connected item container. Header aligns to the group edge. */
+@Composable
+fun ConnectedGroup(
+    header: String,
+    modifier: Modifier = Modifier,
+    itemSpacing: Dp = GroupTokens.DefaultGap,
+    headerSubtext: String? = null,
+    trailingHeaderText: String? = null,
+    trailingHeaderColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    header,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                if (headerSubtext != null) {
+                    Text(
+                        headerSubtext,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+            if (trailingHeaderText != null) {
+                Text(
+                    trailingHeaderText,
+                    color = trailingHeaderColor,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(itemSpacing), content = content)
+    }
 }
 
 /** M3 Expressive connected button segment shape: pill when selected, 20dp outer / 4dp inner when resting. */
