@@ -1584,7 +1584,12 @@ fun RowCard(
 private fun SectionTitle(text: String, trailing: String = "") {
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        PhoneSectionLabel(text, color = scheme.onSurface)
+        Text(
+            text,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.semantics { heading() },
+        )
         if (trailing.isNotEmpty()) Text(trailing, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -2881,11 +2886,11 @@ private fun MoreScreen(
         Spacer(Modifier.height(Space.m))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(moreScroll)) {
         if (moreTab == MoreTab.SHIFT) {
-        SectionTitle("PAYMENT QR")
+        SectionTitle("Payment QR")
         Spacer(Modifier.height(Space.s))
         PaymentQrSection()
         Spacer(Modifier.height(Space.l))
-        SectionTitle("VEHICLE")
+        SectionTitle("Vehicle")
         Spacer(Modifier.height(Space.s))
         Surface(
             shape = InstrumentShape,
@@ -2986,7 +2991,7 @@ private fun MoreScreen(
         }
 
         if (moreTab == MoreTab.APP) {
-        SectionTitle("SYNC")
+        SectionTitle("Sync")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
             Text("Server address", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold) )
@@ -3178,7 +3183,7 @@ private fun MoreScreen(
                 onDismiss = { dataHealthOpen = false },
             )
         }
-        SectionTitle("BILLS")
+        SectionTitle("Bills")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
             val current = Bills.monthPeriod(todayIso())
@@ -3215,7 +3220,8 @@ private fun MoreScreen(
                 )
             }
             Spacer(Modifier.height(Space.m))
-            committed.forEach { bill ->
+            ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
+            committed.forEachIndexed { index, bill ->
                 val period = Bills.periodOf(bill, current)
                 val isPaid = Bills.isCovered(repo.store, bill, period)
                 val stackBill = LocalDensity.current.fontScale >= 1.3f
@@ -3262,8 +3268,14 @@ private fun MoreScreen(
                         }
                     }
                 }
+                Surface(
+                    shape = GroupTokens.itemShape(index, committed.size),
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s)) {
                 if (stackBill) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
+                    Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().heightIn(min = Control.primary).clickable { editingBill = bill }) {
                             Text(bill.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
                             Text(
@@ -3287,6 +3299,9 @@ private fun MoreScreen(
                         billActions()
                     }
                 }
+                }
+                }
+            }
             }
             Spacer(Modifier.height(Space.s))
             if (repo.readOnly) {
@@ -3470,7 +3485,7 @@ private fun MoreScreen(
                 )
             }
         Spacer(Modifier.height(Space.l))
-        SectionTitle("WEEKLY STATEMENT")
+        SectionTitle("Weekly statement")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
             if (repo.store.statements.isEmpty()) {
@@ -3592,7 +3607,7 @@ private fun MoreScreen(
         }
 
         if (moreTab == MoreTab.APP) {
-        SectionTitle("SAFETY")
+        SectionTitle("Safety")
         Spacer(Modifier.height(Space.s))
         SwitchRow(
             title = "Allow writes",
@@ -3602,7 +3617,7 @@ private fun MoreScreen(
             onChange = { repo.setAllowWrites(it) },
         )
         Spacer(Modifier.height(Space.l))
-        SectionTitle("APPEARANCE")
+        SectionTitle("Appearance")
         Spacer(Modifier.height(Space.s))
         ConnectedChoiceGroup(
             options = listOf("Auto", "Light", "Dark"),
@@ -3655,7 +3670,7 @@ private fun MoreScreen(
             )
         }
         Spacer(Modifier.height(Space.l))
-        SectionTitle("MOTION")
+        SectionTitle("Motion")
         Spacer(Modifier.height(Space.s))
         SwitchRow(
             title = "Reduce motion",
@@ -3671,11 +3686,11 @@ private fun MoreScreen(
         }
 
         if (moreTab == MoreTab.MONEY) {
-        SectionTitle("CATEGORIES")
+        SectionTitle("Categories")
         Spacer(Modifier.height(Space.s))
         CategoriesCard(repo, editable = !repo.readOnly)
         Spacer(Modifier.height(Space.l))
-        SectionTitle("BUDGETS")
+        SectionTitle("Budgets")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
             Text("Monthly limits", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold) )
@@ -3696,7 +3711,7 @@ private fun MoreScreen(
 
         if (moreTab == MoreTab.APP) {
         Spacer(Modifier.height(Space.l))
-        SectionTitle("BACKUP")
+        SectionTitle("Backup")
         Spacer(Modifier.height(Space.s))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
             val last = repo.config.lastBackupAt
@@ -3802,7 +3817,7 @@ private fun MoreScreen(
             shape = CircleShape, modifier = Modifier.fillMaxWidth(),
         ) { Text("Export routes (GPX · 30 days)", style = MaterialTheme.typography.labelLarge ) }
         Spacer(Modifier.height(Space.l))
-        SectionTitle("HOME SCREEN")
+        SectionTitle("Home screen")
         Spacer(Modifier.height(Space.s))
         Text(
             "The live shift widget mirrors the clock and payouts. Add it from the launcher; it never writes ledger records.",
@@ -3821,15 +3836,22 @@ private fun MoreScreen(
             shape = CircleShape, modifier = Modifier.fillMaxWidth(),
         ) { Text("Reset local device", style = MaterialTheme.typography.labelLarge ) }
         Spacer(Modifier.height(Space.l))
-        SectionTitle("ON THIS DEVICE")
+        SectionTitle("On this device")
         Spacer(Modifier.height(Space.s))
-        RowCard("Store", repo.storagePath, "", scheme.onSurfaceVariant)
-        Spacer(Modifier.height(Space.s))
-        RowCard("Records", "${repo.store.entries.size} entries · ${repo.store.shifts.size} shifts", "", scheme.onSurfaceVariant)
-        Spacer(Modifier.height(Space.s))
-        RowCard("Status", repo.status, "", scheme.onSurfaceVariant)
+        ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
+            listOf(
+                "Store" to repo.storagePath,
+                "Records" to "${repo.store.entries.size} entries · ${repo.store.shifts.size} shifts",
+                "Status" to repo.status,
+            ).forEachIndexed { index, (label, value) ->
+                RowCard(
+                    label, value, "", scheme.onSurfaceVariant,
+                    shape = GroupTokens.itemShape(index, 3),
+                )
+            }
+        }
         Spacer(Modifier.height(Space.l))
-        SectionTitle("ABOUT & DEVELOPER")
+        SectionTitle("About & developer")
         Spacer(Modifier.height(Space.s))
         Text("Baki $APP_VERSION · the ledger stays yours.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         val healthWear = remember(repo.store) { odometerWear(repo.store) }
