@@ -135,7 +135,8 @@ fun SummaryScreen(
         item {
             val largeText = LocalDensity.current.fontScale >= 1.3f
             val reduceMotion = LocalReducedMotion.current
-            val cashMood = if (allTimeCash.cashNet < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+            val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
+            val cashMood = if (anchoredCash < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
             Column(Modifier.fillMaxWidth()) {
                 PhoneSectionLabel("cash on hand")
                 Spacer(Modifier.height(Space.xs))
@@ -146,7 +147,7 @@ fun SummaryScreen(
                 ) {
                     val board = LocalBakiBoard.current
                     HeroAmount(
-                        cents = allTimeCash.cashNet,
+                        cents = anchoredCash,
                         reducedMotion = reduceMotion,
                         fontFamily = archivoVariableFontFamily(800, 75f),
                         currencyFontFamily = archivoVariableFontFamily(350, 112f),
@@ -155,13 +156,13 @@ fun SummaryScreen(
                         decimalInk = board.ink.copy(alpha = 0.94f),
                         largeText = largeText,
                         height = if (largeText) null else 204.dp,
-                        description = "Cash on hand RM ${rm(allTimeCash.cashNet)}",
+                        description = "Cash on hand RM ${rm(anchoredCash)}",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.s))
-                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth())
+                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth(), cashCents = anchoredCash)
                 Spacer(Modifier.height(Space.m))
             }
         }

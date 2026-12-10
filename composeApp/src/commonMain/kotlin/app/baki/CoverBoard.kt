@@ -425,13 +425,17 @@ fun FoilSecurityStrip(
 
 /** Accounting equation strip under Cash on Hand: earned − unpaid − spent = cash. */
 @Composable
-fun CashTruthBridge(truth: CashTruth, modifier: Modifier = Modifier) {
+fun CashTruthBridge(
+    truth: CashTruth,
+    modifier: Modifier = Modifier,
+    cashCents: Long = truth.cashNet,
+) {
     val scheme = MaterialTheme.colorScheme
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val earned = truth.cashReceived + truth.unpaid
     val unpaid = truth.unpaid
     val spent = truth.cashSpent
-    val cash = truth.cashNet
+    val cash = cashCents
     val unpaidColor = if (unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant
     val cashColor = if (cash < 0L) scheme.error else scheme.primary
     val cashLabel = "${if (cash < 0L) "−" else ""}RM ${rm(kotlin.math.abs(cash))}"

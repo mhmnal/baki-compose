@@ -328,13 +328,14 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     }
                 }
                 val allTimeCash = remember(store) { cashTruth(store, null) }
-                val coverMood = if (allTimeCash.cashNet < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+                val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
+                val coverMood = if (anchoredCash < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
                 VaultMastheadBoard(
                     modifier = Modifier.fillMaxWidth(),
                     mood = coverMood,
                 ) {
                     HeroAmount(
-                        cents = allTimeCash.cashNet,
+                        cents = anchoredCash,
                         reducedMotion = LocalReducedMotion.current,
                         fontFamily = archivoVariableFontFamily(800, 75f),
                         currencyFontFamily = archivoVariableFontFamily(350, 112f),
@@ -343,13 +344,13 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         decimalInk = LocalBakiBoard.current.ink.copy(alpha = 0.94f),
                         largeText = false,
                         height = 148.dp,
-                        description = "Cash on hand RM ${rm(allTimeCash.cashNet)}",
+                        description = "Cash on hand RM ${rm(anchoredCash)}",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.s))
-                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth())
+                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth(), cashCents = anchoredCash)
                 Spacer(Modifier.height(Space.m))
                 ReceiptCard(
                     reduceMotion = LocalReducedMotion.current,
