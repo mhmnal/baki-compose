@@ -215,7 +215,8 @@ class BakiRepo(
      * [syncMutex] only serializes sync passes; local mutations can proceed while a push is in flight.
      */
     suspend fun sync(showProgress: Boolean = true) = syncMutex.withLock {
-        syncLocked(showProgress)
+        // Keystore/file crypto must never run on the UI dispatcher.
+        withContext(Dispatchers.Default) { syncLocked(showProgress) }
     }
 
     private suspend fun syncLocked(showProgress: Boolean) {
@@ -1509,9 +1510,9 @@ class BakiRepo(
     }
 
     /** Pull and open traces since [since]; returns how many were stored. */
-    suspend fun pullRoutes(since: String): Int {
+    suspend fun pullRoutes(since: String): Int = withContext(Dispatchers.Default) {
         val secret = config.routeSecret
-        if (secret.isBlank()) return 0
+        if (secret.isBlank()) return@withContext 0
         var stored = 0
         client.pullRoutes(since).forEach { item ->
             runCatching {
@@ -1522,7 +1523,7 @@ class BakiRepo(
                 stored++
             }
         }
-        return stored
+        stored
     }
 
     fun setRouteSync(enabled: Boolean, secret: String) {
