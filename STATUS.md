@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.128.2 (2026-12-10)
+
+| | |
+|---|---|
+| Version | **0.128.2** |
+| versionCode | **339** |
+| APK | `dist/baki-compose-0.128.2.apk` · R8 · **8.05 MB** (`8,045,425` bytes) |
+| SHA-256 | `434cddcb24ded50254a375d59d70c48f51797a2b7a4ee70f407ef4861722de60` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.128.2 R8 installed on Pixel** (code 339); Nothing not connected |
+| Desktop | **0.128.2 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Cash on Hand now uses the anchored cash figure on phone and desktop.
+- `CashTruthBridge` cash line matches the anchored hero.
+- Safe to Spend and Cash on Hand now share the same base.
+
 ## Release — 0.128.1 (2026-12-10)
+
 
 | | |
 |---|---|

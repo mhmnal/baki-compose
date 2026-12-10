@@ -1,7 +1,7 @@
 # Baki — cold handoff
 
 Baki is a personal delivery ledger built with Kotlin Multiplatform and Compose for
-Android and desktop. Current release: **0.128.1 / code 338**.
+Android and desktop. Current release: **0.128.2 / code 339**.
 
 ## Allowed commands
 
@@ -20,13 +20,13 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 ## State
 
 - Tests: **279 green**
-- APK: `dist/baki-compose-0.128.1.apk`, published to `/dl`
-- Desktop: **0.128.1 installed**
-- Phone: **0.128.1 published; install from /dl**
+- APK: `dist/baki-compose-0.128.2.apk`, published to `/dl`
+- Desktop: **0.128.2 installed**
+- Phone: **0.128.2 installed on Pixel**; Nothing not connected
 - No known release-blocking issue
 
 ## First task
 
-**No release is pending. `master` and `handoff/0.94-seal` are aligned at the 0.128.1
+**No release is pending. `master` and `handoff/0.94-seal` are aligned at the 0.128.2
 release. Next is envelope/reserve research and migration design; do not remove the
 JSON engine or existing envelope balances.**
