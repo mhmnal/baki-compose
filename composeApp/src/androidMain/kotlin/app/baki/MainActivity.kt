@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import java.lang.ref.WeakReference
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var notificationRequested = false
+    private var lastPaletteFingerprint = 0
     private val askAtmosphere = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         app.baki.AtmosphereRefresh.version++
         if (grants.values.any { !it }) PlatformEffects.notice("Wallpaper access denied — using a color wash")
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         AppCtx.ctx = applicationContext
+        lastPaletteFingerprint = paletteFingerprint()
         LocalStore.attach(filesDir)
         seedVerifyStatements()
         installShortcuts()
@@ -65,6 +68,36 @@ class MainActivity : ComponentActivity() {
         setContent {
             App()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val next = paletteFingerprint()
+        if (lastPaletteFingerprint != 0 && next != lastPaletteFingerprint) {
+            AtmosphereRefresh.version++
+        }
+        lastPaletteFingerprint = next
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AtmosphereRefresh.version++
+    }
+
+    private fun paletteFingerprint(): Int {
+        val ids = listOf(
+            android.R.color.system_accent1_500,
+            android.R.color.system_accent2_500,
+            android.R.color.system_accent3_500,
+            android.R.color.system_neutral1_500,
+            android.R.color.system_neutral2_500,
+        )
+        var hash = 17
+        for (id in ids) {
+            val color = runCatching { resources.getColor(id, theme) }.getOrDefault(0)
+            hash = 31 * hash + color
+        }
+        return hash
     }
 
     private fun requestAtmospherePermission() {

@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -79,20 +78,24 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize()
             },
         )
-        val primary = MaterialTheme.colorScheme.primary
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(primary.toArgb(), hsv)
-        hsv[1] = 0.95f
-        hsv[2] = if (dark) 0.30f else 0.82f
-        val tint = Color(android.graphics.Color.HSVToColor(hsv))
+        val scheme = MaterialTheme.colorScheme
         Box(
             Modifier.fillMaxSize().background(
-                if (dark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.54f),
+                if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f),
             ),
         )
         if (dynamic) {
+            // Let Pixel's Neutral/Soft/Bright/Bold palette express itself through system roles.
             Box(
-                Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.72f else 0.12f)),
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(
+                            scheme.primaryContainer.copy(alpha = if (dark) 0.54f else 0.34f),
+                            scheme.primaryContainer.copy(alpha = if (dark) 0.20f else 0.12f),
+                            scheme.tertiaryContainer.copy(alpha = if (dark) 0.34f else 0.20f),
+                        ),
+                    ),
+                ),
             )
         } else {
             // Braun keeps its matte material identity: the photo is only a quiet undertone.
