@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,21 +77,29 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize()
             },
         )
-        val scheme = MaterialTheme.colorScheme
+        // Atmosphere follows the wallpaper's accent1, independently of the card accent.
+        val wallpaperTint = Color(
+            runCatching {
+                context.getColor(if (dark) android.R.color.system_accent1_700 else android.R.color.system_accent1_100)
+            }.getOrDefault(android.graphics.Color.TRANSPARENT)
+        )
+        val wallpaperAccent = Color(
+            runCatching { context.getColor(android.R.color.system_accent1_500) }
+                .getOrDefault(android.graphics.Color.TRANSPARENT)
+        )
         Box(
             Modifier.fillMaxSize().background(
                 if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.50f),
             ),
         )
         if (dynamic) {
-            // Let Pixel's Neutral/Soft/Bright/Bold palette express itself through system roles.
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.linearGradient(
                         listOf(
-                            scheme.primaryContainer.copy(alpha = if (dark) 0.54f else 0.34f),
-                            scheme.primaryContainer.copy(alpha = if (dark) 0.20f else 0.12f),
-                            scheme.tertiaryContainer.copy(alpha = if (dark) 0.34f else 0.20f),
+                            wallpaperTint.copy(alpha = if (dark) 0.54f else 0.34f),
+                            wallpaperAccent.copy(alpha = if (dark) 0.20f else 0.12f),
+                            wallpaperTint.copy(alpha = if (dark) 0.34f else 0.20f),
                         ),
                     ),
                 ),
