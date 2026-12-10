@@ -44,41 +44,40 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
     val isBright = style.contains("VIBRANT")
     val isSoft = style.contains("TONAL_SPOT") || style.contains("SPRITZ")
     val accent = if (isBold) a3 else a1
-    val accentContainer = if (isBold) a3Container else a1Container
-    val accentOnContainer = if (isBold) a3OnContainer else a1OnContainer
-    // Bold cards visibly carry the green; Bright cards carry blue; Soft stays lighter.
-    val surfaceWeight = when {
-        isBold -> 0.90f
-        isBright -> 0.86f
-        isSoft -> 0.48f
-        else -> 0.05f
-    }
-    val surfaceWeights = floatArrayOf(
-        surfaceWeight * 0.60f,
-        surfaceWeight * 0.80f,
-        surfaceWeight * 1.00f,
-        surfaceWeight * 1.20f,
-        surfaceWeight * 1.40f,
+    val accentOn = if (isBold) a3OnContainer else a1OnContainer
+    // Solid system tonal containers, not a blend with near-black.
+    val solid = role(
+        when {
+            dark && isBold -> android.R.color.system_accent3_900
+            dark -> android.R.color.system_accent1_900
+            isBold -> android.R.color.system_accent3_100
+            else -> android.R.color.system_accent1_100
+        }
     )
-    fun mix(base: androidx.compose.ui.graphics.Color, weight: Float) =
-        androidx.compose.ui.graphics.lerp(base, accentContainer, weight.coerceAtMost(0.94f))
+    val solidHigh = role(
+        when {
+            dark && isBold -> android.R.color.system_accent3_800
+            dark -> android.R.color.system_accent1_800
+            isBold -> android.R.color.system_accent3_200
+            else -> android.R.color.system_accent1_200
+        }
+    )
     val scheme = base.copy(
-        // Bold keeps a blue secondary so the palette stays multicolor, not monochrome green.
         primary = accent,
-        onPrimary = accentOnContainer,
-        primaryContainer = accentContainer,
-        onPrimaryContainer = accentOnContainer,
+        onPrimary = accentOn,
+        primaryContainer = solid,
+        onPrimaryContainer = accentOn,
         secondary = if (isBold) a1 else a2,
         secondaryContainer = if (isBold) a1Container else a2Container,
         onSecondaryContainer = if (isBold) a1OnContainer else a2OnContainer,
         tertiary = a3,
         tertiaryContainer = a3Container,
         onTertiaryContainer = a3OnContainer,
-        surfaceContainerLowest = mix(base.surfaceContainerLowest, surfaceWeights[0]),
-        surfaceContainerLow = mix(base.surfaceContainerLow, surfaceWeights[1]),
-        surfaceContainer = mix(base.surfaceContainer, surfaceWeights[2]),
-        surfaceContainerHigh = mix(base.surfaceContainerHigh, surfaceWeights[3]),
-        surfaceContainerHighest = mix(base.surfaceContainerHighest, surfaceWeights[4]),
+        surfaceContainerLowest = solid,
+        surfaceContainerLow = solid,
+        surfaceContainer = solid,
+        surfaceContainerHigh = solidHigh,
+        surfaceContainerHighest = solidHigh,
     )
     return scheme
 }

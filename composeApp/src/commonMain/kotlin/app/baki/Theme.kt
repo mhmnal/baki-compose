@@ -59,6 +59,9 @@ val LocalBakiDynamicColor = staticCompositionLocalOf { false }
 /** Resolved light/dark state for atmospheric layers. */
 val LocalBakiDark = staticCompositionLocalOf { true }
 
+/** Dynamic Pixel experiment: solid tonal cards get the system elevation treatment. */
+val LocalBakiElevated = staticCompositionLocalOf { false }
+
 /** Test/preview seam: substitutes a deterministic ColorScheme for platform Dynamic Color. */
 val LocalBakiDynamicSchemeOverride = staticCompositionLocalOf<ColorScheme?> { null }
 
@@ -256,6 +259,7 @@ fun BakiTheme(
         LocalBakiBoard provides board,
         LocalBakiDynamicColor provides (dynamicScheme != null),
         LocalBakiDark provides dark,
+        LocalBakiElevated provides dynamicColor,
     ) {
     MaterialTheme(
         colorScheme = scheme,
