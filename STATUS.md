@@ -6,17 +6,22 @@
 |---|---|
 | Version | **0.128.4** |
 | versionCode | **341** |
+| APK | `dist/baki-compose-0.128.4.apk` · R8 · **8,061,809 bytes** |
+| SHA-256 | `38816ac05890287dff474537fb4a8ab2d19af7cb2a532d2f1111c6f3538ca8cd` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
 | Tests | **279 tests, 0 failures** |
-| Phone | Pixel installed via USB |
-| Desktop | installed |
-| Design | Full M3E surface and typography pass |
+| Phone | Published; Pixel USB disconnected during install — use `/dl` |
+| Desktop | **0.128.4 installed** at `~/.local/opt/baki` |
 
 ### Changed
 
-- Removed Braun hero boards, seals, ticks, notches and dashed receipt rules.
-- M3E large shapes, sans typography and tonal surface hierarchy.
-- Hue/chroma accent selection for Pixel color styles.
-- Flat expressive surfaces retained for color monitoring.
+- Full M3E surface pass: flat heroes, 28 dp cards, 20 dp receipts.
+- Sans typography; removed Plex Mono UI labels.
+- Removed Braun board, cut, lime edge, seal, ticks, notches and dashed receipt rules.
+- Rounded 8 dp accounting bars.
+- Tonally tiered dynamic surfaces: solid hero, related card containers.
+- Hue/chroma accent selection and flat color-monitoring experiment.
+- M3E canon recorded in `DESIGN_LAW.md`; historical Braun notes retained.
 
 ## Release — 0.128.3 (2026-12-10)
 
