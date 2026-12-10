@@ -241,15 +241,18 @@ fun BakiCoverBoard(
     }
     val tickColor = if (dynamic) scheme.onPrimaryContainer else BraunTitanium
     val shape = MaterialTheme.shapes.large
+    val flat = LocalBakiFlatColor.current
     Box(modifier) {
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
                 .background(effectiveBoard.face)
-                .border(1.dp, hairline, shape),
+                .then(if (flat) Modifier else Modifier.border(1.dp, hairline, shape)),
         ) {
-            HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
-            BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
+            if (!flat) {
+                HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
+                BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
+            }
             androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides effectiveBoard) {
                 content()
             }
@@ -279,15 +282,18 @@ fun VaultMastheadBoard(
     val shape = MaterialTheme.shapes.large
     val hairline = if (dynamic) scheme.outlineVariant.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f)
     val tickColor = if (dynamic) scheme.onPrimaryContainer else BraunTitanium
+    val flat = LocalBakiFlatColor.current
     Box(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(effectiveBoard.face)
-            .border(1.dp, hairline, shape),
+            .then(if (flat) Modifier else Modifier.border(1.dp, hairline, shape)),
     ) {
-        HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
-        BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
+        if (!flat) {
+            HeroAtmosphereOverlay(signal = effectiveBoard.edge, modifier = Modifier.matchParentSize())
+            BraunScaleOverlay(signal = effectiveBoard.edge, tickBase = tickColor, modifier = Modifier.matchParentSize())
+        }
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides effectiveBoard) {
             content()
         }

@@ -62,6 +62,12 @@ val LocalBakiDark = staticCompositionLocalOf { true }
 /** Dynamic Pixel experiment: solid tonal cards get the system elevation treatment. */
 val LocalBakiElevated = staticCompositionLocalOf { false }
 
+/** Flat Pixel experiment: strip decorative hero/card layers so raw system colors show. */
+val LocalBakiFlatColor = staticCompositionLocalOf { false }
+
+/** Flip to false to restore Baki's normal hero/card decoration. */
+private const val PixelFlatExperiment = true
+
 /** Test/preview seam: substitutes a deterministic ColorScheme for platform Dynamic Color. */
 val LocalBakiDynamicSchemeOverride = staticCompositionLocalOf<ColorScheme?> { null }
 
@@ -260,6 +266,7 @@ fun BakiTheme(
         LocalBakiDynamicColor provides (dynamicScheme != null),
         LocalBakiDark provides dark,
         LocalBakiElevated provides dynamicColor,
+        LocalBakiFlatColor provides (dynamicColor && PixelFlatExperiment),
     ) {
     MaterialTheme(
         colorScheme = scheme,
