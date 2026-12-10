@@ -47,19 +47,20 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
     val isBright = style.contains("VIBRANT")
     val a1Sky = role(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
     val a1InkOnSky = role(if (dark) android.R.color.system_accent1_900 else android.R.color.system_accent1_50)
+    // Bold and Bright both use the primary/accent1 tonal family on this build.
     val solid = role(
         when {
-            dark && isBright -> android.R.color.system_accent1_800
+            dark && (isBold || isBright) -> android.R.color.system_accent1_800
             dark -> android.R.color.system_accent2_800
-            isBright -> android.R.color.system_accent1_100
+            isBold || isBright -> android.R.color.system_accent1_100
             else -> android.R.color.system_accent2_100
         }
     )
     val solidHigh = role(
         when {
-            dark && isBright -> android.R.color.system_accent1_700
+            dark && (isBold || isBright) -> android.R.color.system_accent1_700
             dark -> android.R.color.system_accent2_700
-            isBright -> android.R.color.system_accent1_200
+            isBold || isBright -> android.R.color.system_accent1_200
             else -> android.R.color.system_accent2_200
         }
     )
