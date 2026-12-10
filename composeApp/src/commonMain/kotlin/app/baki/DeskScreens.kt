@@ -296,9 +296,9 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
     val km = shifts.sumOf { shiftKm(it, store.settings.profit) }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = Space.xl),
-        verticalArrangement = Arrangement.spacedBy(Space.m),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Space.s, bottom = Space.xl),
+        Modifier.fillMaxSize().padding(horizontal = Space.xxl),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Space.m, bottom = Space.xl),
     ) {
         item {
             Row(
@@ -350,7 +350,13 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.s))
-                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth(), cashCents = anchoredCash)
+                CashTruthBridge(
+                    allTimeCash,
+                    Modifier.fillMaxWidth(),
+                    cashCents = anchoredCash,
+                    anchorOffsetCents = store.settings.cashOffsetCents,
+                    anchoredOn = store.settings.cashAnchoredOn,
+                )
                 Spacer(Modifier.height(Space.m))
                 ReceiptCard(
                     reduceMotion = LocalReducedMotion.current,
@@ -408,7 +414,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     Spacer(Modifier.height(Space.m))
                     DeskCard(Modifier.fillMaxWidth()) { DeskRunningCard(store, month, showTotal = false) }
                     if (remember(store) { hourHeatmap(store).isNotEmpty() }) {
-                        Spacer(Modifier.height(Space.m))
+                        Spacer(Modifier.height(Space.l))
                         DeskCard(Modifier.fillMaxWidth()) {
                             DeskLabel("NET BY HOUR")
                             Spacer(Modifier.height(Space.xs))
@@ -846,7 +852,7 @@ internal fun DeskLedger(
     val shiftCount = rows.count { it.isShift }
     val hasActiveFilter = query.isNotEmpty() || cat != "all" || kindFilter != "all" || flowFilter != "all" || allMonths
 
-    Column(Modifier.fillMaxSize().padding(horizontal = Space.xl)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.xxl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "/ 01  LEDGER",
@@ -1843,9 +1849,9 @@ internal fun DeskAudit(
     val statement = view.statement
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = Space.xl),
-        verticalArrangement = Arrangement.spacedBy(Space.m),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Space.s, bottom = Space.xl),
+        Modifier.fillMaxSize().padding(horizontal = Space.xxl),
+        verticalArrangement = Arrangement.spacedBy(Space.l),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Space.m, bottom = Space.xl),
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2132,7 +2138,7 @@ internal fun DeskYear(
     var statementOpen by remember { mutableStateOf(false) }
     if (statementOpen) DeskStatementPreview(store, statementMonth) { statementOpen = false }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.xxl, vertical = Space.m)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             DeskSegmentedGroup(
                 options = listOf("year" to "Year", "compare" to "Compare"),

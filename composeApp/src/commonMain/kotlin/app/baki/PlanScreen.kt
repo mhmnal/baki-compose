@@ -175,12 +175,7 @@ fun PlanScreen(
                 trailing = if (goals.isEmpty()) "none set" else "${goals.size} active",
             ) {
                 if (goals.isEmpty()) {
-                    Text(
-                        "Set aside per shift for a car buffer or phone fund.",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(Space.s))
+                    // Empty state lives in the footer action; keep the card short.
                 } else {
                     val stackGoal = LocalDensity.current.fontScale >= 1.3f
                     goals.forEachIndexed { idx, g ->
@@ -296,7 +291,7 @@ fun PlanScreen(
                 trailing = if (bills.isEmpty()) "none" else "RM ${rm(totalBillsCents)}/mo",
             ) {
                 if (bills.isEmpty()) {
-                    Text("No recurring bills added yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    // Empty state lives in the footer action; keep the card short.
                 } else {
                     if (perShiftBills > 0L) {
                         Text(

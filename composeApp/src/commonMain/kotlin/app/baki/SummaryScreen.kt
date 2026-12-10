@@ -163,7 +163,13 @@ fun SummaryScreen(
                     BakiSeal(Modifier.align(Alignment.TopEnd).padding(Space.m))
                 }
                 Spacer(Modifier.height(Space.s))
-                CashTruthBridge(allTimeCash, Modifier.fillMaxWidth(), cashCents = anchoredCash)
+                CashTruthBridge(
+                    allTimeCash,
+                    Modifier.fillMaxWidth(),
+                    cashCents = anchoredCash,
+                    anchorOffsetCents = store.settings.cashOffsetCents,
+                    anchoredOn = store.settings.cashAnchoredOn,
+                )
                 Spacer(Modifier.height(Space.m))
             }
         }

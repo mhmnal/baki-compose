@@ -429,6 +429,8 @@ fun CashTruthBridge(
     truth: CashTruth,
     modifier: Modifier = Modifier,
     cashCents: Long = truth.cashNet,
+    anchorOffsetCents: Long = 0L,
+    anchoredOn: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val largeText = LocalDensity.current.fontScale >= 1.3f
@@ -445,6 +447,7 @@ fun CashTruthBridge(
         color = scheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth(),
     ) {
+        Column {
         if (largeText) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
@@ -480,6 +483,33 @@ fun CashTruthBridge(
                 Text("=", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 CashTruthCell("CASH", cashLabel, cashColor)
             }
+        }
+        if (anchorOffsetCents != 0L) {
+            HorizontalDivider(
+                Modifier.padding(horizontal = Space.m),
+                color = scheme.outlineVariant.copy(alpha = 0.55f),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "ANCHORED ${anchoredOn ?: "today"}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "ledger RM ${rm(truth.cashNet)} · ${if (anchorOffsetCents < 0) "−" else "+"}RM ${rm(kotlin.math.abs(anchorOffsetCents))}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         }
     }
 }

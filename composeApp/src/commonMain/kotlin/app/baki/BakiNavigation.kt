@@ -345,12 +345,6 @@ private fun LiquidGlassNavBar(
                     label = "glassKeyDrop-$i",
                 )
                 val tint = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant
-                val signalDot = when (i) {
-                    0 -> if (isDark) BraunSignalGreenDark else BraunSignalGreen
-                    1, 2 -> if (isDark) BraunSignalVermilionDark else BraunSignalVermilion
-                    4 -> BraunSignalYellow
-                    else -> scheme.onSurface
-                }
                 Column(
                     Modifier
                         .weight(1f)
@@ -391,10 +385,6 @@ private fun LiquidGlassNavBar(
                             letterSpacing = 0.1.sp,
                         ),
                     )
-                    if (isSelected) {
-                        Spacer(Modifier.height(2.dp))
-                        Box(Modifier.size(4.dp).clip(CircleShape).background(signalDot))
-                    }
                 }
             }
         }
