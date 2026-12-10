@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.128.5 (2026-12-10)
+
+| | |
+|---|---|
+| Version | **0.128.5** |
+| versionCode | **342** |
+| APK | `dist/baki-compose-0.128.5.apk` · R8 · **8,061,809 bytes** |
+| SHA-256 | `a0b14fd189fe407e0b8de04b1179d4505b0d40451c4f33886c00391a7ff5194b` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **279 tests, 0 failures** |
+| Phone | **0.128.5 R8 installed on Pixel** (code 342); Nothing not connected |
+| Desktop | **0.128.5 installed** at `~/.local/opt/baki` |
+
+### Changed
+
+- Final M3E polish: 3 dp card elevation, stronger tonal card tint, more opaque nav glass, desktop M3E naming.
+- M3E canon and tonal hierarchy retained.
+
 ## Release — 0.128.4 (2026-12-10)
+
 
 | | |
 |---|---|
