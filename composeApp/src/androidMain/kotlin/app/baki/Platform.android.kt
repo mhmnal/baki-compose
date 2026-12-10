@@ -48,9 +48,9 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
     val accentOnContainer = if (isBold) a3OnContainer else a1OnContainer
     // Bold cards visibly carry the green; Bright cards carry blue; Soft stays lighter.
     val surfaceWeight = when {
-        isBold -> 0.52f
-        isBright -> 0.38f
-        isSoft -> 0.18f
+        isBold -> 0.90f
+        isBright -> 0.86f
+        isSoft -> 0.48f
         else -> 0.05f
     }
     val surfaceWeights = floatArrayOf(
@@ -61,7 +61,7 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
         surfaceWeight * 1.40f,
     )
     fun mix(base: androidx.compose.ui.graphics.Color, weight: Float) =
-        androidx.compose.ui.graphics.lerp(base, accentContainer, weight.coerceAtMost(0.72f))
+        androidx.compose.ui.graphics.lerp(base, accentContainer, weight.coerceAtMost(0.94f))
     val scheme = base.copy(
         // Bold keeps a blue secondary so the palette stays multicolor, not monochrome green.
         primary = accent,
