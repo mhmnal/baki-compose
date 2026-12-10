@@ -33,16 +33,37 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
     val a3 = role(android.R.color.system_accent3_500)
     val a3Container = role(if (dark) android.R.color.system_accent3_700 else android.R.color.system_accent3_100)
     val a3OnContainer = role(if (dark) android.R.color.system_accent3_100 else android.R.color.system_accent3_900)
+    val style = runCatching {
+        android.provider.Settings.Secure.getString(
+            context.contentResolver,
+            "theme_customization_overlay_packages",
+        )
+    }.getOrDefault("?")
+    // Pixel's Expressive/Bold widgets use accent3; TonalSpot/Bright uses accent1.
+    val useTertiary = style.contains("EXPRESSIVE")
+    val accent = if (useTertiary) a3 else a1
+    val accentContainer = if (useTertiary) a3Container else a1Container
+    val accentOnContainer = if (useTertiary) a3OnContainer else a1OnContainer
+    fun mix(base: androidx.compose.ui.graphics.Color) = androidx.compose.ui.graphics.lerp(
+        base,
+        accentContainer,
+        if (dark) 0.22f else 0.10f,
+    )
     val scheme = base.copy(
-        primary = a1,
-        primaryContainer = a1Container,
-        onPrimaryContainer = a1OnContainer,
+        primary = accent,
+        onPrimary = accentOnContainer,
+        primaryContainer = accentContainer,
+        onPrimaryContainer = accentOnContainer,
         secondary = a2,
         secondaryContainer = a2Container,
         onSecondaryContainer = a2OnContainer,
         tertiary = a3,
         tertiaryContainer = a3Container,
         onTertiaryContainer = a3OnContainer,
+        surfaceContainerLow = mix(base.surfaceContainerLow),
+        surfaceContainer = mix(base.surfaceContainer),
+        surfaceContainerHigh = mix(base.surfaceContainerHigh),
+        surfaceContainerHighest = mix(base.surfaceContainerHighest),
     )
     return scheme
 }
