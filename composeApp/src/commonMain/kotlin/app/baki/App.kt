@@ -3651,6 +3651,12 @@ private fun MoreScreen(
                 sub = if (repo.config.atmosphere) "current wallpaper behind the app" else "off — opaque background",
                 checked = repo.config.atmosphere,
             ) { repo.setAtmosphere(it) }
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                "Uses the current wallpaper. Media access is required; if denied, Baki uses a color wash.",
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Spacer(Modifier.height(Space.l))
         SectionTitle("MOTION")

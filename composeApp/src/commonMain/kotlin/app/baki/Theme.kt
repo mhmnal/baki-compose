@@ -229,6 +229,8 @@ fun BakiTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
+    // A wallpaper change must refresh the Dynamic Color scheme, not just the atmosphere bitmap.
+    val wallpaperVersion = AtmosphereRefresh.version
     val dynamicScheme = if (dynamicColor) {
         LocalBakiDynamicSchemeOverride.current ?: platformDynamicColorScheme(dark)
     } else {

@@ -58,6 +58,7 @@ class PhoneShot {
         val theme: String,
         val dynamic: Boolean,
         val highContrast: Boolean = false,
+        val atmosphere: Boolean = false,
     )
 
     private val modes = listOf(
@@ -67,6 +68,10 @@ class PhoneShot {
         PreviewMode("dynamic-light", "light", true),
         PreviewMode("dynamic-dark-hc", "dark", true, true),
         PreviewMode("dynamic-light-hc", "light", true, true),
+        PreviewMode("atmo-dark", "dark", false, atmosphere = true),
+        PreviewMode("atmo-light", "light", false, atmosphere = true),
+        PreviewMode("atmo-dynamic-dark", "dark", true, atmosphere = true),
+        PreviewMode("atmo-dynamic-light", "light", true, atmosphere = true),
     )
 
     @Test
@@ -110,6 +115,7 @@ class PhoneShot {
                     themeMode = mode.theme,
                     dynamicColor = mode.dynamic,
                     highContrast = mode.highContrast,
+                    atmosphere = mode.atmosphere,
                     reducedMotion = true,
                 ),
             )

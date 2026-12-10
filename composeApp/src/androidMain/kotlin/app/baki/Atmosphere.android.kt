@@ -66,6 +66,7 @@ internal actual fun AtmosphereBackdrop(
         return
     }
     val desaturate = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.58f) })
+    val dynamic = LocalBakiDynamicColor.current
     Box(modifier) {
         Image(
             bitmap = bitmap,
@@ -89,14 +90,23 @@ internal actual fun AtmosphereBackdrop(
                 if (dark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.54f),
             ),
         )
-        Box(
-            Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.72f else 0.12f)),
-        )
+        if (dynamic) {
+            Box(
+                Modifier.fillMaxSize().background(tint.copy(alpha = if (dark) 0.72f else 0.12f)),
+            )
+        } else {
+            // Braun keeps its matte material identity: the photo is only a quiet undertone.
+            Box(
+                Modifier.fillMaxSize().background(
+                    if (dark) BraunCarbon.copy(alpha = 0.64f) else BraunChalk.copy(alpha = 0.68f),
+                ),
+            )
+        }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     listOf(
-                        if (dark) Color(0xFF07111D).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f),
+                        if (dark) Color(0xFF07111D).copy(alpha = 0.56f) else Color.White.copy(alpha = 0.68f),
                         Color.Transparent,
                         if (dark) Color(0xFF05070B).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.16f),
                     ),

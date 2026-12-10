@@ -38,8 +38,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private var notificationRequested = false
-    private val askAtmosphere = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    private val askAtmosphere = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         app.baki.AtmosphereRefresh.version++
+        if (grants.values.any { !it }) PlatformEffects.notice("Wallpaper access denied — using a color wash")
     }
     private val askNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
