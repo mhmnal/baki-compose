@@ -29,6 +29,10 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
@@ -211,7 +215,11 @@ private fun rememberHoverTilt(enabled: Boolean): Pair<Modifier, Offset> {
     return mod to smoothTilt
 }
 
+val LocalBakiSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
+val LocalBakiAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
+
 /** M3E expressive money surface. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun BakiCoverBoard(
     modifier: Modifier = Modifier,
@@ -219,6 +227,7 @@ fun BakiCoverBoard(
     mood: BloomMood = BloomMood.NORMAL,
     @Suppress("UNUSED_PARAMETER") cut: Dp = 26.dp,
     @Suppress("UNUSED_PARAMETER") edgeDp: Float = 6f,
+    sharedKey: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme

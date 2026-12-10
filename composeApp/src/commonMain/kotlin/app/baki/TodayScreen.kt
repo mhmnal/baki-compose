@@ -800,7 +800,7 @@ private fun TodayCover(
     mood: BloomMood = BloomMood.NORMAL,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = if (live) BloomKind.LIVE else BloomKind.TODAY, mood = mood) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = if (live) BloomKind.LIVE else BloomKind.TODAY, mood = mood, sharedKey = "baki-money-hero") {
             val board = LocalBakiBoard.current
             val dynamic = LocalBakiDynamicColor.current
             if (live && !dynamic) {

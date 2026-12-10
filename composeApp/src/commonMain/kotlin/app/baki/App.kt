@@ -45,6 +45,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -115,6 +118,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(initialRepo: BakiRepo? = null) {
     // Encrypted store opening is real I/O. Do it off the composition thread so the brand gate
@@ -412,6 +416,7 @@ private fun AppContent(repo: BakiRepo) {
                     .background(if (atmosphereActive) Color.Transparent else scheme.surface)
                     .layerBackdrop(navBackdrop),
             ) {
+            SharedTransitionLayout {
             AnimatedContent(
                 targetState = if (settingsOpen) 5 else tab,
                 transitionSpec = {
@@ -428,6 +433,10 @@ private fun AppContent(repo: BakiRepo) {
                 modifier = Modifier.fillMaxSize(),
                 label = "tab",
             ) { current ->
+            CompositionLocalProvider(
+                LocalBakiSharedTransitionScope provides this@SharedTransitionLayout,
+                LocalBakiAnimatedVisibilityScope provides this,
+            ) {
             when (current) {
                 0 -> TodayScreen(
                     repo = repo,
@@ -555,6 +564,8 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                 )
+            }
+            }
             }
             }
             }
@@ -1395,7 +1406,7 @@ private fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind.
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
         Spacer(Modifier.height(Space.s))
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom, mood = mood) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom, mood = mood, sharedKey = if (label == "MONEY OUT") "baki-money-hero" else null) {
             val board = LocalBakiBoard.current
             HeroAmount(
                 cents = amountCents,
