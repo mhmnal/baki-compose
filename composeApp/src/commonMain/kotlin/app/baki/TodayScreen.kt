@@ -53,6 +53,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -146,8 +147,14 @@ fun TodayScreen(
     var shiftExpanded by remember(day) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val quick = remember(store) { quickAdds(store) }
+    val compactHero by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 1 ||
+                (listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset > 180)
+        }
+    }
 
-
+    Box(Modifier.fillMaxSize()) {
     PullToRefreshBox(
         isRefreshing = repo.status == "syncing",
         onRefresh = { scope.launch { repo.sync() } },
@@ -503,6 +510,17 @@ fun TodayScreen(
         }
     }
     }
+    AnimatedVisibility(
+        visible = compactHero,
+        enter = fadeIn(tween(140)) + slideInVertically(tween(180)) { -it / 8 },
+        exit = fadeOut(tween(100)),
+        modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = Space.l, vertical = Space.s),
+    ) {
+        CompactTodayTake(day = day, today = today, cents = t.net) {
+            scope.launch { listState.animateScrollToItem(0) }
+        }
+    }
+    }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -786,6 +804,37 @@ fun RowCardIcon(
             Text(amount, color = tint, style = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(fontFeatureSettings = "tnum"))
         }
     }
+    }
+}
+
+@Composable
+private fun CompactTodayTake(day: String, today: String, cents: Long, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(Space.ml),
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+    ) {
+        Row(
+            Modifier.padding(horizontal = Space.l, vertical = Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (day == today) "Today's take" else "Take · ${prettyDate(day)}",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Text(
+                    "RM ${rm(cents)}",
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                )
+            }
+            Text("Back to top", color = scheme.primary, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
