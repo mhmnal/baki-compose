@@ -1,6 +1,30 @@
 # Baki — current status
 
+## Release — 0.128.7 (2026-12-12)
+
+| | |
+|---|---|
+| Version | **0.128.7** |
+| versionCode | **344** |
+| APK | `dist/baki-compose-0.128.7.apk` · R8 · **8,094,577 bytes** |
+| SHA-256 | `2ea1f638a96ff0779242ed84bb5ababfb878e2412e23f284ea79fb686190785e` |
+| Signature | Baki release key, SHA-256 `f73c832f0bd750c77571f219049a4db68e72b0e8351e4c7f0889a510b128c9dc` |
+| Tests | **284 tests, 0 failures** |
+| Phone | **0.128.7 R8 installed on Pixel** (code 344) |
+| Desktop | **0.128.7 installed** |
+| Style tested | Bold, Bright, Soft · dark and light · Nothing dynamic seed |
+
+### Changed
+
+- Strict M3E color roles: primary actions, tertiary hero/FAB, neutral surfaces.
+- Fixed semantic success token for income and covered states.
+- 90% QS-style dark backdrop; calmer light scrim.
+- Connected groups for receipts, shifts, bills, goals and settings.
+- Scaled success-tested shared hero + scroll-revealed compact Today summary.
+- Detached FAB restored; unified capsule rejected.
+
 ## Release — 0.128.6 (2026-12-10)
+
 
 | | |
 |---|---|
