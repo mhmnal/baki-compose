@@ -2519,7 +2519,7 @@ private fun SpendDayReceipt(
                         loggedTime(e.loggedAt)?.let { if (isNotEmpty()) append(" · "); append("logged $it") }
                     },
                     (if (e.type == "income") "+" else "−") + rm(e.amount),
-                    if (e.type == "income") scheme.resolvedPositiveColor() else scheme.onSurface,
+                    if (e.type == "income") bakiSuccessColor() else scheme.onSurface,
                     icon = categoryIcon(e.cat),
                         onLongPress = { onEditEntry(e) },
                         onDelete = requestDelete,

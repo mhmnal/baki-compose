@@ -231,12 +231,25 @@ fun BakiCoverBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val expressiveHero = bloom == BloomKind.TODAY || bloom == BloomKind.LIVE
+    val face = if (expressiveHero) scheme.tertiaryContainer else scheme.surfaceContainerHigh
+    val ink = if (expressiveHero) scheme.onTertiaryContainer else scheme.onSurface
     val board = boardFor(bloom, mood).copy(
-        face = scheme.primaryContainer,
-        ink = scheme.onPrimaryContainer,
+        face = face,
+        ink = ink,
         edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
     )
-    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.primaryContainer).qsInnerRimLight()) {
+    val sharedScope = LocalBakiSharedTransitionScope.current
+    val animatedScope = LocalBakiAnimatedVisibilityScope.current
+    val sharedModifier = if (sharedKey != null && sharedScope != null && animatedScope != null) {
+        with(sharedScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(sharedKey),
+                animatedVisibilityScope = animatedScope,
+            )
+        }
+    } else Modifier
+    Box(modifier.fillMaxWidth().then(sharedModifier).clip(MaterialTheme.shapes.extraLarge).background(face).qsInnerRimLight()) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }
@@ -251,11 +264,11 @@ fun VaultMastheadBoard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val board = boardFor(BloomKind.VAULT, mood).copy(
-        face = scheme.primaryContainer,
-        ink = scheme.onPrimaryContainer,
+        face = scheme.surfaceContainerHigh,
+        ink = scheme.onSurface,
         edge = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary,
     )
-    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.primaryContainer)) {
+    Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(scheme.surfaceContainerHigh)) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }

@@ -218,7 +218,7 @@ fun PlanScreen(
                             Spacer(Modifier.height(Space.xs))
                             BraunGaugeBar(
                                 progress = barFrac,
-                                color = if (remaining == 0L) scheme.tertiary else scheme.primary,
+                                color = if (remaining == 0L) bakiSuccessColor() else scheme.primary,
                             )
                             Spacer(Modifier.height(Space.xs))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -328,7 +328,7 @@ fun PlanScreen(
                             }
                             if (isPaid) {
                                 val paidLabel = if (payment.amount != bill.amount) "Paid · RM ${rm(payment.amount)}" else "Paid"
-                                Text(paidLabel, color = scheme.tertiary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                                Text(paidLabel, color = bakiSuccessColor(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
                             } else {
                                 FilledTonalButton(
                                     enabled = !repo.readOnly,

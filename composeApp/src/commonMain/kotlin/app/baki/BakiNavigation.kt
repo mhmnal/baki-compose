@@ -417,7 +417,7 @@ fun BakiExtendedFab(
     val containerColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.surfaceContainerHighest
-            else -> scheme.primary
+            else -> scheme.tertiary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "extendedFabBg",
@@ -425,7 +425,7 @@ fun BakiExtendedFab(
     val contentColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.onSurface
-            else -> scheme.onPrimary
+            else -> scheme.onTertiary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "extendedFabFg",
@@ -513,7 +513,7 @@ fun BakiMorphFab(
     val containerColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.surfaceContainerHighest
-            else -> scheme.primary
+            else -> scheme.tertiary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabBg",
@@ -521,7 +521,7 @@ fun BakiMorphFab(
     val contentColor by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             open -> scheme.onSurface
-            else -> scheme.onPrimary
+            else -> scheme.onTertiary
         },
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
@@ -580,7 +580,7 @@ private fun BottomItem(
         label = "bottomItemPillWidth",
     )
     val pillColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected && drawOwnPill) scheme.primaryContainer else ColorTransparent,
+        targetValue = if (selected && drawOwnPill) scheme.secondaryContainer else ColorTransparent,
         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs),
         label = "bottomItemPillColor",
     )
@@ -590,7 +590,7 @@ private fun BottomItem(
         label = "bottomItemIconScale",
     )
     val iconTint by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.TabFadeMs),
         label = "bottomItemIconTint",
     )
@@ -772,7 +772,7 @@ private fun RailItem(
             Modifier
                 .size(36.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(if (selected) scheme.primaryContainer else ColorTransparent)
+                .background(if (selected) scheme.secondaryContainer else ColorTransparent)
                 .then(
                     if (selected) Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.small)
                     else Modifier,
@@ -782,7 +782,7 @@ private fun RailItem(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                tint = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )
         }

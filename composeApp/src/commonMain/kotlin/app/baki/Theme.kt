@@ -31,6 +31,14 @@ import baki_compose.composeapp.generated.resources.ibm_plex_mono_semibold
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
+/** Fixed semantic success: finance meaning must not change with the wallpaper seed. */
+private val BakiSuccessLight = Color(0xFF006C4C)
+private val BakiSuccessDark = Color(0xFF7BE3B0)
+
+@Composable
+fun bakiSuccessColor(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BakiSuccessDark else BakiSuccessLight
+
 /** Role-aware contrast levels for dynamic-color text. */
 enum class ContrastRole(val minRatio: Float) {
     BodyOrRowValue(4.5f),

@@ -327,8 +327,8 @@ fun ShapeNavButton(
     onClick: () -> Unit,
     description: String,
     modifier: Modifier = Modifier,
-    background: Color = MaterialTheme.colorScheme.primaryContainer,
-    ink: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    background: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ink: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
