@@ -118,62 +118,43 @@ fun BakiBottomNavigation(
         return
     }
 
-    val rimColor = scheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f)
-    val boxMod = (if (compactDock) modifier else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m))
-    Box(boxMod) {
-        // Solid matte Braun hardware dock with a 1dp hairline rim and optional action socket.
-        Box(
-            Modifier.matchParentSize()
-                .drawBehind {
-                    drawRoundRect(
-                        color = scheme.surfaceContainerHigh,
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                    )
-                    drawRoundRect(
-                        color = rimColor,
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                    if (hasAction) {
-                        val gap = ActionMoat.toPx()
-                        val tab = 48.dp.toPx()
-                        val inset = 14.dp.toPx()
-                        val socket = tab + gap * 2f
-                        val topLeft = Offset(
-                            x = size.width - inset - tab - gap,
-                            y = (size.height - socket) / 2f,
-                        )
-                        val radius = CornerRadius(ActionTabRadius.toPx() + gap, ActionTabRadius.toPx() + gap)
-                        val socketFill = if (isDark) scheme.surfaceContainerLowest else scheme.surfaceContainerHighest
-                        drawRoundRect(
-                            color = socketFill,
-                            topLeft = topLeft,
-                            size = Size(socket, socket),
-                            cornerRadius = radius,
-                        )
-                        drawRoundRect(
-                            color = scheme.outline.copy(alpha = if (isDark) 0.28f else 0.22f),
-                            topLeft = topLeft,
-                            size = Size(socket, socket),
-                            cornerRadius = radius,
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
-                    }
-                }
-                // The socket is chrome: a tap there must not reach the ledger behind it.
-                .pointerInput(hasAction) {
-                    if (hasAction) detectTapGestures { }
-                },
+    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
+            scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
+        ),
+    )
+    val dockGlass = if (backdrop != null && !reduced) {
+        Modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = { CircleShape },
+            effects = {
+                vibrancy()
+                blur(18.dp.toPx())
+            },
+            onDrawSurface = {
+                drawRect(scheme.surfaceContainerLow.copy(alpha = if (isDark) 0.86f else 0.90f))
+            },
         )
-        val barHeight = when {
-            hasAction -> 78.dp
-            compactDock -> 64.dp
-            else -> 68.dp
-        }
+    } else {
+        Modifier.background(scheme.surfaceContainerLow, CircleShape)
+    }
+    val boxMod = if (compactDock) modifier.fillMaxWidth() else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
+    Box(
+        boxMod
+            .height(64.dp)
+            .graphicsLayer {
+                shadowElevation = if (backdrop != null) 8.dp.toPx() else 3.dp.toPx()
+                shape = CircleShape
+                clip = false
+            }
+            .clip(CircleShape)
+            .then(dockGlass)
+            .border(1.dp, rimBrush, CircleShape),
+    ) {
         Row(
-            Modifier.fillMaxWidth().height(barHeight).padding(horizontal = Space.xs),
+            Modifier.fillMaxSize().padding(horizontal = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             labels.forEachIndexed { i, label ->
                 BottomItem(
@@ -186,9 +167,8 @@ fun BakiBottomNavigation(
                 )
             }
             if (action != null) {
-                Spacer(Modifier.width(Space.xs))
                 Box(
-                    Modifier.width(60.dp).fillMaxHeight().padding(end = Space.s),
+                    Modifier.width(64.dp).fillMaxHeight().padding(4.dp),
                     contentAlignment = Alignment.Center,
                 ) { action() }
             }

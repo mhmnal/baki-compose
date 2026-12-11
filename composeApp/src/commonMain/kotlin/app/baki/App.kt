@@ -430,7 +430,8 @@ private fun AppContent(repo: BakiRepo) {
                         if (sharedHeroHop) {
                             // The shared money hero already carries the spatial movement; sliding
                             // the whole screen as well makes the outgoing ledger ghost through it.
-                            fadeIn(fade).togetherWith(fadeOut(fade))
+                            fadeIn(tween(durationMillis = 150, delayMillis = 45))
+                                .togetherWith(fadeOut(tween(durationMillis = 80)))
                         } else {
                             val dir = if (targetState >= initialState) 1 else -1
                             val slide = motion.defaultSpatialSpec<IntOffset>()
@@ -646,20 +647,21 @@ private fun AppContent(repo: BakiRepo) {
                     icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
                     selected = if (settingsOpen) -1 else tab,
                     onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
-                    action = null,
+                    action = if (showFab) {
+                        {
+                            BakiMorphFab(
+                                label = fabLabel,
+                                open = addMenuOpen,
+                                onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
+                            )
+                        }
+                    } else null,
                     compactDock = true,
                     backdrop = navBackdrop,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("bottom-navigation"),
                 )
-                if (showFab) {
-                    BakiMorphFab(
-                        label = fabLabel,
-                        open = addMenuOpen,
-                        onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
-                    )
-                }
             }
         } else {
             BakiBottomNavigation(
