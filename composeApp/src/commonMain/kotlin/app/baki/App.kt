@@ -423,11 +423,20 @@ private fun AppContent(repo: BakiRepo) {
                     if (reduceMotion) {
                         androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
                     } else {
-                        val dir = if (targetState >= initialState) 1 else -1
                         val fade = motion.fastEffectsSpec<Float>()
-                        val slide = motion.defaultSpatialSpec<IntOffset>()
-                        (fadeIn(fade) + slideInHorizontally(slide) { dir * (it / 24) })
-                            .togetherWith(fadeOut(fade) + slideOutHorizontally(slide) { -dir * (it / 24) })
+                        val sharedHeroHop =
+                            (initialState == 0 && targetState == 1) ||
+                                (initialState == 1 && targetState == 0)
+                        if (sharedHeroHop) {
+                            // The shared money hero already carries the spatial movement; sliding
+                            // the whole screen as well makes the outgoing ledger ghost through it.
+                            fadeIn(fade).togetherWith(fadeOut(fade))
+                        } else {
+                            val dir = if (targetState >= initialState) 1 else -1
+                            val slide = motion.defaultSpatialSpec<IntOffset>()
+                            (fadeIn(fade) + slideInHorizontally(slide) { dir * (it / 24) })
+                                .togetherWith(fadeOut(fade) + slideOutHorizontally(slide) { -dir * (it / 24) })
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
