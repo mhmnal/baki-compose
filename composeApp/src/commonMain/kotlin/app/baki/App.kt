@@ -647,21 +647,20 @@ private fun AppContent(repo: BakiRepo) {
                     icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
                     selected = if (settingsOpen) -1 else tab,
                     onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
-                    action = if (showFab) {
-                        {
-                            BakiMorphFab(
-                                label = fabLabel,
-                                open = addMenuOpen,
-                                onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
-                            )
-                        }
-                    } else null,
+                    action = null,
                     compactDock = true,
                     backdrop = navBackdrop,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("bottom-navigation"),
                 )
+                if (showFab) {
+                    BakiMorphFab(
+                        label = fabLabel,
+                        open = addMenuOpen,
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); addMenuOpen = !addMenuOpen },
+                    )
+                }
             }
         } else {
             BakiBottomNavigation(

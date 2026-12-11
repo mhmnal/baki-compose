@@ -34,7 +34,7 @@ class UiContractTest {
     }
 
     @Test
-    fun morphFabIsIntegratedIntoTheNavigation() = runSkikoComposeUiTest(
+    fun morphFabSitsBesideTheNavigation() = runSkikoComposeUiTest(
         size = Size(720f, 1600f), density = Density(2f),
     ) {
         PhonePreview.active = true
@@ -44,8 +44,8 @@ class UiContractTest {
             val fab = onNodeWithTag("fab-add").getUnclippedBoundsInRoot()
             val nav = onNodeWithTag("bottom-navigation").getUnclippedBoundsInRoot()
             assertTrue(
-                fab.left.value >= nav.left.value - 1f && fab.right.value <= nav.right.value + 1f,
-                "morph FAB ${fab.left.value}..${fab.right.value} should sit inside nav ${nav.left.value}..${nav.right.value}",
+                fab.left.value >= nav.right.value - 1f,
+                "morph FAB ${fab.left.value}..${fab.right.value} should sit to the right of nav ${nav.left.value}..${nav.right.value}",
             )
             assertTrue(
                 fab.top.value >= nav.top.value - 1f && fab.bottom.value <= nav.bottom.value + 1f,
