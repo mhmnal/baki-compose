@@ -7,8 +7,8 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ```text
 Version       0.128.7
 Code          344
-Tests         279 green
-R8 APK        dist/baki-compose-0.128.7.apk (8,061,809 bytes, signed, published on /dl)
+Tests         284 green
+R8 APK        dist/baki-compose-0.128.7.apk (8,094,577 bytes, signed, published on /dl)
 Phone         0.128.7 R8 installed on Pixel (code 344); Nothing not connected
 Desktop       0.128.7 installed at ~/.local/opt/baki
 ```

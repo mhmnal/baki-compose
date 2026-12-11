@@ -19,7 +19,7 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 
 ## State
 
-- Tests: **279 green**
+- Tests: **284 green**
 - APK: `dist/baki-compose-0.128.7.apk`, published to `/dl`
 - Desktop: **0.128.7 installed**
 - Phone: **0.128.7 R8 installed on Pixel**; Nothing not connected
