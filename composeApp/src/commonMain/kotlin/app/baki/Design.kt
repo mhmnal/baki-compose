@@ -253,8 +253,8 @@ fun ConnectedChoiceGroup(
     val colors = androidx.compose.material3.ToggleButtonDefaults.toggleButtonColors(
         containerColor = scheme.surfaceContainerHigh,
         contentColor = scheme.onSurfaceVariant,
-        checkedContainerColor = scheme.primary,
-        checkedContentColor = scheme.onPrimary,
+        checkedContainerColor = scheme.secondaryContainer,
+        checkedContentColor = scheme.onSecondaryContainer,
     )
     Row(
         modifier = modifier.semantics { selectableGroup() },

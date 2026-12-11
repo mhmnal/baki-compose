@@ -393,7 +393,7 @@ private fun WeekPickerSheet(
         options.forEach { option ->
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = if (option.weekStart == selectedWeek) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                color = if (option.weekStart == selectedWeek) scheme.secondaryContainer else scheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth().testTag("week-option-${option.weekStart}").clickable { onSelect(option.weekStart) },
             ) {
                 Row(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {

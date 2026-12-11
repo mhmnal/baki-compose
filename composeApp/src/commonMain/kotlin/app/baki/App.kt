@@ -1847,13 +1847,13 @@ fun LiveCard(
                         Text("Break-even", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                         Text(
                             if (be.covered) "Covered" else be.minutesToGo?.let { "${it.toInt()} min to go" } ?: "Add a payout",
-                            color = if (be.covered) scheme.tertiary else scheme.onSurfaceVariant,
+                            color = if (be.covered) bakiSuccessColor() else scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                         )
                     }
                     BraunGaugeBar(
                         progress = beFrac,
-                        color = if (be.covered) scheme.tertiary else scheme.primary,
+                        color = if (be.covered) bakiSuccessColor() else scheme.primary,
                     )
                 }
 
@@ -2344,8 +2344,8 @@ private fun SpendingScreen(
                             border = null,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                             modifier = Modifier.bakiPressSquish(chipInter).heightIn(min = Control.primary).widthIn(min = 52.dp),
@@ -3347,7 +3347,7 @@ private fun MoreScreen(
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 )
                 if (paid) {
-                    Text("${bill.name} covered", color = scheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+                    Text("${bill.name} covered", color = bakiSuccessColor(), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     FilledTonalButton(
                         onClick = {

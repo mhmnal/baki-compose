@@ -140,7 +140,7 @@ fun PlanScreen(
                                     .clickable(enabled = !repo.readOnly, onClick = openCashAnchor)
                                     .padding(vertical = Space.xs),
                             )
-                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else scheme.tertiary)
+                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else bakiSuccessColor())
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary)
                         }
                     } else {
@@ -159,7 +159,7 @@ fun PlanScreen(
                                     .padding(vertical = Space.xs),
                             )
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
-                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else scheme.tertiary, Modifier.weight(1f))
+                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else bakiSuccessColor(), Modifier.weight(1f))
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary, Modifier.weight(1f))
                         }

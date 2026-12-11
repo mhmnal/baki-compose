@@ -187,7 +187,7 @@ fun QuickCaptureSheet(
                             .heightIn(min = 48.dp)
                             .bakiPressSquish(chipInter)
                             .clip(MaterialTheme.shapes.small)
-                            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                            .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow, MaterialTheme.shapes.small)
                             .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 cat = c.id
@@ -196,8 +196,8 @@ fun QuickCaptureSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
-                        Icon(categoryIcon(c.id), contentDescription = null, tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                        Text(c.name, color = if (selected) scheme.onPrimaryContainer else scheme.onSurface, style = MaterialTheme.typography.labelLarge)
+                        Icon(categoryIcon(c.id), contentDescription = null, tint = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        Text(c.name, color = if (selected) scheme.onSecondaryContainer else scheme.onSurface, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
