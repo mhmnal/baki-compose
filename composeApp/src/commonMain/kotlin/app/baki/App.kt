@@ -1158,8 +1158,8 @@ fun Header(
         Surface(
             onClick = onToggleSettings,
             shape = CircleShape,
-            color = if (settingsOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (settingsOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (settingsOpen) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (settingsOpen) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(40.dp)
                 .testTag("header-settings")
