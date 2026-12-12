@@ -72,14 +72,19 @@ fun PlanScreen(
     }
     val totalBillsCents = remember(bills) { bills.sumOf { it.amount } }
     val goalsSavedCents = remember(goals) { goals.sumOf { it.savedCents } }
+    val commitments = remember(store) { store.commitments.filter { it.active }.sortedBy { it.dueDate } }
+    val unpaidCommitmentsCents = remember(store, commitments) {
+        commitments.filter { it.paidAt.isBlank() }.sumOf { it.amount }
+    }
     val anchoredCashCents = allTimeCash.cashNet + store.settings.cashOffsetCents
-    val safeToSpendCents = anchoredCashCents - unpaidBillsCents - goalsSavedCents
+    val safeToSpendCents = anchoredCashCents - unpaidBillsCents - goalsSavedCents - unpaidCommitmentsCents
 
     var managingFund by remember { mutableStateOf<String?>(null) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var addingGoal by remember { mutableStateOf(false) }
     var editingCashAnchor by remember { mutableStateOf(false) }
     var settlingBill by remember { mutableStateOf<Pair<Bill, String>?>(null) }
+    var addingCommitment by remember { mutableStateOf(false) }
 
     LazyColumn(
         state = listState,
@@ -360,6 +365,64 @@ fun PlanScreen(
 
         item {
             InstrumentPlate(
+                title = "Upcoming commitments",
+                trailing = if (commitments.isEmpty()) "none" else "RM ${rm(unpaidCommitmentsCents)} left",
+            ) {
+                if (commitments.isEmpty()) {
+                    Text(
+                        "One-off dated payments such as a phone instalment.",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else {
+                    ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
+                        commitments.forEachIndexed { index, c ->
+                            Surface(
+                                shape = GroupTokens.itemShape(index, commitments.size),
+                                color = scheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(c.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text(
+                                            "RM ${rm(c.amount)} · due ${prettyDate(c.dueDate)}",
+                                            color = scheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                    }
+                                    if (c.paidAt.isNotBlank()) {
+                                        Text("Paid", color = bakiSuccessColor(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                                    } else {
+                                        TextButton(
+                                            onClick = { scope.launch { repo.payCommitment(c.id) } },
+                                            enabled = !repo.readOnly,
+                                            contentPadding = PaddingValues(horizontal = Space.s),
+                                        ) { Text("Mark paid") }
+                                    }
+                                    TextButton(
+                                        onClick = { scope.launch { repo.deleteCommitment(c.id) } },
+                                        enabled = !repo.readOnly,
+                                        contentPadding = PaddingValues(horizontal = Space.xs),
+                                    ) { Text("Remove", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { addingCommitment = true }, enabled = !repo.readOnly) {
+                        Text("+ Add commitment", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    }
+                }
+            }
+        }
+
+        item {
+            InstrumentPlate(
                 "Reserves & Caps",
                 if (fundAccounts.size <= 2) "rolling" else "${fundAccounts.size} accounts",
             ) {
@@ -404,6 +467,16 @@ fun PlanScreen(
         )
     }
 
+    if (addingCommitment) {
+        CommitmentDialog(
+            onDismiss = { addingCommitment = false },
+            onSave = { name, cents, dueDate, category ->
+                addingCommitment = false
+                scope.launch { repo.addCommitment(name, cents, dueDate, category) }
+            },
+        )
+    }
+
     if (editingCashAnchor) {
         CashAnchorDialog(
             rawCashCents = allTimeCash.cashNet,
@@ -438,6 +511,37 @@ fun PlanScreen(
             },
         )
     }
+}
+
+@Composable
+private fun CommitmentDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, Long, String, String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf(addDays(todayIso(), 1)) }
+    var category by remember { mutableStateOf("other") }
+    BakiAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New commitment") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("Amount (RM)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = dueDate, onValueChange = { dueDate = it }, label = { Text("Due date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val cents = parseRmCents(amountText) ?: return@TextButton
+                if (name.isBlank() || cents <= 0L || !isValidIsoDate(dueDate)) return@TextButton
+                onSave(name.trim(), cents, dueDate, category.trim().ifEmpty { "other" })
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

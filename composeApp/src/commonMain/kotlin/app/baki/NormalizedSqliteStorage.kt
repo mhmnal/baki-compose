@@ -13,6 +13,7 @@ private data class StoreAux(
     val dayCloses: Map<String, DayClose> = emptyMap(),
     val statementMarks: Map<String, StatementMark> = emptyMap(),
     val envelopeMoves: Map<String, Map<String, Double>> = emptyMap(),
+    val commitments: List<Commitment> = emptyList(),
 )
 
 private fun auxOf(store: Store) = StoreAux(
@@ -24,6 +25,7 @@ private fun auxOf(store: Store) = StoreAux(
     dayCloses = store.dayCloses,
     statementMarks = store.statementMarks,
     envelopeMoves = store.envelopeMoves,
+    commitments = store.commitments,
 )
 
 private fun auxJson(store: Store): String =
@@ -90,6 +92,7 @@ class NormalizedSqliteStorage(
             envelopeMoves = aux.envelopeMoves,
             reserveTxns = reserves,
             odometerReadings = odometers,
+            commitments = aux.commitments,
         )
     }
 

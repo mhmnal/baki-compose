@@ -119,6 +119,24 @@ data class Shift(
     val active: Boolean = true,
 )
 
+/** A one-off dated commitment such as a phone instalment. */
+@Serializable data class Commitment(
+    val id: String,
+    val name: String,
+    /** cents */
+    val amount: Long,
+    /** ISO date (YYYY-MM-DD); this is a real due date, not a billing period. */
+    val dueDate: String,
+    val category: String = "other",
+    val note: String = "",
+    val updated: String = "",
+    /** Set when paid; the linked expense is the cash movement. */
+    val paidAt: String = "",
+    val entryId: String = "",
+    /** soft delete, so removal syncs without deleting an expense */
+    val active: Boolean = true,
+)
+
 /** "This bill's 2026-12 (or 2026) period was paid by this entry." */
 @Serializable data class BillPayment(
     val billId: String,
@@ -250,6 +268,8 @@ data class Store(
     /** recurring commitments; payments link to ordinary expense entries */
     val bills: List<Bill> = emptyList(),
     val billPayments: List<BillPayment> = emptyList(),
+    /** one-off dated commitments; payments link to ordinary expense entries */
+    val commitments: List<Commitment> = emptyList(),
     /** Notes written on a day page; absent from older stores. */
     val dayNotes: Map<String, DayNote> = emptyMap(),
     /** Reviewed/closed day pages; absent from older stores. */

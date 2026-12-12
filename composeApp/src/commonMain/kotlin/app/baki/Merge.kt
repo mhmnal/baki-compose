@@ -70,6 +70,11 @@ fun mergeStores(
         val cur = reserveTxns[tx.id]
         if (cur == null || tx.updated >= cur.updated) reserveTxns[tx.id] = tx
     }
+    val commitments = LinkedHashMap<String, Commitment>()
+    for (c in a.commitments + b.commitments) {
+        val cur = commitments[c.id]
+        if (cur == null || c.updated >= cur.updated) commitments[c.id] = c
+    }
     val envelopeMoves = LinkedHashMap<String, Map<String, Double>>()
     for (source in listOf(a.envelopeMoves, b.envelopeMoves)) {
         for ((month, moves) in source) {
@@ -126,6 +131,7 @@ fun mergeStores(
         billPayments = (a.billPayments + b.billPayments)
             .groupBy { it.billId to it.period }
             .map { (_, list) -> list.maxByOrNull { it.updated }!! },
+        commitments = commitments.values.toList(),
         dayNotes = dayNotes,
         dayCloses = dayCloses,
         weekCloses = weekCloses,

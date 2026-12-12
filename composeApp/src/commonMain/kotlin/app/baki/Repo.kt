@@ -424,6 +424,77 @@ class BakiRepo(
         true
     }
 
+    suspend fun addCommitment(
+        name: String,
+        amountCents: Long,
+        dueDate: String,
+        category: String = "other",
+        note: String = "",
+    ): Boolean {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty() || amountCents <= 0L || !isValidIsoDate(dueDate)) return false
+        val ok = mutex.withLock {
+            if (config.allowWrites.not()) return@withLock false
+            val now = nowIso()
+            val c = Commitment(
+                id = newId("cm"),
+                name = cleanName,
+                amount = amountCents,
+                dueDate = dueDate,
+                category = category,
+                note = note.trim(),
+                updated = now,
+            )
+            store = store.copy(commitments = store.commitments + c, updatedAt = now)
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
+    }
+
+    suspend fun deleteCommitment(id: String): Boolean {
+        val ok = mutex.withLock {
+            if (config.allowWrites.not()) return@withLock false
+            val existing = store.commitments.firstOrNull { it.id == id } ?: return@withLock false
+            val now = nowIso()
+            store = store.copy(
+                commitments = store.commitments.map { if (it.id == id) existing.copy(active = false, updated = now) else it },
+                updatedAt = now,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
+    }
+
+    /** Pays a one-off commitment by creating the matching ordinary expense. */
+    suspend fun payCommitment(id: String, date: String = todayIso()): Boolean {
+        val ok = mutex.withLock {
+            if (config.allowWrites.not()) return@withLock false
+            val c = store.commitments.firstOrNull { it.id == id && it.active && it.paidAt.isBlank() }
+                ?: return@withLock false
+            val now = nowIso()
+            val entry = Entry(
+                id = newId("e"), date = date, type = "expense", cat = c.category,
+                amount = c.amount, note = c.note.ifBlank { c.name },
+                updated = now, loggedAt = now,
+            )
+            store = store.copy(
+                entries = store.entries + entry,
+                commitments = store.commitments.map {
+                    if (it.id == id) it.copy(paidAt = now, entryId = entry.id, updated = now) else it
+                },
+                updatedAt = now,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
+    }
+
     /** Pays one bill for a period: an expense entry dated today plus the link that marks it covered. */
     suspend fun payBill(
         billId: String,
