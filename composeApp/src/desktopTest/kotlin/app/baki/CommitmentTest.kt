@@ -33,6 +33,16 @@ class CommitmentTest {
     }
 
     @Test
+    fun safeToSpendScopeUsesDueMonth() {
+        val jan = c
+        val feb = c.copy(id = "cm2", name = "Feb", dueDate = "2027-02-08", updated = "x2")
+        val store = Store(commitments = listOf(jan, feb))
+        assertEquals(25_175, Commitments.unpaidTotal(store, "2027-01"))
+        assertEquals(25_175, Commitments.unpaidTotal(store, "2027-02"))
+        assertEquals(0, Commitments.unpaidTotal(store, "2026-12"))
+    }
+
+    @Test
     fun payingCreatesLinkedExpense() = runBlocking {
         val storage = MemoryStorage(Store(commitments = listOf(c)))
         val repo = BakiRepo(

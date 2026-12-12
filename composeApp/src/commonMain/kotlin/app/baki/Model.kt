@@ -159,6 +159,19 @@ data class OdometerReading(
     val updated: String = "",
 )
 
+/** One-off dated commitments, scoped exactly like bills: only the selected month affects cash. */
+object Commitments {
+    fun active(store: Store): List<Commitment> = store.commitments.filter { it.active }
+
+    fun dueIn(store: Store, month: String): List<Commitment> =
+        active(store).filter { it.dueDate.startsWith(month) }.sortedBy { it.dueDate }
+
+    fun unpaidIn(store: Store, month: String): List<Commitment> =
+        dueIn(store, month).filter { it.paidAt.isBlank() }
+
+    fun unpaidTotal(store: Store, month: String): Long = unpaidIn(store, month).sumOf { it.amount }
+}
+
 @Serializable data class Cat(val id: String, val name: String, val icon: String)
 
 @Serializable

@@ -72,10 +72,9 @@ fun PlanScreen(
     }
     val totalBillsCents = remember(bills) { bills.sumOf { it.amount } }
     val goalsSavedCents = remember(goals) { goals.sumOf { it.savedCents } }
-    val commitments = remember(store) { store.commitments.filter { it.active }.sortedBy { it.dueDate } }
-    val unpaidCommitmentsCents = remember(store, commitments) {
-        commitments.filter { it.paidAt.isBlank() }.sumOf { it.amount }
-    }
+    val commitments = remember(store) { Commitments.active(store).sortedBy { it.dueDate } }
+    val monthlyCommitments = remember(store, month) { Commitments.unpaidIn(store, month) }
+    val unpaidCommitmentsCents = remember(store, month) { Commitments.unpaidTotal(store, month) }
     val anchoredCashCents = allTimeCash.cashNet + store.settings.cashOffsetCents
     val safeToSpendCents = anchoredCashCents - unpaidBillsCents - goalsSavedCents - unpaidCommitmentsCents
 
@@ -366,7 +365,7 @@ fun PlanScreen(
         item {
             InstrumentPlate(
                 title = "Upcoming commitments",
-                trailing = if (commitments.isEmpty()) "none" else "RM ${rm(unpaidCommitmentsCents)} left",
+                trailing = if (commitments.isEmpty()) "none" else "RM ${rm(unpaidCommitmentsCents)} this month",
             ) {
                 if (commitments.isEmpty()) {
                     Text(
@@ -375,6 +374,13 @@ fun PlanScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {
+                    if (monthlyCommitments.isEmpty()) {
+                        Text(
+                            "Nothing due in ${monthLabel(month)}. Future commitments are listed below.",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
                         commitments.forEachIndexed { index, c ->
                             Surface(
