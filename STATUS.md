@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.128.8 (2026-12-13)
+
+| | |
+|---|---|
+| Version | **0.128.8** |
+| versionCode | **345** |
+| APK | `dist/baki-compose-0.128.8.apk` · R8 · **8,094,577 bytes** |
+| SHA-256 | `8bb6f02625d4a04a606db601722c802146d8399b0e27f49f689259baf95e39e1` |
+| Tests | **288 tests, 0 failures** |
+| Phone | **0.128.8 R8 installed on Nothing Phone 3a** (code 345) |
+| Desktop | **0.128.8 installed** |
+
+### Changed
+
+- One-off dated commitments in Plan, separate from recurring bills and goals.
+- Mark-paid creates a linked ordinary expense; remove is a soft delete.
+- Commitments count against Safe to Spend only in their due month.
+- Normalized SQLite/JSON/sync persistence; schema remains v4.
+- Sync server preserves and merges commitments.
+
 ## Release — 0.128.7 (2026-12-12)
+
 
 | | |
 |---|---|
