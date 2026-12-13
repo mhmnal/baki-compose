@@ -1,6 +1,9 @@
 package app.baki
 
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialShapes
@@ -147,49 +150,59 @@ fun TodayScreen(
     var shiftExpanded by remember(day) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val quick = remember(store) { quickAdds(store) }
-    val compactHero by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 1 ||
-                (listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset > 180)
+    val density = LocalDensity.current
+    val maxCollapsePx = with(density) { 116.dp.toPx() }
+    var collapsePx by remember { mutableStateOf(0f) }
+    val collapseFraction by remember(maxCollapsePx) {
+        derivedStateOf { (collapsePx / maxCollapsePx).coerceIn(0f, 1f) }
+    }
+    val heroNestedScroll = remember(maxCollapsePx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                if (dy < 0f && collapsePx < maxCollapsePx) {
+                    val prev = collapsePx
+                    collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
+                    return Offset(0f, -(collapsePx - prev))
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                if (dy > 0f && collapsePx > 0f && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
+                    val prev = collapsePx
+                    collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
+                    return Offset(0f, prev - collapsePx)
+                }
+                return Offset.Zero
+            }
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-    PullToRefreshBox(
-        isRefreshing = repo.status == "syncing",
-        onRefresh = { scope.launch { repo.sync() } },
-        modifier = Modifier.fillMaxSize(),
-        // the header dot already reports sync state, so no spinner over the content
-        indicator = {},
-    ) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
-        verticalArrangement = Arrangement.spacedBy(Space.s),
-        // Leave room for the floating bar and the + at the end of the page.
-        contentPadding = PaddingValues(top = 6.dp, bottom = bottomInset),
-    ) {
-        item { DayPill(day, today, onDay) }
+    val largeText = density.fontScale >= 1.6f
+    val reduced = LocalReducedMotion.current
+    val targetHours = shifts.sumOf { it.hours }
+    val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
+    val liveActive = live != null && day == today
+    val livePaused = liveActive && isPaused(live!!)
+    val heroMood = when {
+        t.net < 0L -> BloomMood.NEGATIVE
+        livePaused -> BloomMood.PAUSED
+        targetCents > 0L && operating.net >= targetCents -> BloomMood.TARGET_HIT
+        else -> BloomMood.NORMAL
+    }
 
-        item {
-            val largeText = LocalDensity.current.fontScale >= 1.6f
-            Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxSize().nestedScroll(heroNestedScroll)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 6.dp)) {
+            DayPill(day, today, onDay)
+            Spacer(Modifier.height(Space.s))
+            if (collapseFraction < 0.55f) {
                 PhoneSectionLabel(
                     if (day == today) "today's take" else "that day's take",
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(Space.xs))
-                val reduced = LocalReducedMotion.current
-                val targetHours = shifts.sumOf { it.hours }
-                val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
-                val liveActive = live != null && day == today
-                val livePaused = liveActive && isPaused(live!!)
-                val heroMood = when {
-                    t.net < 0L -> BloomMood.NEGATIVE
-                    livePaused -> BloomMood.PAUSED
-                    targetCents > 0L && operating.net >= targetCents -> BloomMood.TARGET_HIT
-                    else -> BloomMood.NORMAL
-                }
                 TodayCover(
                     cents = t.net,
                     reducedMotion = reduced,
@@ -199,7 +212,31 @@ fun TodayScreen(
                     stampKey = stampKey,
                     mood = heroMood,
                 )
-                Spacer(Modifier.height(Space.s))
+            } else {
+                CompactTodayTake(day = day, today = today, cents = t.net) {
+                    scope.launch {
+                        collapsePx = 0f
+                        listState.animateScrollToItem(0)
+                    }
+                }
+            }
+        }
+    PullToRefreshBox(
+        isRefreshing = repo.status == "syncing",
+        onRefresh = { scope.launch { repo.sync() } },
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        // the header dot already reports sync state, so no spinner over the content
+        indicator = {},
+    ) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+        // Leave room for the floating bar and the + at the end of the page.
+        contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
+    ) {
+        item {
+            Column(Modifier.fillMaxWidth()) {
                 FoodStrip(
                     food, paidUntil, animate = !reduced,
                     onClick = { if (!repo.readOnly) onPreset("food") },
@@ -258,7 +295,7 @@ fun TodayScreen(
                     MutableTransitionState(reduced).apply { targetState = true }
                 }
                 val motion = MaterialTheme.motionScheme
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visibleState = visible,
                     enter = if (reduced) androidx.compose.animation.EnterTransition.None else {
                         fadeIn(motion.defaultEffectsSpec<Float>()) +
@@ -509,16 +546,6 @@ fun TodayScreen(
             )
         }
     }
-    }
-    AnimatedVisibility(
-        visible = compactHero,
-        enter = fadeIn(tween(140)) + slideInVertically(tween(180)) { -it / 8 },
-        exit = fadeOut(tween(100)),
-        modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = Space.l, vertical = Space.s),
-    ) {
-        CompactTodayTake(day = day, today = today, cents = t.net) {
-            scope.launch { listState.animateScrollToItem(0) }
-        }
     }
     }
 }
@@ -812,28 +839,28 @@ private fun CompactTodayTake(day: String, today: String, cents: Long, onClick: (
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(Space.ml),
-        color = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurface,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = scheme.tertiaryContainer,
+        contentColor = scheme.onTertiaryContainer,
     ) {
         Row(
-            Modifier.padding(horizontal = Space.l, vertical = Space.s),
+            Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     if (day == today) "Today's take" else "Take · ${prettyDate(day)}",
-                    color = scheme.onSurfaceVariant,
+                    color = scheme.onTertiaryContainer.copy(alpha = 0.78f),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
                     "RM ${rm(cents)}",
-                    color = scheme.onSurface,
+                    color = scheme.onTertiaryContainer,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 )
             }
-            Text("Back to top", color = scheme.primary, style = MaterialTheme.typography.labelMedium)
+            Text("Back to top", color = scheme.onTertiaryContainer, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
         }
     }
 }

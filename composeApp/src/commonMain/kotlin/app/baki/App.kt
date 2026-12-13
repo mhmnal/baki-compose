@@ -428,10 +428,10 @@ private fun AppContent(repo: BakiRepo) {
                             (initialState == 0 && targetState == 1) ||
                                 (initialState == 1 && targetState == 0)
                         if (sharedHeroHop) {
-                            // The shared money hero already carries the spatial movement; sliding
-                            // the whole screen as well makes the outgoing ledger ghost through it.
-                            fadeIn(tween(durationMillis = 150, delayMillis = 45))
-                                .togetherWith(fadeOut(tween(durationMillis = 80)))
+                            // The shared money hero already carries the spatial movement; clear the
+                            // outgoing amount in 65ms before fading in the incoming screen.
+                            fadeIn(tween(durationMillis = 140, delayMillis = 65))
+                                .togetherWith(fadeOut(tween(durationMillis = 65)))
                         } else {
                             val dir = if (targetState >= initialState) 1 else -1
                             val slide = motion.defaultSpatialSpec<IntOffset>()
