@@ -2868,7 +2868,8 @@ private fun MoreScreen(
             }
             val check = summarizeBackup(json)
             if (check == null || check.entries != repo.store.entries.size ||
-                check.shifts != repo.store.shifts.size || check.statements != repo.store.statements.size
+                check.shifts != repo.store.shifts.size || check.statements != repo.store.statements.size ||
+                check.commitments != repo.store.commitments.count { it.active }
             ) {
                 ActionFeedback.show("Backup failed verification")
                 return@launch
@@ -3188,6 +3189,7 @@ private fun MoreScreen(
                 repo.config.lastBackupEntries,
                 lastBackupShifts = repo.config.lastBackupShifts,
                 lastBackupStatements = repo.config.lastBackupStatements,
+                lastBackupCommitments = repo.config.lastBackupCommitments,
                 portableBackupExists = portableBackup,
             )
         }

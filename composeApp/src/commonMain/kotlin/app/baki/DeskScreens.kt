@@ -2003,6 +2003,7 @@ internal fun DeskAudit(
                             lastBackupEntries = repo.config.lastBackupEntries,
                             lastBackupShifts = repo.config.lastBackupShifts,
                             lastBackupStatements = repo.config.lastBackupStatements,
+                            lastBackupCommitments = repo.config.lastBackupCommitments,
                             portableBackupExists = PlatformEffects.portableBackupExists(),
                         )
                     }
