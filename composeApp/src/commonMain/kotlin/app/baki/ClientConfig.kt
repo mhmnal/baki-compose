@@ -36,6 +36,7 @@ data class ClientConfig(
     val lastBackupEntries: Int = 0,
     val lastBackupShifts: Int = 0,
     val lastBackupStatements: Int = 0,
+    val lastBackupCommitments: Int = 0,
     val lastBackupBytes: Long = 0,
     /** Last time a backup file was merged back into this device. */
     val lastRestoreAt: Long? = null,

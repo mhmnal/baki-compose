@@ -34,6 +34,8 @@ data class DataHealthReport(
     val payoutGaps: List<PayoutGap>,
     val missingDueBills: List<Bill>,
     val inactiveBills: List<Bill>,
+    val overdueCommitments: List<Commitment> = emptyList(),
+    val staleCommitments: List<Commitment> = emptyList(),
     val odometerFills: Int,
     val fuelFills: Int,
     val backupAt: Long?,
@@ -47,6 +49,7 @@ data class DataHealthReport(
     val needsOdometer: Boolean get() = fuelFills > 0 && odometerFills < 2
     val backupStale: Boolean get() = backupAt == null || backupFileMissing || (backupAgeDays ?: 0) >= 7 || backupBehindEntries
     val issueCount: Int get() = payoutGaps.size + missingDueBills.size + inactiveBills.size +
+        overdueCommitments.size + staleCommitments.size +
         (if (needsOdometer) 1 else 0) + (if (backupStale) 1 else 0) +
         (if (openWeek != null) 1 else 0) + weekVariances.size
 
@@ -60,6 +63,7 @@ fun dataHealth(
     lastBackupEntries: Int,
     lastBackupShifts: Int = store.shifts.size,
     lastBackupStatements: Int = store.statements.size,
+    lastBackupCommitments: Int = store.commitments.count { it.active },
     now: Long = nowMillis(),
     today: String = todayIso(),
     portableBackupExists: Boolean = true,
@@ -77,6 +81,11 @@ fun dataHealth(
         .sortedBy { it.name }
 
     val paymentsByBill = store.billPayments.groupBy { it.billId }
+    val overdueCommitments = Commitments.active(store)
+        .filter { it.dueDate < today && !Commitments.isPaid(store, it) }
+        .sortedBy { it.dueDate }
+    val staleCommitments = Commitments.active(store)
+        .filter { it.paidAt.isNotBlank() && !Commitments.isPaid(store, it) }
     val inactive = store.bills
         .filter { bill ->
             if (!bill.active) return@filter false
@@ -93,7 +102,8 @@ fun dataHealth(
     val backupBehind = lastBackupAt != null && (
         lastBackupEntries < store.entries.size ||
             lastBackupShifts < store.shifts.size ||
-            lastBackupStatements < store.statements.size
+            lastBackupStatements < store.statements.size ||
+            lastBackupCommitments < store.commitments.count { it.active }
         )
 
     val currentWeek = weekStartOf(today)
@@ -111,6 +121,8 @@ fun dataHealth(
         payoutGaps = gaps,
         missingDueBills = missingDue,
         inactiveBills = inactive,
+        overdueCommitments = overdueCommitments,
+        staleCommitments = staleCommitments,
         odometerFills = odometerFuel,
         fuelFills = fuel.size,
         backupAt = lastBackupAt,
@@ -154,6 +166,8 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
                 }
                 val detail = buildList {
                     if (report.missingDueBills.isNotEmpty()) add("${report.missingDueBills.size} bill${if (report.missingDueBills.size == 1) "" else "s"} missing a due day")
+                    if (report.overdueCommitments.isNotEmpty()) add("${report.overdueCommitments.size} overdue commitment${if (report.overdueCommitments.size == 1) "" else "s"}")
+                    if (report.staleCommitments.isNotEmpty()) add("${report.staleCommitments.size} paid commitment${if (report.staleCommitments.size == 1) "" else "s"} missing its expense")
                     if (report.needsOdometer) add("${report.odometerFills} of ${report.fuelFills} fuel fills have an odometer")
                     if (report.backupStale) add(
                         when {

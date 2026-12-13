@@ -163,11 +163,15 @@ data class OdometerReading(
 object Commitments {
     fun active(store: Store): List<Commitment> = store.commitments.filter { it.active }
 
-    fun dueIn(store: Store, month: String): List<Commitment> =
-        active(store).filter { it.dueDate.startsWith(month) }.sortedBy { it.dueDate }
+    /** A payment only counts while its linked expense still exists. */
+    fun isPaid(store: Store, c: Commitment): Boolean =
+        c.paidAt.isNotBlank() && c.entryId.isNotBlank() && store.entries.any { it.id == c.entryId }
 
+    /** Commitments due in this month or earlier. Future months are excluded. */
     fun unpaidIn(store: Store, month: String): List<Commitment> =
-        dueIn(store, month).filter { it.paidAt.isBlank() }
+        active(store)
+            .filter { it.dueDate.take(7) <= month && !isPaid(store, it) }
+            .sortedBy { it.dueDate }
 
     fun unpaidTotal(store: Store, month: String): Long = unpaidIn(store, month).sumOf { it.amount }
 }

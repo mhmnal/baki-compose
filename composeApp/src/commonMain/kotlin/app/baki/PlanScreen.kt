@@ -394,14 +394,20 @@ fun PlanScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(c.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        val overdue = c.dueDate < todayIso() && !Commitments.isPaid(store, c)
                                         Text(
-                                            "RM ${rm(c.amount)} · due ${prettyDate(c.dueDate)}",
-                                            color = scheme.onSurfaceVariant,
+                                            "RM ${rm(c.amount)} · ${if (overdue) "overdue " else "due "}${prettyDate(c.dueDate)}",
+                                            color = if (overdue) scheme.error else scheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                         )
                                     }
-                                    if (c.paidAt.isNotBlank()) {
+                                    if (Commitments.isPaid(store, c)) {
                                         Text("Paid", color = bakiSuccessColor(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                                        TextButton(
+                                            onClick = { scope.launch { repo.unpayCommitment(c.id) } },
+                                            enabled = !repo.readOnly,
+                                            contentPadding = PaddingValues(horizontal = Space.xs),
+                                        ) { Text("Undo", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
                                     } else {
                                         TextButton(
                                             onClick = { scope.launch { repo.payCommitment(c.id) } },

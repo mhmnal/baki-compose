@@ -37,8 +37,9 @@ data class CashFlowDay(
     val payoutCents: Long,
     val shiftCount: Int,
     val entryCount: Int,
+    val commitments: List<Commitment> = emptyList(),
 ) {
-    val active: Boolean get() = shiftCount > 0 || entryCount > 0 || payoutCents > 0 || bills.isNotEmpty()
+    val active: Boolean get() = shiftCount > 0 || entryCount > 0 || payoutCents > 0 || bills.isNotEmpty() || commitments.isNotEmpty()
 }
 
 fun cashFlowDay(store: Store, iso: String): CashFlowDay {
@@ -55,7 +56,8 @@ fun cashFlowDay(store: Store, iso: String): CashFlowDay {
             }.getOrDefault(false)
         }.sumOf { it.c }
     }
-    return CashFlowDay(iso, dayTotals(store, iso).net, bills, payoutCents, shifts.size, entries.size)
+    val commitments = Commitments.active(store).filter { it.dueDate == iso && !Commitments.isPaid(store, it) }
+    return CashFlowDay(iso, dayTotals(store, iso).net, bills, payoutCents, shifts.size, entries.size, commitments)
 }
 
 fun cashFlowMonth(store: Store, month: String): Map<String, CashFlowDay> =
@@ -95,6 +97,7 @@ fun CashFlowGrid(store: Store, month: String, compact: Boolean = false) {
                                             day?.let {
                                                 append(", net RM ${rm(it.net)}")
                                                 if (it.bills.isNotEmpty()) append(", bills: ${it.bills.joinToString { b -> b.name }}")
+                                                if (it.commitments.isNotEmpty()) append(", commitments: ${it.commitments.joinToString { c -> c.name }}")
                                                 if (it.payoutCents > 0) append(", payout RM ${rm(it.payoutCents)}")
                                             }
                                         }
@@ -106,7 +109,7 @@ fun CashFlowGrid(store: Store, month: String, compact: Boolean = false) {
                                         Text(if (day.net == 0L) "—" else "RM ${rm(day.net)}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        if (day != null && day.bills.isNotEmpty()) Dot(scheme.tertiary)
+                                        if (day != null && (day.bills.isNotEmpty() || day.commitments.isNotEmpty())) Dot(scheme.tertiary)
                                         if (day != null && day.payoutCents > 0) Dot(scheme.primary)
                                     }
                                 }
@@ -119,7 +122,7 @@ fun CashFlowGrid(store: Store, month: String, compact: Boolean = false) {
             Spacer(Modifier.height(Space.xs))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
-            Legend(scheme.tertiary, "bill due")
+            Legend(scheme.tertiary, "bill / commitment due")
             Legend(scheme.primary, "payout")
         }
     }

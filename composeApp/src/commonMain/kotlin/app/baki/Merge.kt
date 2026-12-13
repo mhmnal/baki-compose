@@ -157,9 +157,10 @@ data class MergeReport(
     val entries: Int = 0,
     val shifts: Int = 0,
     val bills: Int = 0,
+    val commitments: Int = 0,
     val settings: Boolean = false,
 ) {
-    val total: Int get() = entries + shifts + bills + if (settings) 1 else 0
+    val total: Int get() = entries + shifts + bills + commitments + if (settings) 1 else 0
 }
 
 fun mergeReport(a: Store, b: Store): MergeReport {
@@ -179,6 +180,11 @@ fun mergeReport(a: Store, b: Store): MergeReport {
     val bills = aber.keys.intersect(bber.keys).count { id ->
         aber[id] != bber[id] && aber[id]?.updated != bber[id]?.updated
     }
+    val acm = a.commitments.associateBy { it.id }
+    val bcm = b.commitments.associateBy { it.id }
+    val commitments = acm.keys.intersect(bcm.keys).count { id ->
+        acm[id] != bcm[id] && acm[id]?.updated != bcm[id]?.updated
+    }
     val settings = a.settings != b.settings
-    return MergeReport(entries, shifts, bills, settings)
+    return MergeReport(entries, shifts, bills, commitments, settings)
 }

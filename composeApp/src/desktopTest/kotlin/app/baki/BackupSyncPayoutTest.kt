@@ -34,12 +34,16 @@ class BackupSyncPayoutTest {
     }
 
     @Test fun backupSummaryRecognizesBundleAndBareStore() {
-        val store = Store(entries = listOf(Entry("e", "2026-11-16", amount = 100)))
+        val store = Store(
+            entries = listOf(Entry("e", "2026-11-16", amount = 100)),
+            commitments = listOf(Commitment("cm", "Phone", 25_175, "2027-01-08")),
+        )
         val bundle = BakiBackupBundle(store = store, exportedAt = "2026-11-16T00:00:00Z")
         val encoded = kotlinx.serialization.json.Json { encodeDefaults = true }
             .encodeToString(BakiBackupBundle.serializer(), bundle)
         val summary = assertNotNull(summarizeBackup(encoded))
         assertEquals(1, summary.entries)
+        assertEquals(1, summary.commitments)
         assertTrue(summary.hasDeviceConfig.not()) // no config was supplied
     }
 }

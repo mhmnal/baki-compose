@@ -453,6 +453,29 @@ class BakiRepo(
         return ok
     }
 
+    /** Undo a commitment payment and remove the expense it created. */
+    suspend fun unpayCommitment(id: String): Boolean {
+        val ok = mutex.withLock {
+            if (config.allowWrites.not()) return@withLock false
+            val c = store.commitments.firstOrNull { it.id == id } ?: return@withLock false
+            val entryId = c.entryId
+            if (entryId.isBlank()) return@withLock false
+            val stamp = nowIso()
+            store = store.copy(
+                entries = store.entries.filterNot { it.id == entryId },
+                commitments = store.commitments.map {
+                    if (it.id == id) it.copy(paidAt = "", entryId = "", updated = stamp) else it
+                },
+                tomb = Tomb(ids = (store.tomb.ids + entryId).distinct(), cats = store.tomb.cats),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+        return ok
+    }
+
     suspend fun deleteCommitment(id: String): Boolean {
         val ok = mutex.withLock {
             if (config.allowWrites.not()) return@withLock false
@@ -473,7 +496,7 @@ class BakiRepo(
     suspend fun payCommitment(id: String, date: String = todayIso()): Boolean {
         val ok = mutex.withLock {
             if (config.allowWrites.not()) return@withLock false
-            val c = store.commitments.firstOrNull { it.id == id && it.active && it.paidAt.isBlank() }
+            val c = store.commitments.firstOrNull { it.id == id && it.active && !Commitments.isPaid(store, it) }
                 ?: return@withLock false
             val now = nowIso()
             val entry = Entry(
@@ -1224,10 +1247,13 @@ class BakiRepo(
         val stamp = nowIso()
         val next = store.copy(
             entries = store.entries.filter { it.id != id },
-            // A bill payment must not survive its expense. Otherwise the bill looks uncovered
-            // and Mark paid keeps colliding with a stale active link.
+            // A bill/commitment payment must not survive its expense. Otherwise it looks paid
+            // forever and keeps colliding with a stale active link.
             billPayments = store.billPayments.map {
                 if (it.entryId == id && it.active) it.copy(active = false, updated = stamp) else it
+            },
+            commitments = store.commitments.map {
+                if (it.entryId == id && it.paidAt.isNotBlank()) it.copy(paidAt = "", entryId = "", updated = stamp) else it
             },
             tomb = Tomb(ids = (store.tomb.ids + id).distinct(), cats = store.tomb.cats),
             updatedAt = stamp,
@@ -1354,6 +1380,7 @@ class BakiRepo(
             lastBackupEntries = store.entries.size,
             lastBackupShifts = store.shifts.size,
             lastBackupStatements = store.statements.size,
+            lastBackupCommitments = store.commitments.count { it.active },
             lastBackupBytes = json.encodeToByteArray().size.toLong(),
         )
         persistConfig(config)

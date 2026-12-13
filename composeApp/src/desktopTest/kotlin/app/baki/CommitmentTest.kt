@@ -38,8 +38,31 @@ class CommitmentTest {
         val feb = c.copy(id = "cm2", name = "Feb", dueDate = "2027-02-08", updated = "x2")
         val store = Store(commitments = listOf(jan, feb))
         assertEquals(25_175, Commitments.unpaidTotal(store, "2027-01"))
-        assertEquals(25_175, Commitments.unpaidTotal(store, "2027-02"))
+        assertEquals(50_350, Commitments.unpaidTotal(store, "2027-02"))
         assertEquals(0, Commitments.unpaidTotal(store, "2026-12"))
+    }
+
+    @Test
+    fun unpaidTotalCarriesPriorMonthsForward() {
+        val jan = c
+        val feb = c.copy(id = "cm2", name = "Feb", dueDate = "2027-02-08", updated = "x2")
+        val store = Store(commitments = listOf(jan, feb))
+        assertEquals(50_350, Commitments.unpaidTotal(store, "2027-03"))
+        assertEquals(25_175, Commitments.unpaidTotal(store, "2027-01"))
+    }
+
+    @Test
+    fun deletingLinkedExpenseReopensCommitment() = runBlocking {
+        val storage = MemoryStorage(Store(commitments = listOf(c)))
+        val repo = BakiRepo(
+            ClientConfig(storageEngine = "json", serverUrl = "http://127.0.0.1:1", allowWrites = true),
+            customStorage = storage,
+        )
+        assertTrue(repo.payCommitment(c.id, "2026-12-13"))
+        val entryId = repo.store.commitments.single().entryId
+        assertTrue(repo.deleteEntry(entryId))
+        assertTrue(repo.store.commitments.single().paidAt.isBlank())
+        assertEquals(25_175, Commitments.unpaidTotal(repo.store, "2027-01"))
     }
 
     @Test
