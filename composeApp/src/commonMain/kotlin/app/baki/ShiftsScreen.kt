@@ -129,8 +129,7 @@ private fun ShiftWeekReceipt(
     onDeleteShift: (Shift) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var linesIn by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { linesIn = true }
+    val linesIn = true
     val weekNet = rows.sumOf { it.second.net }
     ReceiptCard(reduceMotion = reduceMotion) {
         ConnectedGroup(
@@ -173,12 +172,16 @@ internal fun ShiftsScreen(
     onEditShift: (Shift) -> Unit,
     onPayouts: (Shift) -> Unit,
     onDeleteShift: (Shift) -> Unit,
+    onOpenVehicle: () -> Unit = {},
     bottomInset: androidx.compose.ui.unit.Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     val store = repo.store
     val cfg = store.settings.profit
+    val economy = remember(store) { measuredEconomy(store) }
+    val svc = remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
+    val thisMonthCost = remember(store) { monthCost(store, todayIso().take(7)) }
     val rows = remember(store) {
         val overheadByMonth = store.shifts.groupBy { it.date.take(7) }
             .mapValues { (m, _) -> overheadPerHour(store, m) }
@@ -195,7 +198,7 @@ internal fun ShiftsScreen(
         resetKey = rows.size,
         compactLabel = "All-time shift net",
         compactCents = cents(net),
-        expandedHero = { Hero("ALL-TIME SHIFT NET", cents(net), BloomKind.SHIFTS) },
+        expandedHero = { Hero("All-time shift net", cents(net), BloomKind.SHIFTS) },
     ) { heroScrollMod ->
     LazyColumn(
         state = listState,
@@ -213,7 +216,74 @@ internal fun ShiftsScreen(
                     onClick = onAddShift,
                     contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
                 ) { Text("+ Add shift", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
-                Spacer(Modifier.height(Space.m))
+                val hasVehiclePulse = economy != null || svc.remainingKm != null || svc.targetOn != null
+                if (hasVehiclePulse) {
+                    Spacer(Modifier.height(Space.s))
+                    Surface(
+                        onClick = {
+                            PlatformEffects.haptic(Haptic.SegmentTick)
+                            onOpenVehicle()
+                        },
+                        shape = MaterialTheme.shapes.large,
+                        color = scheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Vehicle pulse",
+                                    color = scheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    "Settings",
+                                    color = scheme.primary,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(Space.m),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (economy != null) {
+                                    val costSuffix = if (thisMonthCost.perKm > 0.005) {
+                                        " · RM ${"%.2f".format(thisMonthCost.perKm)}/km"
+                                    } else ""
+                                    Text(
+                                        "${"%.1f".format(economy.kml)} km/L$costSuffix",
+                                        color = scheme.onSurface,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                                val svcText = when {
+                                    svc.remainingKm != null && svc.remainingKm!! <= 0 -> "Service due (${-svc.remainingKm!!} km over)"
+                                    svc.remainingKm != null -> "${svc.remainingKm} km to service"
+                                    svc.targetOn != null -> "Service ${prettyDate(svc.targetOn)}"
+                                    else -> null
+                                }
+                                if (svcText != null) {
+                                    Text(
+                                        svcText,
+                                        color = if (svc.overdue) scheme.error else scheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (svc.overdue) FontWeight.Bold else FontWeight.Medium,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.xs))
             }
         }
         if (rows.isEmpty()) item {

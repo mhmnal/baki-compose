@@ -133,4 +133,22 @@ class ObligationsTimelineTest {
         assertEquals(26, foodCapRemainingPct(650L, 2500L))
         assertEquals(100, foodCapRemainingPct(3000L, 2500L))
     }
+
+    @Test
+    fun computesShiftGoalSplitRespectingRemainingCap() {
+        val goals = listOf(
+            SavingsGoal(id = "g1", name = "Car buffer", targetCents = 50000, savedCents = 48000, perShiftCents = 3000),
+            SavingsGoal(id = "g2", name = "Phone fund", targetCents = 130000, savedCents = 10000, perShiftCents = 3000),
+            SavingsGoal(id = "g3", name = "Done goal", targetCents = 10000, savedCents = 10000, perShiftCents = 2000),
+            SavingsGoal(id = "g4", name = "Manual goal", targetCents = 20000, savedCents = 0, perShiftCents = 0),
+        )
+        val split = computeShiftGoalSplit(goals)
+        assertEquals(2, split.count)
+        assertEquals(5000L, split.totalCents) // 2000 capped + 3000 full
+        assertEquals(listOf(50000L, 13000L, 10000L, 0L), split.updatedGoals.map { it.savedCents })
+
+        val empty = computeShiftGoalSplit(emptyList())
+        assertEquals(0, empty.count)
+        assertEquals(0L, empty.totalCents)
+    }
 }

@@ -534,6 +534,7 @@ private fun AppContent(repo: BakiRepo) {
                     onAddShift = { editingShift = null; adding = 3 },
                     onEditShift = { editingShift = it; adding = 3 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
+                    onOpenVehicle = { moreInitialTab = MoreTab.SHIFT; settingsOpen = true },
                     bottomInset = measuredNavHeight + 24.dp,
                     onDeleteShift = { shift ->
                         scope.launch {
@@ -793,7 +794,7 @@ private fun AppContent(repo: BakiRepo) {
                 live = liveNow,
                 lastOdometerKm = endLastOdo,
                 onDismiss = { endingShift = false },
-                onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd ->
+                onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd, splitGoals ->
                     endingShift = false
                     scope.launch {
                         repo.endLive(
@@ -804,7 +805,13 @@ private fun AppContent(repo: BakiRepo) {
                             note = note,
                             odoEnd = odoEnd,
                         )
-                        ActionFeedback.show("Shift saved")
+                        val split = if (splitGoals) computeShiftGoalSplit(repo.store.settings.goals) else null
+                        if (split != null && split.totalCents > 0L) {
+                            repo.saveGoals(split.updatedGoals)
+                            ActionFeedback.show("Shift saved · +RM ${rmCompact(split.totalCents)} split to goals")
+                        } else {
+                            ActionFeedback.show("Shift saved")
+                        }
                     }
                 },
                 onDiscard = {

@@ -31,10 +31,34 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.roundToLong
 
+/** Result of applying each active savings goal's per-shift split after wrapping up a shift. */
+internal data class ShiftGoalSplit(
+    val totalCents: Long,
+    val count: Int,
+    val updatedGoals: List<SavingsGoal>,
+)
+
+internal fun computeShiftGoalSplit(goals: List<SavingsGoal>): ShiftGoalSplit {
+    var total = 0L
+    var count = 0
+    val updated = goals.map { g ->
+        val remaining = (g.targetCents - g.savedCents).coerceAtLeast(0L)
+        val add = if (remaining > 0L && g.perShiftCents > 0L) remaining.coerceAtMost(g.perShiftCents) else 0L
+        if (add > 0L) {
+            total += add
+            count += 1
+            g.copy(savedCents = g.savedCents + add)
+        } else {
+            g
+        }
+    }
+    return ShiftGoalSplit(total, count, updated)
+}
+
 /**
  * Wrap-up sheet shown when ending a live shift: summarizes worked time, break minutes,
  * corrected GPS distance, logged payouts and Grab cover, and lets the driver adjust final
- * gross, incentive, tolls, odometer end or explicitly discard an empty shift.
+ * gross, incentive, tolls, odometer end, savings-goal split, or explicitly discard an empty shift.
  */
 @Composable
 fun EndShiftSheet(
@@ -49,6 +73,7 @@ fun EndShiftSheet(
         reimbursedTolls: Boolean,
         note: String,
         odoEnd: Double?,
+        splitGoals: Boolean,
     ) -> Unit,
     onDiscard: () -> Unit,
 ) {
@@ -68,6 +93,8 @@ fun EndShiftSheet(
     var note by remember(live.id) { mutableStateOf("") }
     var odoEndText by remember(live.id) { mutableStateOf("") }
     var confirmDiscard by remember { mutableStateOf(false) }
+    val goalSplit = remember(store.settings.goals) { computeShiftGoalSplit(store.settings.goals) }
+    var splitGoals by remember(live.id, goalSplit.totalCents > 0L) { mutableStateOf(goalSplit.totalCents > 0L) }
 
     val grossCents = centsFromDigits(grossDigits)
     val incentiveCents = centsFromDigits(incentiveDigits)
@@ -99,7 +126,7 @@ fun EndShiftSheet(
                     Button(
                         onClick = {
                             if (grossCents > 0L) {
-                                onConfirmEnd(grossCents, incentiveCents, extraCents, reimbursedTolls, note, odoEnd)
+                                onConfirmEnd(grossCents, incentiveCents, extraCents, reimbursedTolls, note, odoEnd, splitGoals && goalSplit.totalCents > 0L)
                             }
                         },
                         enabled = grossCents > 0L,
@@ -203,6 +230,33 @@ fun EndShiftSheet(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Tolls reimbursed by Grab", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             BakiSwitch(checked = reimbursedTolls, onCheckedChange = { reimbursedTolls = it })
+        }
+        if (goalSplit.totalCents > 0L) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Split into savings goals",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(
+                            "+RM ${rmCompact(goalSplit.totalCents)} across ${goalSplit.count} ${if (goalSplit.count == 1) "goal" else "goals"}",
+                            color = scheme.primary,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
+                        )
+                    }
+                    BakiSwitch(checked = splitGoals, onCheckedChange = { splitGoals = it })
+                }
+            }
         }
         PairFields(
             first = { m ->
