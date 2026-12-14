@@ -256,26 +256,26 @@ private fun ColorScheme.highContrastVariant(): ColorScheme {
  */
 internal fun ColorScheme.withA17LuminousSurfaces(dark: Boolean): ColorScheme = if (dark) {
     // In M3 dark mode, `onPrimary` is T20 (deep, saturated primary) whereas `primary` is T80 pastel.
-    // Blending `onPrimary` yields Android 17 QS's rich deep-tinted dark without grey haze.
+    // Blending `onPrimary` strongly yields Android 17 QS's rich deep-tinted dark without grey haze.
     copy(
-        background = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.58f),
-        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.58f),
-        surface = androidx.compose.ui.graphics.lerp(surface, onPrimary, 0.48f),
-        surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, onPrimary, 0.24f),
-        surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, onPrimary, 0.30f),
-        surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, onPrimary, 0.42f),
-        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, onPrimary, 0.52f),
-        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, onPrimary, 0.62f),
+        background = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.80f),
+        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.80f),
+        surface = androidx.compose.ui.graphics.lerp(surface, onPrimary, 0.72f),
+        surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, onPrimary, 0.40f),
+        surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, onPrimary, 0.48f),
+        surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, onPrimary, 0.62f),
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, onPrimary, 0.75f),
+        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, onPrimary, 0.85f),
     )
 } else {
     copy(
-        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
-        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
-        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.08f),
-        surfaceContainerLow = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.04f),
-        surfaceContainer = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.07f),
-        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.10f),
-        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.14f),
+        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.22f),
+        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.22f),
+        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.14f),
+        surfaceContainerLow = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.05f),
+        surfaceContainer = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.09f),
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.14f),
+        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.18f),
     )
 }
 
