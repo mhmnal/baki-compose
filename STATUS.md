@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.129.6 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.6** |
+| versionCode | **352** |
+| APK | `dist/baki-compose-0.129.6.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `97dbbb05516aa1ee3ceec9b2b3f8526611c51e554e46777540e11f97ce80a326` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.6 R8 installed on Nothing Phone 3a** (code 352) |
+| Desktop | **0.129.6 installed** |
+| Design | Deep T20 `onPrimary` tint on dark surfaces |
+
+### Changed
+
+- Dark surfaces tinted with deep T20 `onPrimary` instead of pale T80 `primary`.
+- Includes all 0.129.5 Android 17 luminous-surface work.
+
 ## Release — 0.129.5 (2026-12-14)
+
 
 | | |
 |---|---|
