@@ -440,7 +440,7 @@ private fun DeskHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text(screen.label.uppercase(), color = scheme.primary, letterSpacing = 1.6.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            Text(screen.label, color = scheme.primary, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
             Text(screen.subtitle, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.weight(1f))

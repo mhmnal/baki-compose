@@ -2515,7 +2515,7 @@ private fun SpendDayReceipt(
     val out = entries.filter { it.type != "income" }.sumOf { it.amount }
     ReceiptCard(reduceMotion = reduceMotion) {
         ConnectedGroup(
-            header = "/ ${weekdayShort(date)} ${prettyDate(date).uppercase()}",
+            header = "${weekdayShort(date)} · ${prettyDate(date)}",
             itemSpacing = GroupTokens.LedgerGap,
             trailingHeaderText = "RM ${rm(out)} OUT",
         ) {
@@ -2559,7 +2559,7 @@ private fun ShiftWeekReceipt(
     val weekNet = rows.sumOf { it.second.net }
     ReceiptCard(reduceMotion = reduceMotion) {
         ConnectedGroup(
-            header = "/ WEEK OF ${prettyDateShort(week).uppercase()}",
+            header = "Week of ${prettyDateShort(week)}",
             itemSpacing = GroupTokens.DefaultGap,
             headerSubtext = "${rows.size} ${if (rows.size == 1) "shift" else "shifts"} · ${"%.1f".format(rows.sumOf { it.first.hours })}h · ${"%.0f".format(rows.sumOf { it.first.km })} km",
             trailingHeaderText = "RM ${rm(weekNet)} NET",

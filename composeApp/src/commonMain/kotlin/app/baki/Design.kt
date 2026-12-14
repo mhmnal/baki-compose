@@ -421,13 +421,11 @@ internal fun PhoneSectionLabel(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     style: TextStyle = MaterialTheme.typography.labelLarge,
 ) {
-    val label = if (text.startsWith("/")) text else "/ ${text.uppercase()}"
+    val label = text.removePrefix("/ ").removePrefix("/")
     Text(
         label,
         modifier = modifier.semantics { heading() },
         color = color,
-        fontFamily = LocalBakiMono.current,
-        letterSpacing = 1.2.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         style = style.copy(fontWeight = FontWeight.SemiBold),

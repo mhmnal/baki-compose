@@ -680,7 +680,7 @@ private fun DayReceipt(
     val compactRows = shifts.size + entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     ReceiptCard(reduceMotion = reduceMotion) {
         ConnectedGroup(
-            header = "/ ${if (day == today) "TODAY" else day.uppercase()} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "LINE" else "LINES"}",
+            header = "${if (day == today) "Today" else day} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "line" else "lines"}",
             itemSpacing = GroupTokens.LedgerGap,
             trailingHeaderText = "RM ${rm(netCents)}",
         ) {
