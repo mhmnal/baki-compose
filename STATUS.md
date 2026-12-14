@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.129.1 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.1** |
+| versionCode | **347** |
+| APK | `dist/baki-compose-0.129.1.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `2db2295bb9aa630aa3b8e4a08ded220a945902bac199e695f7c26aca1b4ef4eb` |
+| Tests | **291 tests, 0 failures** |
+| Phone | **0.129.1 R8 installed on Nothing Phone 3a** (code 347) |
+| Desktop | **0.129.1 installed** |
+| Design | Kinetic Live Shift hero and expressive Weekly Review |
+
+### Changed
+
+- Kinetic M3E Live Shift Hero with wavy track and payout pop.
+- Expressive Weekly Review narrative summary and pace pill.
+- Includes all 0.129.0 hero, chart, motion and obligations work.
+
 ## Release — 0.129.0 (2026-12-14)
+
 
 | | |
 |---|---|
