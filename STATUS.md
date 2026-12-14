@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.132.0 (2026-12-15)
+
+| | |
+|---|---|
+| Version | **0.132.0** |
+| versionCode | **358** |
+| APK | `dist/baki-compose-0.132.0.apk` · R8 · **8,157,418 bytes** |
+| SHA-256 | `bf5b5b072969f092b07b90887c4a828d967f0d9930b662658ffd27bb95a4f3f1` |
+| Tests | **297 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.132.0 installed** |
+| Design | Reserves & Caps M3E consolidation, hero settle, shift-end goal split |
+
+### Changed
+
+- Settle HeroAmount on frame 1, A17 Live Update shift pill, Start shift shortcut.
+- De-ghost Today–Spend shared hero, settle EasedMoney, sentence-case polish.
+- Pre-checked shift-end savings goal split and Shifts Vehicle Pulse card.
+- Reserves & Caps M3E ConnectedGroup and Edit monthly caps on Plan.
+
 ## Release — 0.131.0 (2026-12-14)
+
 
 | | |
 |---|---|
