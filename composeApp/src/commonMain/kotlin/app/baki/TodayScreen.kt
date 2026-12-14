@@ -840,8 +840,8 @@ private fun CompactTodayTake(day: String, today: String, cents: Long, onClick: (
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
@@ -851,16 +851,16 @@ private fun CompactTodayTake(day: String, today: String, cents: Long, onClick: (
             Column(Modifier.weight(1f)) {
                 Text(
                     if (day == today) "Today's take" else "Take · ${prettyDate(day)}",
-                    color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
+                    color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
                     "RM ${rm(cents)}",
-                    color = scheme.onPrimaryContainer,
+                    color = scheme.primary,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 )
             }
-            Text("Back to top", color = scheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            Text("Back to top", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
         }
     }
 }

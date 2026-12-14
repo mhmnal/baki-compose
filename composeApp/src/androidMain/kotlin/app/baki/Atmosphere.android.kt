@@ -83,11 +83,11 @@ internal actual fun AtmosphereBackdrop(
         Box(
             Modifier.fillMaxSize().background(
                 if (dynamic) {
-                    scheme.surfaceDim.copy(alpha = if (dark) 0.78f else 0.74f)
+                    scheme.surfaceDim.copy(alpha = if (dark) 0.92f else 0.82f)
                 } else if (dark) {
-                    BraunCarbon.copy(alpha = 0.76f)
+                    BraunCarbon.copy(alpha = 0.88f)
                 } else {
-                    BraunChalk.copy(alpha = 0.72f)
+                    BraunChalk.copy(alpha = 0.80f)
                 },
             ),
         )
@@ -96,7 +96,7 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
                         listOf(
-                            scheme.primaryContainer.copy(alpha = if (dark) 0.16f else 0.12f),
+                            scheme.primaryContainer.copy(alpha = if (dark) 0.10f else 0.08f),
                             Color.Transparent,
                         ),
                     ),

@@ -1663,17 +1663,17 @@ fun LiveCard(
     val netCents = (net * 100).toLong()
     val accent = if (onBreak) scheme.secondary else scheme.primary
 
-    val cockpitBg = if (onBreak) scheme.secondaryContainer else scheme.tertiaryContainer
-    val cockpitInk = if (onBreak) scheme.onSecondaryContainer else scheme.onTertiaryContainer
-    val titanium = cockpitInk.copy(alpha = 0.72f)
+    val cockpitBg = scheme.surfaceContainerHigh
+    val cockpitInk = if (onBreak) scheme.onSurfaceVariant else scheme.primary
+    val titanium = scheme.onSurfaceVariant
     val signalColor = when {
         net < 0 -> scheme.error
         onBreak -> scheme.secondary
-        else -> scheme.primary
+        else -> scheme.tertiary
     }
-    val inkMuted = cockpitInk.copy(alpha = 0.72f)
-    val badgeBg = scheme.surfaceContainerHigh
-    val badgeInk = scheme.onSurface
+    val inkMuted = scheme.onSurfaceVariant
+    val badgeBg = if (onBreak) scheme.secondaryContainer else scheme.tertiaryContainer
+    val badgeInk = if (onBreak) scheme.onSecondaryContainer else scheme.onTertiaryContainer
     val reducedMotion = LocalReducedMotion.current
     val roadMotion = rememberLiveRoadMotion(active = !onBreak, reducedMotion = reducedMotion)
     val animLeadAccent by animateColorAsState(

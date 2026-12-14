@@ -147,11 +147,15 @@ class ColorContrastTest {
     fun allSeedsMeetContrastGuarantees() {
         for (fixture in fixtures) {
             val s = fixture.scheme
-            val heroBg = s.tertiary.copy(alpha = 0.14f).compositeOver(s.surfaceContainerHigh)
-            val heroContrast = contrastRatio(s.onSurface, heroBg)
+            val heroContrast = contrastRatio(s.primary, s.surfaceContainerHigh)
             assertTrue(
-                heroContrast >= 7.0,
-                "${fixture.name}: hero numeral contrast $heroContrast < 7.0",
+                heroContrast >= 4.5,
+                "${fixture.name}: Today hero primary numeral contrast $heroContrast < 4.5",
+            )
+            val neutralHeroContrast = contrastRatio(s.onSurface, s.surfaceContainerHigh)
+            assertTrue(
+                neutralHeroContrast >= 7.0,
+                "${fixture.name}: neutral hero numeral contrast $neutralHeroContrast < 7.0",
             )
 
             val primaryContrast = contrastRatio(s.onPrimary, s.primary)

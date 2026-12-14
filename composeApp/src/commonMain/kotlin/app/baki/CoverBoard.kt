@@ -231,9 +231,8 @@ fun BakiCoverBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val expressiveHero = bloom == BloomKind.TODAY || bloom == BloomKind.LIVE
-    val face = if (expressiveHero) scheme.primaryContainer else scheme.surfaceContainerHigh
-    val ink = if (expressiveHero) scheme.onPrimaryContainer else scheme.onSurface
+    val face = scheme.surfaceContainerHigh
+    val ink = if (bloom == BloomKind.TODAY) scheme.primary else scheme.onSurface
     val board = boardFor(bloom, mood).copy(
         face = face,
         ink = ink,
