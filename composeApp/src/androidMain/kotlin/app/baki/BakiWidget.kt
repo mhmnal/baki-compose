@@ -50,6 +50,11 @@ class BakiWidget : AppWidgetProvider() {
                 "setBackgroundResource",
                 if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
             )
+            views.setInt(
+                R.id.widget_action,
+                "setBackgroundResource",
+                if (dark) R.drawable.widget_inner_dark else R.drawable.widget_inner_light,
+            )
             val heroInk = if (android.os.Build.VERSION.SDK_INT >= 31) {
                 ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
             } else {
@@ -64,6 +69,7 @@ class BakiWidget : AppWidgetProvider() {
             views.setTextColor(R.id.widget_label, mutedInk)
             views.setTextColor(R.id.widget_amount, heroInk)
             views.setTextColor(R.id.widget_sub, mutedInk)
+            views.setTextColor(R.id.widget_action_text, heroInk)
 
             val today = todayIso()
             val summary = loadWidgetSummary()
@@ -87,9 +93,19 @@ class BakiWidget : AppWidgetProvider() {
                 ctx, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+            val quickAdd = Intent(ctx, MainActivity::class.java).apply {
+                action = "quick_add"
+                putExtra("scheme.action", "quick_add")
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val quickAddPending = PendingIntent.getActivity(
+                ctx, 2, quickAdd,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             views.setOnClickPendingIntent(R.id.widget_amount, pending)
             views.setOnClickPendingIntent(R.id.widget_label, pending)
+            views.setOnClickPendingIntent(R.id.widget_action, quickAddPending)
             return views
         }
     }
