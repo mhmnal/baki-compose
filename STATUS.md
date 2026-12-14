@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.129.7 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.7** |
+| versionCode | **353** |
+| APK | `dist/baki-compose-0.129.7.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `a49d7e227f74e0b0bebfa0b9428dbdf0a0f08afab6248977e2fe382c02421981` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.129.7 installed** |
+| Design | Backdrop grain, dark lift and multicolor active nav pill |
+
+### Changed
+
+- Subtle backdrop grain texture and slight dark lift.
+- Tertiary green/blue multicolor active pill in floating nav.
+- Includes 0.129.6 deep dark tint and debug-device delegation workflow.
+
 ## Release — 0.129.6 (2026-12-14)
+
 
 | | |
 |---|---|
