@@ -80,15 +80,15 @@ class BakiPulseWidget : AppWidgetProvider() {
             val nextBillCents = summary?.nextObligationCents ?: 0L
             val nextBillDue = summary?.nextObligationDue ?: ""
 
-            views.setTextViewText(R.id.pulse_safe, "RM ${rm(safeCents)}")
-            views.setTextViewText(R.id.pulse_today_pill, "Today RM ${rm(todayNet)}")
-            views.setTextViewText(R.id.pulse_food_val, if (foodCap > 0L) "RM ${rm(foodLeft)}" else "No cap")
+            views.setTextViewText(R.id.pulse_safe, "RM ${rmCompact(safeCents)}")
+            views.setTextViewText(R.id.pulse_today_pill, "Today RM ${rmCompact(todayNet)}")
+            views.setTextViewText(R.id.pulse_food_val, if (foodCap > 0L) "RM ${rmCompact(foodLeft)}" else "No cap")
             if (nextBillName.isNotBlank()) {
                 views.setTextViewText(
                     R.id.pulse_bill_label,
                     if (nextBillDue.isNotBlank()) "$nextBillName · $nextBillDue" else nextBillName,
                 )
-                views.setTextViewText(R.id.pulse_bill_val, "RM ${rm(nextBillCents)}")
+                views.setTextViewText(R.id.pulse_bill_val, "RM ${rmCompact(nextBillCents)}")
             } else {
                 views.setTextViewText(R.id.pulse_bill_label, "Next due")
                 views.setTextViewText(R.id.pulse_bill_val, "All clear")

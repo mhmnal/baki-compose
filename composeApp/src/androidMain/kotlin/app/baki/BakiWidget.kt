@@ -31,6 +31,7 @@ class BakiWidget : AppWidgetProvider() {
             val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
             views.setTextViewText(R.id.widget_amount, "RM —")
             views.setTextViewText(R.id.widget_sub, "RM —")
+            views.setViewVisibility(R.id.widget_food_bar, android.view.View.GONE)
             views.setOnClickPendingIntent(R.id.widget_root, openPending(ctx))
             return views
         }
@@ -101,12 +102,18 @@ class BakiWidget : AppWidgetProvider() {
             val foodCap = summary?.foodCapCents ?: 0L
 
             views.setTextViewText(R.id.widget_label, "Safe to spend")
-            views.setTextViewText(R.id.widget_amount, "RM ${rm(safeCents)}")
+            views.setTextViewText(R.id.widget_amount, "RM ${rmCompact(safeCents)}")
             views.setTextViewText(R.id.widget_sub_label, if (foodCap > 0L) "Food left" else "Today")
             views.setTextViewText(
                 R.id.widget_sub,
-                if (foodCap > 0L) "RM ${rm(foodLeft)}" else "RM ${rm(summary?.todayNetCents ?: 0L)}",
+                if (foodCap > 0L) "RM ${rmCompact(foodLeft)}" else "RM ${rmCompact(summary?.todayNetCents ?: 0L)}",
             )
+            if (foodCap > 0L) {
+                views.setViewVisibility(R.id.widget_food_bar, android.view.View.VISIBLE)
+                views.setProgressBar(R.id.widget_food_bar, 100, foodCapRemainingPct(foodLeft, foodCap), false)
+            } else {
+                views.setViewVisibility(R.id.widget_food_bar, android.view.View.GONE)
+            }
 
             val open = openPending(ctx)
             views.setOnClickPendingIntent(R.id.widget_root, open)

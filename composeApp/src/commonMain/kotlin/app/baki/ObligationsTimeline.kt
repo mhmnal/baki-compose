@@ -202,6 +202,11 @@ internal fun rmCompact(cents: Long): String {
     }
 }
 
+internal fun foodCapRemainingPct(foodLeftCents: Long, foodCapCents: Long): Int {
+    if (foodCapCents <= 0L) return 0
+    return ((foodLeftCents.coerceIn(0L, foodCapCents) * 100L) / foodCapCents).toInt().coerceIn(0, 100)
+}
+
 internal fun buildObligationsTimeline(store: Store, todayIso: String): List<ObligationItem> {
     val today = runCatching { LocalDate.parse(todayIso) }.getOrNull() ?: return emptyList()
     val thisMonth = todayIso.take(7)

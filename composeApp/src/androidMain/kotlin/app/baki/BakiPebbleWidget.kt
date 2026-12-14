@@ -70,7 +70,7 @@ class BakiPebbleWidget : AppWidgetProvider() {
             val shifts = if (isToday) summary!!.todayShifts else 0
 
             views.setTextViewText(R.id.pebble_label, "Today")
-            views.setTextViewText(R.id.pebble_amount, "RM ${rm(net)}")
+            views.setTextViewText(R.id.pebble_amount, "RM ${rmCompact(net)}")
             views.setTextViewText(
                 R.id.pebble_sub,
                 when {

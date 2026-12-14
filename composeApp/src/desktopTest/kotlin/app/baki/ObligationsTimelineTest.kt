@@ -127,5 +127,10 @@ class ObligationsTimelineTest {
         assertEquals("18.50", rmCompact(1850L))
         assertEquals("0", rmCompact(0L))
         assertEquals("−5", rmCompact(-500L))
+
+        assertEquals(0, foodCapRemainingPct(1000L, 0L))
+        assertEquals(0, foodCapRemainingPct(-500L, 2500L))
+        assertEquals(26, foodCapRemainingPct(650L, 2500L))
+        assertEquals(100, foodCapRemainingPct(3000L, 2500L))
     }
 }

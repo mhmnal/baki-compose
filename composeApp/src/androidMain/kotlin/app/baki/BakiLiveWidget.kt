@@ -116,7 +116,7 @@ class BakiLiveWidget : AppWidgetProvider() {
             views.setTextViewText(
                 R.id.live_money,
                 buildString {
-                    append("RM ${rm(total)}")
+                    append("RM ${rmCompact(total)}")
                     if (rate > 0) append(" · RM ${"%.2f".format(rate)}/hr")
                     append(if (isPaused(live)) " · paused" else " · since ${startClock(live.start)}")
                 },

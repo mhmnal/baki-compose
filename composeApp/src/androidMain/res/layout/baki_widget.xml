@@ -79,6 +79,16 @@
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
+
+        <ProgressBar
+            android:id="@+id/widget_food_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginTop="4dp"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_food_bar" />
     </LinearLayout>
 
     <!-- Circular + Quick Log pill (Pixel Battery badge geometry) -->
