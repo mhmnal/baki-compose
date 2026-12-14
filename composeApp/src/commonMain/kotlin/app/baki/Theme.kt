@@ -255,15 +255,17 @@ private fun ColorScheme.highContrastVariant(): ColorScheme {
  * darks (matching Pixel QS/Widgets) and airy tinted-mist light mode without per-seed HCT hacks.
  */
 internal fun ColorScheme.withA17LuminousSurfaces(dark: Boolean): ColorScheme = if (dark) {
+    // In M3 dark mode, `onPrimary` is T20 (deep, saturated primary) whereas `primary` is T80 pastel.
+    // Blending `onPrimary` yields Android 17 QS's rich deep-tinted dark without grey haze.
     copy(
-        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
-        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
-        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.12f),
-        surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, primary, 0.08f),
-        surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, primary, 0.10f),
-        surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, primary, 0.15f),
-        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, primary, 0.20f),
-        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, primary, 0.24f),
+        background = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.58f),
+        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.58f),
+        surface = androidx.compose.ui.graphics.lerp(surface, onPrimary, 0.48f),
+        surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, onPrimary, 0.24f),
+        surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, onPrimary, 0.30f),
+        surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, onPrimary, 0.42f),
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, onPrimary, 0.52f),
+        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, onPrimary, 0.62f),
     )
 } else {
     copy(
