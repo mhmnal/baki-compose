@@ -284,7 +284,12 @@ private fun LiquidGlassNavBar(
                 )
             },
     ) {
-        // Sliding M3E spring-driven recessed Braun keycap
+        // Sliding M3E spring-driven active pill (adopts tertiary green-tinted role like Pixel Widgets pill)
+        val activePillBg = if (isDark) {
+            androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, scheme.onTertiary, 0.72f)
+        } else {
+            scheme.tertiaryContainer
+        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
             val slotW = maxWidth / count
             Box(
@@ -297,8 +302,7 @@ private fun LiquidGlassNavBar(
                         scaleY = lensStretchY
                     }
                     .clip(CircleShape)
-                    .background(scheme.surfaceContainerHigh)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), CircleShape),
+                    .background(activePillBg),
             )
         }
 
