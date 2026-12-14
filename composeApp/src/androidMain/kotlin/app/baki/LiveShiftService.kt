@@ -115,10 +115,21 @@ class LiveShiftService : Service() {
             ?: "since ${startClock(startMs)} — tap to open Baki"
         val now = nowMillis()
         val chronoBase = live?.let { now - liveWorkedMs(it, now) } ?: startMs
-        return NotificationCompat.Builder(this, CHANNEL)
+        val progressPct = live?.let { shift ->
+            runCatching {
+                val be = liveBreakEven(loadLocal(), shift, now)
+                when {
+                    be.costs <= 0.01 -> if (be.earned > 0.0) 100 else 0
+                    else -> ((be.earned / be.costs) * 100.0).toInt().coerceIn(0, 100)
+                }
+            }.getOrDefault(0)
+        } ?: 0
+        val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_myplaces)
-            .setContentTitle("RM ${rm(totalCents)} · ${if (paused) "on break" else "live shift"}")
+            .setContentTitle("RM ${rm(totalCents)} · ${if (paused) "On break" else "Live shift"}")
             .setContentText(detail)
+            .setSubText(if (progressPct >= 100) "Break-even covered" else "Break-even $progressPct%")
+            .setProgress(100, progressPct, false)
             .setWhen(chronoBase)
             .setUsesChronometer(!paused)
             .setOngoing(true)
@@ -131,6 +142,9 @@ class LiveShiftService : Service() {
             .addAction(0, if (paused) "Resume" else "Pause", action("pause"))
             .addAction(0, "+ Expense", action("quick_add"))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        if (Build.VERSION.SDK_INT >= 31) {
+            runCatching { builder.setColor(getColor(android.R.color.system_accent1_400)) }
+        }
+        return builder.build()
     }
 }

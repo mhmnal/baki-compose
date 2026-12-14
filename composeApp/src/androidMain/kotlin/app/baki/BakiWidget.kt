@@ -43,6 +43,28 @@ class BakiWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             AppCtx.attach(ctx)
             val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
+            val dark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            views.setInt(
+                R.id.widget_root,
+                "setBackgroundResource",
+                if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
+            )
+            val heroInk = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
+            } else {
+                ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
+            }
+            val mutedInk = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                ctx.getColor(if (dark) android.R.color.system_neutral1_200 else android.R.color.system_neutral1_700)
+            } else {
+                ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
+            }
+            views.setTextViewText(R.id.widget_label, "Today's take")
+            views.setTextColor(R.id.widget_label, mutedInk)
+            views.setTextColor(R.id.widget_amount, heroInk)
+            views.setTextColor(R.id.widget_sub, mutedInk)
+
             val today = todayIso()
             val summary = loadWidgetSummary()
             val (net, entryCount, shiftCount) = when {
@@ -65,6 +87,7 @@ class BakiWidget : AppWidgetProvider() {
                 ctx, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+            views.setOnClickPendingIntent(R.id.widget_root, pending)
             views.setOnClickPendingIntent(R.id.widget_amount, pending)
             views.setOnClickPendingIntent(R.id.widget_label, pending)
             return views

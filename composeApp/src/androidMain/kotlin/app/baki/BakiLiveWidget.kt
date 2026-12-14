@@ -57,8 +57,16 @@ class BakiLiveWidget : AppWidgetProvider() {
             val dark = isNight(ctx)
             views.setInt(R.id.live_root, "setBackgroundResource",
                 if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
-            val ink = ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
-            val muted = ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
+            val ink = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
+            } else {
+                ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
+            }
+            val muted = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                ctx.getColor(if (dark) android.R.color.system_neutral1_200 else android.R.color.system_neutral1_700)
+            } else {
+                ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
+            }
 
             views.setTextColor(R.id.live_label, muted)
             views.setTextColor(R.id.live_clock, ink)
