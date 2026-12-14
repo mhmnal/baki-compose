@@ -688,8 +688,8 @@ private fun DayReceipt(
     onEditEntry: (Entry) -> Unit,
     onDeleteEntry: (Entry) -> Unit,
 ) {
-    var linesIn by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { linesIn = true }
+    // Render settled on initial composition to avoid a cold-start frame burst under the backdrop.
+    val linesIn = true
     val compactRows = shifts.size + entries.size > 6 && LocalDensity.current.fontScale < 1.3f
     ReceiptCard(reduceMotion = reduceMotion) {
         ConnectedGroup(
@@ -936,10 +936,15 @@ internal fun HeroAmount(
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
-    val shown = remember { Animatable(0f) }
-    val appear = remember { Animatable(0.97f) }
+    val shown = remember { Animatable(cents.toFloat()) }
+    val appear = remember { Animatable(1f) }
+    var initialized by remember { mutableStateOf(false) }
     LaunchedEffect(cents, reducedMotion) {
-        if (reducedMotion) {
+        if (!initialized) {
+            initialized = true
+            shown.snapTo(cents.toFloat())
+            appear.snapTo(1f)
+        } else if (reducedMotion) {
             shown.snapTo(cents.toFloat())
             appear.snapTo(1f)
         } else {

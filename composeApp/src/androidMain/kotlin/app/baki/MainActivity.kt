@@ -174,6 +174,17 @@ class MainActivity : ComponentActivity() {
                     .setIntent(intent)
                     .build()
             }
+            val startShift = ShortcutInfo.Builder(this, "start_shift")
+                .setShortLabel("Start shift")
+                .setLongLabel("Start live shift")
+                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(
+                    Intent(this, MainActivity::class.java).apply {
+                        action = "start_shift"
+                        putExtra("scheme.action", "start_shift")
+                    },
+                )
+                .build()
             val qr = ShortcutInfo.Builder(this, "payment_qr")
                 .setShortLabel("My QR")
                 .setLongLabel("Show payment QR")
@@ -181,9 +192,9 @@ class MainActivity : ComponentActivity() {
                 .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_OPEN_QR))
                 .build()
             manager.dynamicShortcuts = listOf(
-                quick("quick_expense", "Expense", null),
+                startShift,
                 quick("quick_fuel", "Fuel", "fuel"),
-                quick("quick_toll", "Toll", "toll"),
+                quick("quick_expense", "Expense", null),
                 qr,
             )
         }

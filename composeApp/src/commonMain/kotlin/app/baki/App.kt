@@ -308,6 +308,14 @@ private fun AppContent(repo: BakiRepo) {
     val pendingAction = BakiIntents.pending
     LaunchedEffect(pendingAction) {
         when (pendingAction) {
+            "start_shift" -> {
+                tab = 0
+                day = todayIso()
+                if (repo.live == null && !repo.readOnly) {
+                    PlatformEffects.tapFeedback()
+                    repo.startLive()
+                }
+            }
             "payout" -> if (repo.live != null) adding = 4
             "qr" -> {
                 moreInitialTab = MoreTab.SHIFT

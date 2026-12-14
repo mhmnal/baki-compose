@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat
 class LiveShiftService : Service() {
 
     companion object {
-        private const val CHANNEL = "live_shift"
+        private const val CHANNEL = "live_shift_v2"
         const val NOTIF_ID = 4211
         const val EXTRA_START = "start"
         const val EXTRA_TOTAL = "total"
@@ -85,11 +85,14 @@ class LiveShiftService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
+            // IMPORTANCE_DEFAULT (silent) allows Android 16/17 promoted Live Update chips.
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Live shift", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "The clock and earnings for a shift in progress"
+                NotificationChannel(CHANNEL, "Live shift", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "The clock, earnings, and break-even progress for a shift in progress"
+                    setSound(null, null)
+                    enableVibration(false)
                     setShowBadge(false)
-                }
+                },
             )
         }
     }
@@ -124,11 +127,44 @@ class LiveShiftService : Service() {
                 }
             }.getOrDefault(0)
         } ?: 0
+        val title = "RM ${rmCompact(totalCents)} · ${if (paused) "On break" else "Live shift"}"
+        val subText = if (progressPct >= 100) "Break-even covered" else "Break-even $progressPct%"
+
+        // Android 16/17 (API 36+): promoted Live Update status-bar chip + progress style.
+        if (Build.VERSION.SDK_INT >= 36) {
+            val promoted = runCatching {
+                val progressStyle = Notification.ProgressStyle()
+                    .setProgress(progressPct)
+                    .setStyledByProgress(true)
+                val b = Notification.Builder(this, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_widget_play)
+                    .setContentTitle(title)
+                    .setContentText(detail)
+                    .setSubText(subText)
+                    .setShortCriticalText("RM ${rmCompact(totalCents)}")
+                    .setStyle(progressStyle)
+                    .setWhen(chronoBase)
+                    .setUsesChronometer(!paused)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setRequestPromotedOngoing(true)
+                    .setCategory(Notification.CATEGORY_STOPWATCH)
+                    .setContentIntent(open)
+                    .setColor(getColor(android.R.color.system_accent1_400))
+                    .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                    .addAction(Notification.Action.Builder(null, "+ Payout", action("payout")).build())
+                    .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", action("pause")).build())
+                    .addAction(Notification.Action.Builder(null, "+ Expense", action("quick_add")).build())
+                b.build()
+            }.getOrNull()
+            if (promoted != null) return promoted
+        }
+
         val builder = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_menu_myplaces)
-            .setContentTitle("RM ${rm(totalCents)} · ${if (paused) "On break" else "Live shift"}")
+            .setSmallIcon(R.drawable.ic_widget_play)
+            .setContentTitle(title)
             .setContentText(detail)
-            .setSubText(if (progressPct >= 100) "Break-even covered" else "Break-even $progressPct%")
+            .setSubText(subText)
             .setProgress(100, progressPct, false)
             .setWhen(chronoBase)
             .setUsesChronometer(!paused)
