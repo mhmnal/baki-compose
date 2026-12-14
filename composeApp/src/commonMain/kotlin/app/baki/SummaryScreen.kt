@@ -932,30 +932,39 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
     }
 
     val largeText = LocalDensity.current.fontScale >= 1.6f
-    Column(Modifier.fillMaxWidth().padding(vertical = Space.xs).instrumentGrid(scheme.outlineVariant)) {
-        if (largeText) {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Surface(shape = RoundedCornerShape(50), color = if (range == 30) scheme.primaryContainer else scheme.tertiaryContainer) {
-                    Text(
-                        if (range == 30) "Running net · RM ${rm(runningTotal)}" else "Target RM ${rm(targetPerDay)}/day",
-                        color = if (range == 30) scheme.onPrimaryContainer else scheme.onTertiaryContainer,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
-                    )
-                }
-                Text(if (range == 30) "Total to date" else "Tap a day for details", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+    val heroAmount = if (range == 7) {
+        selectedDay?.let { if (it.active) it.net else 0L } ?: shown.sumOf { it.net }
+    } else {
+        selected?.takeIf { it in runningPoints.indices }?.let { runningPoints[it] } ?: runningTotal
+    }
+    val heroLabel = if (range == 7) {
+        selectedDay?.let { it.iso.takeLast(5) } ?: "7-day net"
+    } else {
+        selectedDay?.let { "Through ${it.iso.takeLast(5)}" } ?: "Running net"
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column {
+                Text(heroLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    "${if (heroAmount < 0) "-" else ""}RM ${rm(abs(heroAmount))}",
+                    color = if (heroAmount < 0) scheme.error else scheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
             }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            if (!largeText) {
                 Surface(shape = RoundedCornerShape(50), color = if (range == 30) scheme.primaryContainer else scheme.tertiaryContainer) {
                     Text(
-                        if (range == 30) "Running net · RM ${rm(runningTotal)}" else "Target RM ${rm(targetPerDay)}/day",
+                        if (range == 30) "30-day curve" else "Target RM ${rm(targetPerDay)}/day",
                         color = if (range == 30) scheme.onPrimaryContainer else scheme.onTertiaryContainer,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
                     )
                 }
-                Text(if (range == 30) "Total to date" else "Tap a day for details", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.height(Space.s))
@@ -1018,17 +1027,11 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                 .coerceIn(topPad, size.height - topPad)
             val step = size.width / shown.size.coerceAtLeast(1)
 
-            // Selection: crisp 1 dp Signal Vermilion hairline crosshair (no bulky wash)
-            if (selected != null && selected!! in shown.indices) {
-                val hx = (selected!! + 0.5f) * step
-                drawLine(scheme.secondary.copy(alpha = 0.75f), Offset(hx, topPad), Offset(hx, size.height - topPad), 1.dp.toPx())
-            }
-            // Whisper-quiet horizontal calibration rule + crisp zero-baseline
-            drawLine(scheme.outlineVariant.copy(alpha = 0.45f), Offset(0f, topPad + usable * 0.5f), Offset(size.width, topPad + usable * 0.5f), 0.5.dp.toPx())
-            drawLine(scheme.outline, Offset(0f, zeroY), Offset(size.width, zeroY), 1.dp.toPx())
+            // Subtle zero-baseline
+            drawLine(scheme.outlineVariant.copy(alpha = 0.5f), Offset(0f, zeroY), Offset(size.width, zeroY), 0.75.dp.toPx())
             if (range == 7 && targetPerDay > 0.01) {
                 drawLine(
-                    color = scheme.tertiary.copy(alpha = 0.85f),
+                    color = scheme.tertiary.copy(alpha = 0.55f),
                     start = Offset(0f, targetY), end = Offset(size.width, targetY),
                     strokeWidth = 1.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
@@ -1036,24 +1039,30 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
             }
 
             if (range == 7) {
+                val barW = minOf(step * 0.52f, 22.dp.toPx())
+                val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
                 shown.forEachIndexed { i, day ->
                     val value = day.net / 100.0
                     val x = (i + 0.5f) * step
                     val y = (zeroY - (value / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad)
+                    val isSelected = selected == i
                     if (day.active) {
-                        val color = when {
-                            value < 0 -> scheme.error
-                            targetPerDay > 0.01 && value >= targetPerDay -> scheme.tertiary
-                            else -> scheme.onSurface
-                        }
-                        drawLine(color, Offset(x, zeroY), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
-                        drawCircle(color, radius = 3.5.dp.toPx(), center = Offset(x, y))
+                        val baseColor = if (value < 0) scheme.error else scheme.primary
+                        val color = if (selected == null || isSelected) baseColor else baseColor.copy(alpha = 0.45f)
+                        val top = minOf(y, zeroY)
+                        val height = maxOf(4.dp.toPx(), kotlin.math.abs(zeroY - y))
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(x - barW / 2f, top),
+                            size = androidx.compose.ui.geometry.Size(barW, height),
+                            cornerRadius = corner,
+                        )
                     } else {
-                        drawCircle(
-                            color = scheme.outlineVariant,
-                            radius = 2.5.dp.toPx(),
-                            center = Offset(x, zeroY),
-                            style = Stroke(width = 1.dp.toPx()),
+                        drawRoundRect(
+                            color = scheme.outlineVariant.copy(alpha = 0.35f),
+                            topLeft = Offset(x - barW / 2f, zeroY - 2.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(barW, 4.dp.toPx()),
+                            cornerRadius = corner,
                         )
                     }
                 }
@@ -1062,26 +1071,35 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                     Offset((i + 0.5f) * step, (zeroY - (total / 100.0 / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad))
                 }
                 if (points.isNotEmpty()) {
-                    val lineColor = if (runningTotal < 0L) scheme.error else scheme.onSurface
+                    val lineColor = if (runningTotal < 0L) scheme.error else scheme.primary
                     val path = Path().apply {
                         moveTo(0f, zeroY)
                         points.forEach { lineTo(it.x, it.y) }
                     }
-                    drawPath(path, lineColor, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-
-                    val peakIdx = runningPoints.indices.maxByOrNull { runningPoints[it] }
-                    if (peakIdx != null && runningPoints[peakIdx] > 0L && peakIdx != points.lastIndex) {
-                        drawCircle(scheme.tertiary, radius = 4.dp.toPx(), center = points[peakIdx])
+                    val fillPath = Path().apply {
+                        addPath(path)
+                        lineTo(points.last().x, zeroY)
+                        lineTo(0f, zeroY)
+                        close()
                     }
+                    drawPath(
+                        fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0.0f)),
+                            startY = topPad,
+                            endY = zeroY,
+                        ),
+                    )
+                    drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 
                     val focusPt = selected?.takeIf { it in points.indices }?.let { points[it] } ?: points.last()
                     val focusNeg = selected?.takeIf { it in runningPoints.indices }?.let { runningPoints[it] < 0 } ?: (runningTotal < 0)
                     drawCircle(
-                        color = if (focusNeg) scheme.error else scheme.secondary,
-                        radius = 4.5.dp.toPx(), center = focusPt,
+                        color = if (focusNeg) scheme.error else scheme.primary,
+                        radius = 5.dp.toPx(), center = focusPt,
                     )
                     drawCircle(
-                        color = scheme.surface, radius = 1.5.dp.toPx(), center = focusPt,
+                        color = scheme.surface, radius = 2.dp.toPx(), center = focusPt,
                     )
                 }
             }

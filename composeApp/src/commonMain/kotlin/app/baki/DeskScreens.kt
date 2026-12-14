@@ -651,7 +651,7 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
         ", from ${points.first().label} RM ${rm(points.first().total)} to ${points.last().label} RM ${rm(points.last().total)}"
     Box(Modifier.fillMaxWidth().height(150.dp)) {
         Canvas(
-            Modifier.fillMaxSize().instrumentGrid(scheme.outlineVariant)
+            Modifier.fillMaxSize()
                 .pointerInput(points) {
                     awaitPointerEventScope {
                         while (true) {
@@ -681,12 +681,10 @@ private fun DeskRunningCard(store: Store, month: String, showTotal: Boolean = tr
             val plotW = (size.width - rightLabelPad).coerceAtLeast(1f)
             val step = plotW / points.size.coerceAtLeast(1)
             val offsets = points.mapIndexed { i, p -> Offset((i + 0.5f) * step, yFor(p.total / 100.0)) }
-            // Whisper-quiet Swiss gridlines + crisp zero-baseline
-            drawLine(scheme.outlineVariant.copy(alpha = 0.45f), Offset(0f, topPad), Offset(plotW, topPad), 0.5.dp.toPx())
-            drawLine(scheme.outlineVariant.copy(alpha = 0.45f), Offset(0f, size.height - bottomPad), Offset(plotW, size.height - bottomPad), 0.5.dp.toPx())
-            drawLine(scheme.outline, Offset(0f, zeroY), Offset(plotW, zeroY), 1.dp.toPx())
+            // Subtle zero-baseline
+            drawLine(scheme.outlineVariant.copy(alpha = 0.5f), Offset(0f, zeroY), Offset(plotW, zeroY), 0.75.dp.toPx())
 
-            val lineColor = if (total < 0) scheme.error else scheme.onSurface
+            val lineColor = if (total < 0) scheme.error else scheme.primary
             val path = Path().apply {
                 moveTo(0f, zeroY)
                 offsets.forEach { lineTo(it.x, it.y) }
@@ -1214,7 +1212,7 @@ private fun DeskShiftYieldStrip(
     }
     val belowCount = rates.count { it.second < floorRate }
     val maxRate = maxOf(floorRate * 1.25, rates.maxOfOrNull { it.second } ?: floorRate, 1.0)
-    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.large, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -1244,7 +1242,7 @@ private fun DeskShiftYieldStrip(
                 val count = rates.size.coerceAtLeast(1)
                 val slotW = size.width / count
                 val barW = (slotW * 0.52f).coerceAtMost(28.dp.toPx())
-                val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                val radius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
                 val topPad = 4.dp.toPx()
                 val baseY = size.height - 4.dp.toPx()
                 val span = (baseY - topPad).coerceAtLeast(1f)
@@ -2057,16 +2055,14 @@ private fun DeskAuditPlate(
     Surface(
         shape = shape,
         color = scheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = scheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f).semantics { heading() })
                 Surface(
-                    shape = MaterialTheme.shapes.extraSmall,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                     color = badgeBg,
-                    border = BorderStroke(1.dp, badgeInk.copy(alpha = 0.35f)),
                 ) {
                     Text(
                         trailing,
@@ -2338,13 +2334,13 @@ private fun DeskYearSkyline(
     val hasNeg = months.any { (_, t, extra) ->
         (barMode == "recorded" && t.net < 0L) || (barMode == "operating" && extra.first < 0L)
     }
-    Surface(shape = InstrumentShape, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.large, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Canvas(Modifier.fillMaxWidth().height(80.dp)) {
                 val count = months.size.coerceAtLeast(1)
                 val slotW = size.width / count
                 val barW = (slotW * 0.5f).coerceAtMost(26.dp.toPx())
-                val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                val radius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
                 val baseY = if (hasNeg) size.height * 0.62f else size.height - 4.dp.toPx()
                 val topPad = 4.dp.toPx()
                 val upSpan = (baseY - topPad).coerceAtLeast(1f)
