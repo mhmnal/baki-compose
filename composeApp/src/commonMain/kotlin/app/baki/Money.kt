@@ -24,7 +24,9 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -220,10 +222,14 @@ fun EasedMoney(
     prefix: String = "RM ",
 ) {
     val reducedMotion = LocalReducedMotion.current
-    val shown = remember { Animatable(if (reducedMotion) cents.toFloat() else 0f) }
+    val shown = remember { Animatable(cents.toFloat()) }
+    var initialized by remember { mutableStateOf(false) }
     val motion = MaterialTheme.motionScheme
     LaunchedEffect(cents, reducedMotion) {
-        if (reducedMotion) {
+        if (!initialized) {
+            initialized = true
+            shown.snapTo(cents.toFloat())
+        } else if (reducedMotion) {
             shown.snapTo(cents.toFloat())
         } else {
             shown.animateTo(

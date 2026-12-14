@@ -160,9 +160,9 @@ internal fun SpendingScreen(
     val catName = cats.firstOrNull { it.id == catFilter }?.name
     val shown = if (filtering) entries.filter { it.type != "income" }.sumOf { it.amount } else t.expense
     val shownLabel = when {
-        catFilter != "all" -> "SPENT · ${(catName ?: catFilter).uppercase()}"
-        query.isNotBlank() -> "SPENT · ${entries.size} MATCH(ES)"
-        else -> "MONEY OUT"
+        catFilter != "all" -> "Spent · ${catName ?: catFilter}"
+        query.isNotBlank() -> "Spent · ${entries.size} ${if (entries.size == 1) "match" else "matches"}"
+        else -> "Money out"
     }
     val expenseCount = all.count { it.type != "income" }
     val entriesByDay = remember(entries) {

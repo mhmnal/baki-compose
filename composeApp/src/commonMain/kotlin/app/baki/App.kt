@@ -1438,7 +1438,7 @@ internal fun Hero(label: String, amountCents: Long, bloom: BloomKind = BloomKind
     Column(Modifier.fillMaxWidth()) {
         PhoneSectionLabel(label)
         Spacer(Modifier.height(Space.s))
-        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom, mood = mood, sharedKey = if (label == "MONEY OUT") "baki-money-hero" else null) {
+        BakiCoverBoard(Modifier.fillMaxWidth(), bloom = bloom, mood = mood, sharedKey = if (bloom == BloomKind.SPEND) "baki-money-hero" else null) {
             val board = LocalBakiBoard.current
             HeroAmount(
                 cents = amountCents,
@@ -1831,9 +1831,8 @@ private fun EntryDialog(
                 Spacer(Modifier.width(Space.m))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (existing == null) "LOG MONEY" else "EDIT MONEY",
+                        if (existing == null) "Log money" else "Edit money",
                         color = scheme.onSurface,
-                        letterSpacing = 1.sp,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     Text(
@@ -2132,15 +2131,14 @@ private fun ShiftDialog(
                 Spacer(Modifier.width(Space.m))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (existing == null) "LOG A SHIFT" else "EDIT SHIFT",
+                        if (existing == null) "Log shift" else "Edit shift",
                         color = scheme.onSurface,
-                        letterSpacing = 1.sp,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     Text("count the real cost.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-                FormSection("WHEN")
+                FormSection("When")
                 OutlinedTextField(
                     value = date,
                     onValueChange = { date = it.filter { c -> c.isDigit() || c == '-' }.take(10) },
@@ -2167,7 +2165,7 @@ private fun ShiftDialog(
                     second = { m -> OutlinedTextField(value = hours, onValueChange = { hours = it.filter { c -> c.isDigit() || c == '.' } },
                         label = { Text("Hours") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = m, colors = bakiFieldColors()) },
                 )
-                FormSection("PAY & DISTANCE")
+                FormSection("Pay & distance")
                 PairFields(
                     first = { m -> OutlinedTextField(value = km, onValueChange = { km = it.filter { c -> c.isDigit() || c == '.' } },
                         label = { Text("Km") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = m, colors = bakiFieldColors()) },
@@ -2196,7 +2194,7 @@ private fun ShiftDialog(
                     }
                     BakiSwitch(checked = reimbursed, onCheckedChange = { reimbursed = it })
                 }
-                FormSection("ODOMETER")
+                FormSection("Odometer")
                 PairFields(
                     first = { m -> OutlinedTextField(value = odoA, onValueChange = { odoA = it.filter { c -> c.isDigit() || c == '.' } },
                         label = { Text("Odometer start") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = m, colors = bakiFieldColors()) },
@@ -2233,7 +2231,7 @@ private fun ShiftDialog(
                     Box {
                         Column(Modifier.padding(Space.m)) {
                             Text(
-                                "ESTIMATED TAKE",
+                                "Estimated take",
                                 color = scheme.onSecondaryContainer.copy(alpha = 0.76f),
                                 letterSpacing = 1.2.sp,
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -2364,7 +2362,7 @@ private fun AddPayoutDialog(onDismiss: () -> Unit, onAdd: (Long) -> Unit) {
                 }
                 Spacer(Modifier.width(Space.m))
                 Column {
-                    Text("PAYOUT", color = scheme.onSurface, letterSpacing = 1.sp, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("Payout", color = scheme.onSurface, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
                     Text("log the cash.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }

@@ -33,6 +33,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
@@ -245,6 +247,8 @@ fun BakiCoverBoard(
             Modifier.sharedBounds(
                 rememberSharedContentState(sharedKey),
                 animatedVisibilityScope = animatedScope,
+                enter = fadeIn(tween(durationMillis = 140, delayMillis = 75)),
+                exit = fadeOut(tween(durationMillis = 75)),
             )
         }
     } else Modifier

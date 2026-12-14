@@ -547,7 +547,7 @@ internal fun MoreScreen(
         }
         Spacer(Modifier.height(Space.m))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
-            Text("SYNC HEALTH", color = scheme.primary, letterSpacing = 1.4.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+            Text("Sync health", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                 Box(
@@ -668,7 +668,7 @@ internal fun MoreScreen(
             val covered = committed.count { Bills.isCovered(repo.store, it, Bills.periodOf(it, current)) }
             if (repo.store.bills.isEmpty()) {
                 BlankLedger(
-                    stamp = "NO BILLS",
+                    stamp = "No bills",
                     title = "No bills loaded yet",
                     hint = "Bills sync from the server. Tap the status pill above to sync.",
                 )
@@ -966,7 +966,7 @@ internal fun MoreScreen(
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
             if (repo.store.statements.isEmpty()) {
                 BlankLedger(
-                    stamp = "NO STATEMENTS",
+                    stamp = "No statements",
                     title = "No weekly statement on file",
                     hint = "Import the weekly PDF to reconcile income and insurance.",
                 )
