@@ -54,6 +54,7 @@ fun PlanScreen(
     month: String,
     onOpenCategory: ((String) -> Unit)? = null,
     onManageBills: () -> Unit = {},
+    onEditCaps: (() -> Unit)? = null,
     bottomInset: Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -337,6 +338,7 @@ fun PlanScreen(
                     store = store,
                     onManageReserve = { managingFund = it },
                     onOpenCategory = onOpenCategory,
+                    onEditCaps = if (repo.readOnly) null else onEditCaps,
                 )
             }
         }
@@ -795,7 +797,7 @@ private fun parseRmCents(raw: String): Long? =
         ?.let { kotlin.math.round(it * 100.0).toLong() }
 
 @Composable
-private fun ExpressiveGoalBar(
+internal fun ExpressiveGoalBar(
     progress: Float,
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,

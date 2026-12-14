@@ -576,6 +576,7 @@ private fun AppContent(repo: BakiRepo) {
                         moreInitialTab = MoreTab.MONEY
                         settingsOpen = true
                     },
+                    onEditCaps = { adding = 5 },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 else -> MoreScreen(
@@ -2464,7 +2465,7 @@ private fun BudgetSheet(
             ) { Text(if (saving) "Saving…" else "Save limits", fontWeight = FontWeight.Bold) }
         },
     ) {
-        BakiDialogHeader("Monthly envelopes", "give every ringgit a job", "▦")
+        BakiDialogHeader("Monthly caps & food fund", "limits for spending and daily food", "▦")
         if (!canWrite) Text("Read-only · enable writes in More → Allow writes", color = scheme.secondary, style = MaterialTheme.typography.bodyMedium)
         Text("Leave a field blank for no envelope. Base allocation applies every month.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(Space.s))
