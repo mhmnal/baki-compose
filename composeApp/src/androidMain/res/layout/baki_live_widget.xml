@@ -3,57 +3,85 @@
     android:id="@+id/live_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:padding="10dp"
     android:background="@drawable/widget_bg_dark">
 
-    <TextView
-        android:id="@+id/live_label"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="LIVE SHIFT"
-        android:textColor="@color/widget_muted_dark"
-        android:textSize="11sp"
-        android:letterSpacing="0.12" />
+    <!-- Pixel Battery-style progress capsule for Live Shift -->
+    <FrameLayout
+        android:id="@+id/live_capsule"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_inner_dark">
 
-    <Chronometer
-        android:id="@+id/live_clock"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:paddingTop="4dp"
-        android:textColor="@color/widget_ink_dark"
-        android:textSize="30sp"
-        android:textStyle="bold"
-        android:format="%s" />
+        <ProgressBar
+            android:id="@+id/live_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_progress_bar" />
 
-    <TextView
-        android:id="@+id/live_idle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="6dp"
-        android:text="Start a shift"
-        android:textColor="@color/widget_ink_dark"
-        android:textSize="24sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
-    <TextView
-        android:id="@+id/live_money"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="2dp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:text="RM 0.00"
-        android:textColor="@color/widget_muted_dark"
-        android:textSize="12sp" />
+            <TextView
+                android:id="@+id/live_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Live shift"
+                android:textColor="@color/widget_muted_dark"
+                android:textSize="11sp"
+                android:maxLines="1" />
+
+            <Chronometer
+                android:id="@+id/live_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/widget_ink_dark"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:format="%s" />
+
+            <TextView
+                android:id="@+id/live_idle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Start a shift"
+                android:textColor="@color/widget_ink_dark"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/live_money"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="RM 0.00"
+                android:textColor="@color/widget_muted_dark"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </FrameLayout>
 
     <ImageButton
         android:id="@+id/live_toggle"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_gravity="end"
-        android:layout_marginTop="4dp"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="8dp"
         android:background="@drawable/widget_button"
         android:src="@drawable/ic_widget_pause"
         android:contentDescription="Pause or resume" />

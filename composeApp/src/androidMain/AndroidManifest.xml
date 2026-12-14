@@ -59,6 +59,7 @@
         </provider>
         <receiver
             android:name=".BakiWidget"
+            android:label="Baki Money Bar"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -68,7 +69,30 @@
                 android:resource="@xml/baki_widget_info" />
         </receiver>
         <receiver
+            android:name=".BakiPebbleWidget"
+            android:label="Baki Today Pebble"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/baki_pebble_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".BakiPulseWidget"
+            android:label="Baki Daily Pulse"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/baki_pulse_widget_info" />
+        </receiver>
+        <receiver
             android:name=".BakiQuickWidget"
+            android:label="Baki Quick Add"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -79,6 +103,7 @@
         </receiver>
         <receiver
             android:name=".BakiLiveWidget"
+            android:label="Baki Live Shift"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -57,6 +57,8 @@ class BakiLiveWidget : AppWidgetProvider() {
             val dark = isNight(ctx)
             views.setInt(R.id.live_root, "setBackgroundResource",
                 if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
+            views.setInt(R.id.live_capsule, "setBackgroundResource",
+                if (dark) R.drawable.widget_inner_dark else R.drawable.widget_inner_light)
             val ink = if (android.os.Build.VERSION.SDK_INT >= 31) {
                 ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
             } else {
@@ -74,14 +76,16 @@ class BakiLiveWidget : AppWidgetProvider() {
 
             val live = loadLive()
             if (live == null) {
-                // idle: a headline instead of a stopped clock, nothing else to tap
-                views.setTextViewText(R.id.live_label, "BAKI")
+                views.setTextViewText(R.id.live_label, "Baki shift")
                 views.setViewVisibility(R.id.live_clock, android.view.View.GONE)
                 views.setViewVisibility(R.id.live_money, android.view.View.GONE)
-                views.setViewVisibility(R.id.live_toggle, android.view.View.GONE)
+                views.setProgressBar(R.id.live_progress, 100, 0, false)
+                views.setViewVisibility(R.id.live_toggle, android.view.View.VISIBLE)
+                views.setImageViewResource(R.id.live_toggle, R.drawable.ic_widget_play)
                 views.setViewVisibility(R.id.live_idle, android.view.View.VISIBLE)
                 views.setTextColor(R.id.live_idle, ink)
                 views.setOnClickPendingIntent(R.id.live_root, openApp(ctx))
+                views.setOnClickPendingIntent(R.id.live_toggle, openApp(ctx))
                 return views
             }
 
@@ -89,6 +93,14 @@ class BakiLiveWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.live_money, android.view.View.VISIBLE)
             views.setViewVisibility(R.id.live_clock, android.view.View.VISIBLE)
             views.setViewVisibility(R.id.live_toggle, android.view.View.VISIBLE)
+            val progressPct = runCatching {
+                val be = liveBreakEven(loadLocal(), live, nowMillis())
+                when {
+                    be.costs <= 0.01 -> if (be.earned > 0.0) 100 else 0
+                    else -> ((be.earned / be.costs) * 100.0).toInt().coerceIn(0, 100)
+                }
+            }.getOrDefault(0)
+            views.setProgressBar(R.id.live_progress, 100, progressPct, false)
             // Chronometer counts from elapsedRealtime (uptime), excluding break duration.
             val base = android.os.SystemClock.elapsedRealtime() - liveWorkedMs(live)
             views.setChronometer(R.id.live_clock, base, null, !isPaused(live))

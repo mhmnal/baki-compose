@@ -67,12 +67,28 @@ data class WidgetSummary(
     val gpsCorrection: Double = 1.0,
     val monthHours: Double = 0.0,
     val paidUntilMs: Long? = null,
+    val safeToSpendCents: Long = 0L,
+    val foodLeftCents: Long = 0L,
+    val foodCapCents: Long = 0L,
+    val nextObligationName: String = "",
+    val nextObligationCents: Long = 0L,
+    val nextObligationDue: String = "",
 )
 
 fun buildWidgetSummary(store: Store, today: String = todayIso()): WidgetSummary {
     val totals = dayTotals(store, today)
     val month = today.take(7)
     val monthHours = store.shifts.filter { it.date.startsWith(month) }.sumOf { it.hours }
+    val allTimeCash = cashTruth(store, null)
+    val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
+    val unpaidBills = Bills.due(store, month).sumOf { bill ->
+        if (Bills.isCovered(store, bill, Bills.periodOf(bill, month))) 0L else bill.amount
+    }
+    val goalsSaved = store.settings.goals.sumOf { it.savedCents }
+    val unpaidCommitments = Commitments.unpaidTotal(store, month)
+    val safeToSpend = anchoredCash - unpaidBills - goalsSaved - unpaidCommitments
+    val food = dailyFood(store, today)
+    val nextObl = buildObligationsTimeline(store, today).firstOrNull()
     return WidgetSummary(
         date = today,
         todayNetCents = totals.net,
@@ -82,6 +98,12 @@ fun buildWidgetSummary(store: Store, today: String = todayIso()): WidgetSummary 
         gpsCorrection = store.settings.gpsCorrection,
         monthHours = monthHours,
         paidUntilMs = coverPaidUntil(store),
+        safeToSpendCents = safeToSpend,
+        foodLeftCents = food?.remaining ?: 0L,
+        foodCapCents = food?.cap ?: 0L,
+        nextObligationName = nextObl?.name ?: "",
+        nextObligationCents = nextObl?.amountCents ?: 0L,
+        nextObligationDue = nextObl?.dueIso?.takeLast(5) ?: "",
     )
 }
 

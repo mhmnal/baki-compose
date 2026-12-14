@@ -6,11 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.widget.RemoteViews
 
 /**
- * Home-screen widget: today's kept amount, read straight from the same store.json the app uses.
- * Tapping opens the app.
+ * Pixel Battery-style 4x1 Money Bar widget:
+ * Left capsule: Safe to spend · Right capsule: Food cap left · Circular + Quick Log pill.
  */
 class BakiWidget : AppWidgetProvider() {
 
@@ -29,15 +30,31 @@ class BakiWidget : AppWidgetProvider() {
         private fun fallback(ctx: Context): RemoteViews {
             val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
             views.setTextViewText(R.id.widget_amount, "RM —")
-            views.setTextViewText(R.id.widget_sub, "Tap to open Baki")
-            val open = Intent(ctx, MainActivity::class.java)
-            val pending = PendingIntent.getActivity(
-                ctx, 0, open,
+            views.setTextViewText(R.id.widget_sub, "RM —")
+            views.setOnClickPendingIntent(R.id.widget_root, openPending(ctx))
+            return views
+        }
+
+        private fun openPending(ctx: Context): PendingIntent {
+            val open = Intent(ctx, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            return PendingIntent.getActivity(
+                ctx, 10, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            views.setOnClickPendingIntent(R.id.widget_amount, pending)
-            views.setOnClickPendingIntent(R.id.widget_label, pending)
-            return views
+        }
+
+        private fun quickAddPending(ctx: Context): PendingIntent {
+            val quickAdd = Intent(ctx, MainActivity::class.java).apply {
+                action = "quick_add"
+                putExtra("scheme.action", "quick_add")
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            return PendingIntent.getActivity(
+                ctx, 11, quickAdd,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
 
         private fun build(ctx: Context): RemoteViews {
@@ -45,67 +62,57 @@ class BakiWidget : AppWidgetProvider() {
             val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
             val dark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
-            views.setInt(
-                R.id.widget_root,
-                "setBackgroundResource",
-                if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light,
-            )
+            val innerBg = if (dark) R.drawable.widget_inner_dark else R.drawable.widget_inner_light
+            views.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
+            views.setInt(R.id.widget_left_cell, "setBackgroundResource", innerBg)
+            views.setInt(R.id.widget_right_cell, "setBackgroundResource", innerBg)
             views.setInt(
                 R.id.widget_action,
                 "setBackgroundResource",
-                if (dark) R.drawable.widget_inner_dark else R.drawable.widget_inner_light,
+                if (dark) R.drawable.widget_pill_accent_dark else R.drawable.widget_pill_accent_light,
             )
-            val heroInk = if (android.os.Build.VERSION.SDK_INT >= 31) {
+
+            val heroInk = if (Build.VERSION.SDK_INT >= 31) {
                 ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
             } else {
                 ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
             }
-            val mutedInk = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val mutedInk = if (Build.VERSION.SDK_INT >= 31) {
                 ctx.getColor(if (dark) android.R.color.system_neutral1_200 else android.R.color.system_neutral1_700)
             } else {
                 ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
             }
-            views.setTextViewText(R.id.widget_label, "Today's take")
+            val onAccent = if (Build.VERSION.SDK_INT >= 31) {
+                ctx.getColor(if (dark) android.R.color.system_accent1_900 else android.R.color.system_neutral1_50)
+            } else {
+                ctx.getColor(if (dark) R.color.widget_ink_light else R.color.widget_ink_dark)
+            }
+
             views.setTextColor(R.id.widget_label, mutedInk)
             views.setTextColor(R.id.widget_amount, heroInk)
-            views.setTextColor(R.id.widget_sub, mutedInk)
-            views.setTextColor(R.id.widget_action_text, heroInk)
+            views.setTextColor(R.id.widget_sub_label, mutedInk)
+            views.setTextColor(R.id.widget_sub, heroInk)
+            views.setTextColor(R.id.widget_action_text, onAccent)
 
             val today = todayIso()
-            val summary = loadWidgetSummary()
-            val (net, entryCount, shiftCount) = when {
-                summary != null && summary.date == today ->
-                    Triple(summary.todayNetCents, summary.todayEntries, summary.todayShifts)
-                summary != null ->
-                    // New calendar day before app opened today: today's totals start at zero
-                    Triple(0L, 0, 0)
-                else -> {
-                    val totals = dayTotals(loadLocal(), today)
-                    Triple(totals.net, totals.entryCount, totals.shiftCount)
-                }
-            }
+            val summary = loadWidgetSummary() ?: runCatching { buildWidgetSummary(loadLocal(), today) }.getOrNull()
+            val safeCents = summary?.safeToSpendCents ?: 0L
+            val foodLeft = if (summary != null && summary.date == today) summary.foodLeftCents else summary?.foodCapCents ?: 0L
+            val foodCap = summary?.foodCapCents ?: 0L
 
-            views.setTextViewText(R.id.widget_amount, "RM ${rm(net)}")
-            views.setTextViewText(R.id.widget_sub, "$entryCount entries · $shiftCount shifts")
+            views.setTextViewText(R.id.widget_label, "Safe to spend")
+            views.setTextViewText(R.id.widget_amount, "RM ${rm(safeCents)}")
+            views.setTextViewText(R.id.widget_sub_label, if (foodCap > 0L) "Food left" else "Today")
+            views.setTextViewText(
+                R.id.widget_sub,
+                if (foodCap > 0L) "RM ${rm(foodLeft)}" else "RM ${rm(summary?.todayNetCents ?: 0L)}",
+            )
 
-            val open = Intent(ctx, MainActivity::class.java)
-            val pending = PendingIntent.getActivity(
-                ctx, 0, open,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val quickAdd = Intent(ctx, MainActivity::class.java).apply {
-                action = "quick_add"
-                putExtra("scheme.action", "quick_add")
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val quickAddPending = PendingIntent.getActivity(
-                ctx, 2, quickAdd,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, pending)
-            views.setOnClickPendingIntent(R.id.widget_amount, pending)
-            views.setOnClickPendingIntent(R.id.widget_label, pending)
-            views.setOnClickPendingIntent(R.id.widget_action, quickAddPending)
+            val open = openPending(ctx)
+            views.setOnClickPendingIntent(R.id.widget_root, open)
+            views.setOnClickPendingIntent(R.id.widget_left_cell, open)
+            views.setOnClickPendingIntent(R.id.widget_right_cell, open)
+            views.setOnClickPendingIntent(R.id.widget_action, quickAddPending(ctx))
             return views
         }
     }

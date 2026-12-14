@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Pixel Weather-style organic asymmetrical pebble silhouette -->
+    <path
+        android:fillColor="@android:color/system_accent2_800"
+        android:pathData="M118,8 C166,8 194,42 192,92 C190,148 152,192 94,192 C42,192 8,158 8,108 C8,52 56,8 118,8 Z" />
+</vector>
