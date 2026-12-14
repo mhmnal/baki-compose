@@ -173,6 +173,10 @@ fun PlanScreen(
         }
 
         item {
+            ObligationsTimelineCard(store = store, todayIso = todayIso())
+        }
+
+        item {
             InstrumentPlate(
                 title = "Savings goals",
                 trailing = if (goals.isEmpty()) "none set" else "${goals.size} active",
