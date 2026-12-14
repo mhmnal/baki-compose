@@ -46,7 +46,7 @@ class WeekCloseUiTest {
             onNodeWithTag("week-close-review").assertIsEnabled()
             onNodeWithTag("week-close-picker").assertExists()
 
-            onNodeWithTag("summary-list").performScrollToNode(hasText("30D"))
+            onNodeWithTag("summary-list").performScrollToNode(hasText("Calendar"))
             onNodeWithText("30D").performClick()
             waitForIdle()
             onNodeWithText("Running net", substring = true).assertExists()

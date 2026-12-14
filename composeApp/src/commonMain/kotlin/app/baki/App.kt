@@ -2239,17 +2239,22 @@ private fun SpendingScreen(
     }
 
     val envelopes = remember(repo.store, month) { budgetUsage(repo.store, month) }
+    M3eContractingHeroScaffold(
+        listState = listState,
+        resetKey = month,
+        compactLabel = shownLabel.lowercase().replaceFirstChar { it.uppercase() },
+        compactCents = shown,
+        topBar = { MonthHeader(month, onMonth) },
+        expandedHero = { Hero(shownLabel, shown, BloomKind.SPEND) },
+    ) { heroScrollMod ->
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
+        modifier = Modifier.weight(1f).fillMaxWidth().then(heroScrollMod).padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = bottomInset),
+        contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
     ) {
         item {
             Column {
-                MonthHeader(month, onMonth)
-                Spacer(Modifier.height(Space.s))
-                Hero(shownLabel, shown, BloomKind.SPEND)
                 Text(
                     (if (filtering) {
                         "${entries.size} ${if (entries.size == 1) "purchase" else "purchases"}${catName?.let { " · $it" } ?: ""} of ${t.entryCount} this month"
@@ -2431,6 +2436,7 @@ private fun SpendingScreen(
                 }
             }
         }
+    }
 }
 
 /**
@@ -2588,16 +2594,21 @@ private fun ShiftsScreen(
         rows.groupBy { weekStartOf(it.first.date) }.toSortedMap(compareByDescending { it })
     }
 
+    M3eContractingHeroScaffold(
+        listState = listState,
+        resetKey = rows.size,
+        compactLabel = "All-time shift net",
+        compactCents = cents(net),
+        expandedHero = { Hero("ALL-TIME SHIFT NET", cents(net), BloomKind.SHIFTS) },
+    ) { heroScrollMod ->
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
+        modifier = Modifier.weight(1f).fillMaxWidth().then(heroScrollMod).padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = bottomInset),
+        contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
     ) {
         item {
             Column {
-                Spacer(Modifier.height(Space.l))
-                Hero("ALL-TIME SHIFT NET", cents(net), BloomKind.SHIFTS)
                 Text(
                     "all time · tap a shift to edit or add payout",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
@@ -2636,6 +2647,7 @@ private fun ShiftsScreen(
                 )
             }
         }
+    }
     }
 }
 

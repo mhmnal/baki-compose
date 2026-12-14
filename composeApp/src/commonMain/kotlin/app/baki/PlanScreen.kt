@@ -85,16 +85,16 @@ fun PlanScreen(
     var settlingBill by remember { mutableStateOf<Pair<Bill, String>?>(null) }
     var addingCommitment by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l).testTag("plan-list"),
-        verticalArrangement = Arrangement.spacedBy(Space.s),
-        contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
-    ) {
-        item {
-            val largeText = LocalDensity.current.fontScale >= 1.3f
-            val reduceMotion = LocalReducedMotion.current
-            val safeMood = if (safeToSpendCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val reduceMotion = LocalReducedMotion.current
+    val safeMood = if (safeToSpendCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+
+    M3eContractingHeroScaffold(
+        listState = listState,
+        resetKey = month,
+        compactLabel = "Safe to spend",
+        compactCents = safeToSpendCents,
+        expandedHero = {
             Column(Modifier.fillMaxWidth()) {
                 PhoneSectionLabel("safe to spend")
                 Spacer(Modifier.height(Space.xs))
@@ -118,7 +118,17 @@ fun PlanScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.height(Space.xs))
+            }
+        },
+    ) { heroScrollMod ->
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.weight(1f).fillMaxWidth().then(heroScrollMod).padding(horizontal = Space.l).testTag("plan-list"),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+        contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
+    ) {
+        item {
+            Column(Modifier.fillMaxWidth()) {
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = scheme.surfaceContainerLow,
@@ -450,6 +460,7 @@ fun PlanScreen(
                 )
             }
         }
+    }
     }
 
     managingFund?.let { fund ->

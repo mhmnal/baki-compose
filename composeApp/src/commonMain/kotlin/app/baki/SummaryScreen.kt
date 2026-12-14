@@ -127,17 +127,17 @@ fun SummaryScreen(
     val dayLabel = if (days.size == 1) "1 active day" else "${days.size} active days"
     var inkRange by remember(month) { mutableStateOf(7) }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l).testTag("summary-list"),
-        verticalArrangement = Arrangement.spacedBy(Space.s),
-        contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset),
-    ) {
-        item {
-            val largeText = LocalDensity.current.fontScale >= 1.3f
-            val reduceMotion = LocalReducedMotion.current
-            val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
-            val cashMood = if (anchoredCash < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val reduceMotion = LocalReducedMotion.current
+    val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
+    val cashMood = if (anchoredCash < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+
+    M3eContractingHeroScaffold(
+        listState = listState,
+        resetKey = month,
+        compactLabel = "Cash on hand",
+        compactCents = anchoredCash,
+        expandedHero = {
             Column(Modifier.fillMaxWidth()) {
                 PhoneSectionLabel("cash on hand")
                 Spacer(Modifier.height(Space.xs))
@@ -161,7 +161,17 @@ fun SummaryScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.height(Space.s))
+            }
+        },
+    ) { heroScrollMod ->
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.weight(1f).fillMaxWidth().then(heroScrollMod).padding(horizontal = Space.l).testTag("summary-list"),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+        contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
+    ) {
+        item {
+            Column(Modifier.fillMaxWidth()) {
                 CashTruthBridge(
                     allTimeCash,
                     Modifier.fillMaxWidth(),
@@ -245,6 +255,7 @@ fun SummaryScreen(
         if (cats.isEmpty()) item {
             EmptyState("No activity yet.", "Your spending will show up here.", stamp = "no activity")
         }
+    }
     }
 }
 

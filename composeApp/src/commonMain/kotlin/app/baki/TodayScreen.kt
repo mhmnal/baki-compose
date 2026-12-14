@@ -152,48 +152,6 @@ fun TodayScreen(
     val scope = rememberCoroutineScope()
     val quick = remember(store) { quickAdds(store) }
     val density = LocalDensity.current
-    val maxCollapsePx = with(density) { 104.dp.toPx() }
-    var collapsePx by remember(day) { mutableStateOf(0f) }
-    val heroCollapsed by remember(maxCollapsePx) {
-        derivedStateOf { collapsePx >= maxCollapsePx * 0.45f }
-    }
-    val atListTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
-    }
-    LaunchedEffect(atListTop, listState.isScrollInProgress) {
-        if (atListTop && !listState.isScrollInProgress && collapsePx > 0f) {
-            collapsePx = 0f
-        }
-    }
-    val heroNestedScroll = remember(maxCollapsePx) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val dy = available.y
-                if (dy < 0f && collapsePx < maxCollapsePx) {
-                    val prev = collapsePx
-                    collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
-                    return Offset(0f, -(collapsePx - prev))
-                }
-                if (dy > 0f && collapsePx > 0f && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
-                    val prev = collapsePx
-                    collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
-                    return Offset(0f, prev - collapsePx)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                val dy = available.y
-                if (dy > 0f && collapsePx > 0f && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
-                    val prev = collapsePx
-                    collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
-                    return Offset(0f, prev - collapsePx)
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
     val largeText = density.fontScale >= 1.6f
     val reduced = LocalReducedMotion.current
     val targetHours = shifts.sumOf { it.hours }
@@ -207,58 +165,32 @@ fun TodayScreen(
         else -> BloomMood.NORMAL
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 6.dp)) {
-            DayPill(day, today, onDay)
-            Spacer(Modifier.height(Space.s))
-            androidx.compose.animation.AnimatedContent(
-                targetState = heroCollapsed,
-                transitionSpec = {
-                    if (reduced) {
-                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                    } else {
-                        val sizeSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntSize>(
-                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                        )
-                        val scaleSpring = androidx.compose.animation.core.spring<Float>(
-                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                        )
-                        (fadeIn(tween(220)) + androidx.compose.animation.scaleIn(initialScale = 0.94f, animationSpec = scaleSpring))
-                            .togetherWith(fadeOut(tween(130)) + androidx.compose.animation.scaleOut(targetScale = 0.94f))
-                            .using(androidx.compose.animation.SizeTransform(clip = true) { _, _ -> sizeSpring })
-                    }
-                },
-                label = "todayHeroMorph",
-            ) { collapsed ->
-                if (!collapsed) {
-                    Column(Modifier.fillMaxWidth()) {
-                        PhoneSectionLabel(
-                            if (day == today) "today's take" else "that day's take",
-                            color = scheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(Space.xs))
-                        TodayCover(
-                            cents = t.net,
-                            reducedMotion = reduced,
-                            largeText = largeText,
-                            description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                            live = liveActive,
-                            stampKey = stampKey,
-                            mood = heroMood,
-                        )
-                    }
-                } else {
-                    CompactTodayTake(day = day, today = today, cents = t.net) {
-                        scope.launch {
-                            collapsePx = 0f
-                            listState.animateScrollToItem(0)
-                        }
-                    }
-                }
+    M3eContractingHeroScaffold(
+        listState = listState,
+        resetKey = day,
+        compactLabel = if (day == today) "Today's take" else "Take · ${prettyDate(day)}",
+        compactCents = t.net,
+        accentAmount = true,
+        topBar = { DayPill(day, today, onDay) },
+        expandedHero = {
+            Column(Modifier.fillMaxWidth()) {
+                PhoneSectionLabel(
+                    if (day == today) "today's take" else "that day's take",
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Space.xs))
+                TodayCover(
+                    cents = t.net,
+                    reducedMotion = reduced,
+                    largeText = largeText,
+                    description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
+                    live = liveActive,
+                    stampKey = stampKey,
+                    mood = heroMood,
+                )
             }
-        }
+        },
+    ) { heroScrollMod ->
     PullToRefreshBox(
         isRefreshing = repo.status == "syncing",
         onRefresh = { scope.launch { repo.sync() } },
@@ -268,7 +200,7 @@ fun TodayScreen(
     ) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().nestedScroll(heroNestedScroll).padding(horizontal = Space.l),
+        modifier = Modifier.fillMaxSize().then(heroScrollMod).padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.s),
         // Leave room for the floating bar and the + at the end of the page.
         contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
