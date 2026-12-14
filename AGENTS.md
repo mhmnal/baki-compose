@@ -8,7 +8,7 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 Version       0.129.9
 Code          355
 Tests         292 green
-R8 APK        dist/baki-compose-0.129.9.apk (8,110,961 bytes, signed, published on /dl)
+R8 APK        dist/baki-compose-0.129.9.apk (8,111,353 bytes, signed, published on /dl)
 Phone         0.129.9 R8 installed on Pixel (code 355); Nothing not connected
 Desktop       0.129.9 installed at ~/.local/opt/baki
 ```
