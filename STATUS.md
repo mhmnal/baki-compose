@@ -1,6 +1,25 @@
 # Baki — current status
 
+## Release — 0.129.5 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.5** |
+| versionCode | **351** |
+| APK | `dist/baki-compose-0.129.5.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `b0f2a974882e982e878b747bce9c52bcdf9031c59caf3994e5a463db732b8841` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.5 R8 installed on Nothing Phone 3a** (code 351) |
+| Desktop | **0.129.5 installed** |
+| Design | Android 17 luminous tinted dark/light surfaces |
+
+### Changed
+
+- Android 17 luminous tinted dark and light surfaces.
+- Includes all 0.129.4 Pixel-native hero and backdrop work.
+
 ## Release — 0.129.4 (2026-12-14)
+
 
 | | |
 |---|---|
