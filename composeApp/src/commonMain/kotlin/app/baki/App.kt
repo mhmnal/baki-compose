@@ -1663,21 +1663,17 @@ fun LiveCard(
     val netCents = (net * 100).toLong()
     val accent = if (onBreak) scheme.secondary else scheme.primary
 
-    val liveMood = if (onBreak) BloomMood.PAUSED else BloomMood.NORMAL
-    val board = boardFor(BloomKind.LIVE, liveMood)
-    val dynamic = LocalBakiDynamicColor.current
-    val cockpitInk = if (dynamic) scheme.onPrimaryContainer else board.ink
-    val titanium = if (dynamic) scheme.onPrimaryContainer else Color(0xFF9E988E)
+    val cockpitBg = if (onBreak) scheme.secondaryContainer else scheme.tertiaryContainer
+    val cockpitInk = if (onBreak) scheme.onSecondaryContainer else scheme.onTertiaryContainer
+    val titanium = cockpitInk.copy(alpha = 0.72f)
     val signalColor = when {
-        dynamic && net < 0 -> scheme.error
-        dynamic && onBreak -> scheme.secondary
-        dynamic -> scheme.primary
-        onBreak -> Color(0xFFEBC86E)
-        else -> Color(0xFFFF6B2B)
+        net < 0 -> scheme.error
+        onBreak -> scheme.secondary
+        else -> scheme.primary
     }
     val inkMuted = cockpitInk.copy(alpha = 0.72f)
-    val badgeBg = if (dynamic) scheme.surfaceContainerHighest else Color(0xFF1B1917)
-    val badgeInk = if (dynamic) scheme.onSurface else board.ink
+    val badgeBg = scheme.surfaceContainerHigh
+    val badgeInk = scheme.onSurface
     val reducedMotion = LocalReducedMotion.current
     val roadMotion = rememberLiveRoadMotion(active = !onBreak, reducedMotion = reducedMotion)
     val animLeadAccent by animateColorAsState(
@@ -1685,22 +1681,22 @@ fun LiveCard(
         animationSpec = BakiMotion.tweenOrSnap(350),
         label = "liveLeadAccent",
     )
+    val payoutPop = remember { Animatable(1f) }
+    val popSpec = BakiMotion.fastSpatialFloat()
+    LaunchedEffect(total) {
+        if (!reducedMotion && total > 0L) {
+            payoutPop.animateTo(1.06f, popSpec)
+            payoutPop.animateTo(1f, popSpec)
+        }
+    }
 
     Column(Modifier.fillMaxWidth()) {
-        // ---- Top Hero: Dieter Rams / Braun Matte Instrument Surface (flower-free, zero glow) ----
-        val cockpitShape = MaterialTheme.shapes.medium
-        val cockpitBg = if (dynamic) {
-            scheme.primaryContainer
-        } else if (onBreak) {
-            Color(0xFF171410)
-        } else {
-            Color(0xFF11100F)
-        }
+        // ---- Top Hero: Kinetic M3E Live Hero Surface ----
+        val cockpitShape = MaterialTheme.shapes.extraLarge
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().qsInnerRimLight(),
             shape = cockpitShape,
             color = cockpitBg,
-            border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
         ) {
             Box(Modifier.fillMaxWidth()) {
             LiveCockpitSheen(
@@ -1730,9 +1726,8 @@ fun LiveCard(
                     }
 
                     Surface(
-                        shape = MaterialTheme.shapes.extraSmall,
+                        shape = RoundedCornerShape(50),
                         color = badgeBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, titanium.copy(alpha = 0.24f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
@@ -1800,15 +1795,12 @@ fun LiveCard(
                         Text("NET SO FAR", color = inkMuted, style = MaterialTheme.typography.labelSmall)
                         RollingMoneyText(
                             cents = netCents,
-                            color = if (net < 0) {
-                                if (dynamic) scheme.error else Color(0xFFFFB4AB)
-                            } else {
-                                cockpitInk
-                            },
+                            color = if (net < 0) scheme.error else cockpitInk,
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontWeight = FontWeight.Black,
                                 fontFeatureSettings = "tnum",
                             ),
+                            modifier = Modifier.scale(payoutPop.value),
                         )
                     }
                     Text(
@@ -2079,71 +2071,52 @@ private fun LiveRoadTrack(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier.height(28.dp)) {
-        val cy = size.height * 0.42f
-        val dashW = 18.dp.toPx()
-        val gap = 16.dp.toPx()
-        val period = dashW + gap
-        val dashH = 2.5.dp.toPx()
-        val offsetPx = (motion.phase / 34f) * period
-
-        // Calibrated Braun scale ticks along the lower rail (every 4th tick taller)
-        val tickStep = period / 4f
-        val tickAlpha = if (active) 0.42f else 0.18f
-        var tickIdx = 0
-        var tx = -(offsetPx % tickStep)
-        while (tx < size.width) {
-            if (tx >= 0f) {
-                val major = (tickIdx % 4) == 0
-                val tickLen = if (major) 6.dp.toPx() else 3.5.dp.toPx()
-                drawLine(
-                    color = trailAccent.copy(alpha = tickAlpha),
-                    start = Offset(tx, cy + 5.dp.toPx()),
-                    end = Offset(tx, cy + 5.dp.toPx() + tickLen),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            }
-            tx += tickStep
-            tickIdx++
-        }
-
-        // Crisp baseline rule
-        drawLine(
-            color = trailAccent.copy(alpha = 0.22f),
-            start = Offset(0f, cy),
-            end = Offset(size.width, cy),
-            strokeWidth = 1.dp.toPx(),
+        val cy = size.height * 0.5f
+        val trackH = 4.dp.toPx()
+        // Subtle pill background track
+        drawRoundRect(
+            color = trailAccent.copy(alpha = 0.16f),
+            topLeft = Offset(0f, cy - trackH / 2f),
+            size = Size(size.width, trackH),
+            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
         )
 
-        // Scrolling brushed-titanium dashes
-        var x = -offsetPx
-        val dashColor = trailAccent.copy(alpha = if (active) 0.78f else 0.30f)
-        while (x < size.width) {
-            val drawStart = x.coerceAtLeast(0f)
-            val drawEnd = (x + dashW).coerceAtMost(size.width)
-            if (drawEnd > drawStart) {
-                drawRoundRect(
-                    color = dashColor,
-                    topLeft = Offset(drawStart, cy - dashH / 2f),
-                    size = Size(drawEnd - drawStart, dashH),
-                    cornerRadius = CornerRadius(dashH / 2f, dashH / 2f),
-                )
+        val leadX = size.width * 0.78f
+        if (!active) {
+            drawRoundRect(
+                color = leadAccent.copy(alpha = 0.55f),
+                topLeft = Offset(0f, cy - trackH / 2f),
+                size = Size(leadX, trackH),
+                cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+            )
+        } else {
+            // Kinetic M3E flowing sine-wave ribbon up to the lead point
+            val amp = 4.5.dp.toPx()
+            val waveLen = 24.dp.toPx()
+            val phaseRad = (motion.phase / 34f) * (kotlin.math.PI * 2.0).toFloat()
+            val wavePath = androidx.compose.ui.graphics.Path()
+            val step = 4f
+            var x = 0f
+            while (x <= leadX) {
+                val y = cy + kotlin.math.sin((x / waveLen) * (kotlin.math.PI * 2.0).toFloat() - phaseRad) * amp
+                if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                x += step
             }
-            x += period
+            drawPath(
+                path = wavePath,
+                color = leadAccent,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 3.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
         }
 
-        // Razor-sharp Braun Signal Vermilion vernier needle (zero blurry halo)
-        val needleX = size.width * 0.78f
-        drawLine(
-            color = leadAccent,
-            start = Offset(needleX, cy - 6.dp.toPx()),
-            end = Offset(needleX, cy + 10.dp.toPx()),
-            strokeWidth = 2.dp.toPx(),
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-        )
+        // Clean M3E lead dot
         drawCircle(
             color = leadAccent,
-            radius = 3.5.dp.toPx(),
-            center = Offset(needleX, cy),
+            radius = 4.5.dp.toPx(),
+            center = Offset(leadX, cy),
         )
     }
 }
