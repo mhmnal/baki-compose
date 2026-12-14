@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.129.2 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.2** |
+| versionCode | **348** |
+| APK | `dist/baki-compose-0.129.2.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `3d1089a28ce6b57816d71b4dbb7deaa756203fe467b5d80c54feb0d71c31c90c` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.2 R8 installed on Nothing Phone 3a** (code 348) |
+| Desktop | **0.129.2 installed** |
+| Design | Luminance-safe Today Hero wash and 10-seed contrast coverage |
+
+### Changed
+
+- Luminance-safe Today Hero wash.
+- Ten-seed `ColorContrastTest`.
+- Includes all 0.129.1 Live Shift Hero and Weekly Review work.
+
 ## Release — 0.129.1 (2026-12-14)
+
 
 | | |
 |---|---|
