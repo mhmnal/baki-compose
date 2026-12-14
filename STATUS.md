@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.131.0 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.131.0** |
+| versionCode | **357** |
+| APK | `dist/baki-compose-0.131.0.apk` · R8 · **8,141,034 bytes** |
+| SHA-256 | `5a58d6ed34e18817dadf6f0e834b03f78b6e605ea9b79bb887954551b7f52163` |
+| Tests | **296 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.131.0 installed** |
+| Design | Unified obligations, installment builder, food-cap widget and App.kt split |
+
+### Changed
+
+- Unified Plan Obligations, demoted Week Close, A17 search pill, pruned InstrumentGrid.
+- Installment builder, Quick Add recent amounts and Today bills pace.
+- Money Bar food-cap fill bar and compact whole-RM widget formatting.
+- Split App.kt into LiveShiftCard, SpendScreen, ShiftsScreen and MoreScreen.
+
 ## Release — 0.130.0 (2026-12-14)
+
 
 | | |
 |---|---|
