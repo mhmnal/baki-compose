@@ -1,6 +1,29 @@
 # Baki — current status
 
+## Release — 0.130.0 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.130.0** |
+| versionCode | **356** |
+| APK | `dist/baki-compose-0.130.0.apk` · R8 · **8,140,810 bytes** |
+| SHA-256 | `4df1b3d506fa2297937bcb058e1922696709198ece9da5f6962316eebf38dea4` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.130.0 installed** |
+| Design | Pixel-OS widget suite and live-shift progress capsule |
+
+### Changed
+
+- Extended `WidgetSummary` with safe-to-spend, food, and next-obligation fields.
+- Upgraded Money Bar to a 4×1 Pixel Battery-style split capsule.
+- Upgraded Live Shift to a 4×1 live break-even progress capsule.
+- Added Today Pebble 2×2 and Daily Pulse 4×2 widgets.
+- Dynamic accent theming and automatic refresh.
+- Includes all 0.129.9 tactile, hero, widget and predictive-back work.
+
 ## Release — 0.129.9 (2026-12-14)
+
 
 | | |
 |---|---|
