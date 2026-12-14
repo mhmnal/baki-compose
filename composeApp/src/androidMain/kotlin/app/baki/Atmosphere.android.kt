@@ -103,6 +103,7 @@ internal actual fun AtmosphereBackdrop(
                 ),
             )
         }
+        AtmosphereGrainOverlay(dark = dark, modifier = Modifier.fillMaxSize())
     }
 }
 

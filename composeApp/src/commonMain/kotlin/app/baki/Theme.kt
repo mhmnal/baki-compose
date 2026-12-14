@@ -257,9 +257,14 @@ private fun ColorScheme.highContrastVariant(): ColorScheme {
 internal fun ColorScheme.withA17LuminousSurfaces(dark: Boolean): ColorScheme = if (dark) {
     // In M3 dark mode, `onPrimary` is T20 (deep, saturated primary) whereas `primary` is T80 pastel.
     // Blending `onPrimary` strongly yields Android 17 QS's rich deep-tinted dark without grey haze.
+    val deepBackdrop = androidx.compose.ui.graphics.lerp(
+        androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.80f),
+        primary,
+        0.06f,
+    )
     copy(
-        background = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.80f),
-        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.80f),
+        background = deepBackdrop,
+        surfaceDim = deepBackdrop,
         surface = androidx.compose.ui.graphics.lerp(surface, onPrimary, 0.72f),
         surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, onPrimary, 0.40f),
         surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, onPrimary, 0.48f),
