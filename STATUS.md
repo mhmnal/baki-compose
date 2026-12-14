@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.129.4 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.4** |
+| versionCode | **350** |
+| APK | `dist/baki-compose-0.129.4.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `782fbc3aa4518465fad4a9b8eadec3e2bfeb37b0fc388d66453ac375c91f84d8` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.4 R8 installed on Nothing Phone 3a** (code 350) |
+| Desktop | **0.129.4 installed** |
+| Design | Pixel-native hero numerals, LiveCard surface, 92% backdrop scrim |
+
+### Changed
+
+- Pixel-native dark/light hero numerals.
+- LiveCard surface.
+- 92% backdrop scrim.
+- Includes all 0.129.3 surfaceDim/primary-hero work.
+
 ## Release — 0.129.3 (2026-12-14)
+
 
 | | |
 |---|---|
