@@ -213,6 +213,48 @@ fun TodayScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (day == today) {
+                    val pace = remember(store, today) { dailyObligationPace(store, today) }
+                    if (pace.hasAnyMonthlyObligations) {
+                        Spacer(Modifier.height(Space.xs))
+                        val paceText = if (pace.unpaidCents > 0L) {
+                            "RM ${rmCompact(pace.unpaidCents)} left in bills · ~RM ${rmCompact(pace.perDayCents)}/day across ${pace.daysRemaining}d"
+                        } else {
+                            "All bills covered this month"
+                        }
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = scheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.medium)
+                                .clickable(enabled = onOpenPlan != null) {
+                                    PlatformEffects.haptic(Haptic.SegmentTick)
+                                    onOpenPlan?.invoke()
+                                },
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    paceText,
+                                    color = if (pace.unpaidCents > 0L) scheme.onSurfaceVariant else bakiSuccessColor(),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (pace.unpaidCents > 0L) FontWeight.Medium else FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (onOpenPlan != null) {
+                                    Text(
+                                        "Plan",
+                                        color = scheme.primary,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            }
+                        }
+                    }
                     val todayDom = today.drop(8).take(2).toIntOrNull()
                     val thisMonth = today.take(7)
                     val dueSoon = remember(store, thisMonth, todayDom) {

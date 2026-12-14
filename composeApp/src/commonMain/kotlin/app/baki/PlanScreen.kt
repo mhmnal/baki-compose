@@ -377,9 +377,13 @@ fun PlanScreen(
     if (addingCommitment) {
         CommitmentDialog(
             onDismiss = { addingCommitment = false },
-            onSave = { name, cents, dueDate, category ->
+            onSave = { items ->
                 addingCommitment = false
-                scope.launch { repo.addCommitment(name, cents, dueDate, category) }
+                scope.launch {
+                    items.forEach { item ->
+                        repo.addCommitment(item.name, item.amountCents, item.dueDate, item.category)
+                    }
+                }
             },
         )
     }
@@ -458,29 +462,104 @@ fun PlanScreen(
 @Composable
 private fun CommitmentDialog(
     onDismiss: () -> Unit,
-    onSave: (String, Long, String, String) -> Unit,
+    onSave: (List<ScheduledCommitment>) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     var name by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var dueDate by remember { mutableStateOf(addDays(todayIso(), 1)) }
     var category by remember { mutableStateOf("other") }
+    var repeatMonths by remember { mutableStateOf(1) }
+    val parsedCents = parseRmCents(amountText)
+    val previewSchedule = remember(name, parsedCents, dueDate, repeatMonths, category) {
+        if (parsedCents != null && parsedCents > 0L && isValidIsoDate(dueDate)) {
+            generateInstallmentSchedule(name.ifBlank { "Payment" }, parsedCents, dueDate, repeatMonths, category)
+        } else {
+            emptyList()
+        }
+    }
     BakiAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New commitment") },
+        title = { Text(if (repeatMonths > 1) "New instalment plan" else "New commitment") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("Amount (RM)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = dueDate, onValueChange = { dueDate = it }, label = { Text("Due date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    label = { Text(if (repeatMonths > 1) "Amount per month (RM)" else "Amount (RM)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = dueDate,
+                    onValueChange = { dueDate = it },
+                    label = { Text(if (repeatMonths > 1) "First due date (YYYY-MM-DD)" else "Due date (YYYY-MM-DD)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "Repeat monthly",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                repeatMonths = (repeatMonths - 1).coerceAtLeast(1)
+                            },
+                            enabled = repeatMonths > 1,
+                            contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 34.dp),
+                        ) { Text("−") }
+                        Text(
+                            "${repeatMonths}×",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            modifier = Modifier.padding(horizontal = Space.xs),
+                        )
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                repeatMonths = (repeatMonths + 1).coerceAtMost(12)
+                            },
+                            enabled = repeatMonths < 12,
+                            contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 34.dp),
+                        ) { Text("+") }
+                    }
+                }
+                if (repeatMonths > 1 && previewSchedule.size == repeatMonths && parsedCents != null) {
+                    val totalCents = parsedCents * repeatMonths
+                    Text(
+                        "$repeatMonths monthly payments · RM ${rm(totalCents)} total · ${prettyDate(previewSchedule.first().dueDate)} – ${prettyDate(previewSchedule.last().dueDate)}",
+                        color = scheme.primary,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val cents = parseRmCents(amountText) ?: return@TextButton
                 if (name.isBlank() || cents <= 0L || !isValidIsoDate(dueDate)) return@TextButton
-                onSave(name.trim(), cents, dueDate, category.trim().ifEmpty { "other" })
-            }) { Text("Save") }
+                val items = generateInstallmentSchedule(name, cents, dueDate, repeatMonths, category)
+                if (items.isNotEmpty()) onSave(items)
+            }) { Text(if (repeatMonths > 1) "Add $repeatMonths" else "Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

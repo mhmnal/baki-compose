@@ -94,6 +94,114 @@ internal fun buildPaidObligations(store: Store, month: String): List<PaidObligat
     return paidBills + paidCommitments
 }
 
+internal data class ScheduledCommitment(
+    val name: String,
+    val amountCents: Long,
+    val dueDate: String,
+    val category: String,
+)
+
+private fun maxDayOfMonth(year: Int, month: Int): Int = when (month) {
+    2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
+    4, 6, 9, 11 -> 30
+    else -> 31
+}
+
+internal fun generateInstallmentSchedule(
+    name: String,
+    amountCents: Long,
+    startIsoDate: String,
+    months: Int,
+    category: String,
+): List<ScheduledCommitment> {
+    val cleanName = name.trim()
+    val cleanCat = category.trim().ifEmpty { "other" }
+    val count = months.coerceIn(1, 12)
+    if (cleanName.isBlank() || amountCents <= 0L) return emptyList()
+    val start = runCatching { LocalDate.parse(startIsoDate) }.getOrNull() ?: return emptyList()
+    if (count == 1) {
+        return listOf(ScheduledCommitment(cleanName, amountCents, startIsoDate, cleanCat))
+    }
+    val baseMonths = start.year * 12 + (start.monthNumber - 1)
+    return List(count) { idx ->
+        val totalMonths = baseMonths + idx
+        val year = totalMonths / 12
+        val month = (totalMonths % 12) + 1
+        val day = start.dayOfMonth.coerceAtMost(maxDayOfMonth(year, month))
+        val due = "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+        ScheduledCommitment(
+            name = "$cleanName (${idx + 1}/$count)",
+            amountCents = amountCents,
+            dueDate = due,
+            category = cleanCat,
+        )
+    }
+}
+
+internal data class DailyObligationPace(
+    val unpaidCents: Long,
+    val daysRemaining: Int,
+    val perDayCents: Long,
+    val hasAnyMonthlyObligations: Boolean,
+)
+
+internal fun dailyObligationPace(store: Store, todayIso: String): DailyObligationPace {
+    val today = runCatching { LocalDate.parse(todayIso) }.getOrNull()
+        ?: return DailyObligationPace(0L, 1, 0L, false)
+    val thisMonth = todayIso.take(7)
+    val daysInMonth = maxDayOfMonth(today.year, today.monthNumber)
+    val daysRemaining = (daysInMonth - today.dayOfMonth + 1).coerceAtLeast(1)
+
+    val dueBills = Bills.due(store, thisMonth)
+    val unpaidBillsCents = dueBills.sumOf { bill ->
+        val period = Bills.periodOf(bill, thisMonth)
+        if (Bills.isCovered(store, bill, period)) 0L else bill.amount
+    }
+    val unpaidCommitmentsCents = Commitments.unpaidTotal(store, thisMonth)
+    val unpaidCents = (unpaidBillsCents + unpaidCommitmentsCents).coerceAtLeast(0L)
+    val hasCommitmentsInMonth = Commitments.active(store).any { it.dueDate.take(7) <= thisMonth }
+    val hasAny = dueBills.isNotEmpty() || hasCommitmentsInMonth
+    val perDayCents = if (unpaidCents > 0L) (unpaidCents + daysRemaining - 1L) / daysRemaining else 0L
+    return DailyObligationPace(
+        unpaidCents = unpaidCents,
+        daysRemaining = daysRemaining,
+        perDayCents = perDayCents,
+        hasAnyMonthlyObligations = hasAny,
+    )
+}
+
+internal fun recentCategoryAmounts(
+    entries: List<Entry>,
+    type: String,
+    categoryId: String,
+    limit: Int = 3,
+): List<Long> {
+    if (limit <= 0) return emptyList()
+    return entries
+        .asSequence()
+        .filter { it.type == type && it.cat == categoryId && it.amount > 0L }
+        .sortedWith(
+            compareByDescending<Entry> { it.date }
+                .thenByDescending { it.loggedAt.ifBlank { it.updated } },
+        )
+        .map { it.amount }
+        .distinct()
+        .take(limit)
+        .toList()
+}
+
+internal fun rmCompact(cents: Long): String {
+    val sign = if (cents < 0L) "−" else ""
+    val absCents = kotlin.math.abs(cents)
+    return if (absCents % 100L == 0L) {
+        val whole = absCents / 100L
+        val formatted = whole.toString().reversed().chunked(3).joinToString(",").reversed()
+        "$sign$formatted"
+    } else {
+        rm(cents)
+    }
+}
+
 internal fun buildObligationsTimeline(store: Store, todayIso: String): List<ObligationItem> {
     val today = runCatching { LocalDate.parse(todayIso) }.getOrNull() ?: return emptyList()
     val thisMonth = todayIso.take(7)

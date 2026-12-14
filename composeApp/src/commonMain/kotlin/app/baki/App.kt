@@ -967,6 +967,7 @@ private fun AppContent(repo: BakiRepo) {
             initialAmount = presetAmount,
             initialNote = presetNote,
             settings = repo.store.settings,
+            entries = repo.store.entries,
             day = day,
             lastOdometerKm = remember(repo.store) {
                 listOfNotNull(
@@ -4208,6 +4209,7 @@ private fun EntryDialog(
     existing: Entry?,
     initialType: String,
     settings: Settings,
+    entries: List<Entry>,
     day: String,
     initialCat: String? = null,
     initialAmount: String? = null,
@@ -4327,6 +4329,46 @@ private fun EntryDialog(
                         unfocusedIndicatorColor = Color.Transparent,
                     ),
                 )
+                val recentAmounts = remember(entries, type, cat) {
+                    recentCategoryAmounts(entries, type, cat, limit = 3)
+                }
+                if (existing == null && recentAmounts.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    ) {
+                        Text(
+                            "Recent",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                        recentAmounts.forEach { amt ->
+                            val selectedAmt = cents == amt
+                            val pillInter = remember { MutableInteractionSource() }
+                            Surface(
+                                onClick = {
+                                    PlatformEffects.haptic(Haptic.SegmentTick)
+                                    amountDigits = centsDigits(amt)
+                                },
+                                interactionSource = pillInter,
+                                shape = CircleShape,
+                                color = if (selectedAmt) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+                                modifier = Modifier.bakiPressSquish(pillInter),
+                            ) {
+                                Text(
+                                    "RM ${rmCompact(amt)}",
+                                    color = if (selectedAmt) scheme.onSecondaryContainer else scheme.onSurface,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs),
+                                )
+                            }
+                        }
+                    }
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                     verticalArrangement = Arrangement.spacedBy(Space.s),

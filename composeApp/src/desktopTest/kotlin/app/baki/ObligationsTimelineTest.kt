@@ -58,4 +58,74 @@ class ObligationsTimelineTest {
         assertEquals(listOf("Paid · RM 52.00", "Paid"), paid.map { it.paidLabel })
         assertEquals(listOf(ObligationKind.BILL, ObligationKind.COMMITMENT), paid.map { it.kind })
     }
+
+    @Test
+    fun generatesInstallmentScheduleWithMonthEndClamping() {
+        val single = generateInstallmentSchedule("Service", 15000, "2026-12-15", 1, "maintenance")
+        assertEquals(1, single.size)
+        assertEquals("Service", single.first().name)
+        assertEquals("2026-12-15", single.first().dueDate)
+
+        val multi = generateInstallmentSchedule("Tyres", 12000, "2027-01-31", 3, "maintenance")
+        assertEquals(listOf("Tyres (1/3)", "Tyres (2/3)", "Tyres (3/3)"), multi.map { it.name })
+        assertEquals(listOf("2027-01-31", "2027-02-28", "2027-03-31"), multi.map { it.dueDate })
+
+        val leap = generateInstallmentSchedule("Phone", 10000, "2028-01-31", 2, "other")
+        assertEquals(listOf("2028-01-31", "2028-02-29"), leap.map { it.dueDate })
+    }
+
+    @Test
+    fun computesDailyObligationPaceWithoutCountingFutureMonths() {
+        val store = Store(
+            bills = listOf(
+                Bill(id = "b1", name = "Phone", amount = 5000, category = "bills", dueDay = 20),
+            ),
+            commitments = listOf(
+                Commitment(id = "c1", name = "This Month", amount = 5000, dueDate = "2026-12-22"),
+                Commitment(id = "c2", name = "Next Month", amount = 90000, dueDate = "2027-01-10"),
+            ),
+        )
+        // Dec 14 -> 18 days remaining inclusive (14..31). 10000 / 18 = 555.55 -> ceil 556 cents
+        val pace = dailyObligationPace(store, todayIso = "2026-12-14")
+        assertEquals(10000L, pace.unpaidCents)
+        assertEquals(18, pace.daysRemaining)
+        assertEquals(556L, pace.perDayCents)
+        assertEquals(true, pace.hasAnyMonthlyObligations)
+
+        // When everything due this month is paid, unpaidCents == 0 but hasAnyMonthlyObligations stays true
+        val paidStore = store.copy(
+            entries = listOf(
+                Entry(id = "e1", type = "expense", amount = 5000, cat = "bills", date = "2026-12-14"),
+                Entry(id = "e2", type = "expense", amount = 5000, cat = "other", date = "2026-12-14"),
+            ),
+            billPayments = listOf(BillPayment("b1", "2026-12", 5000, "e1", "2026-12-14")),
+            commitments = listOf(
+                Commitment(id = "c1", name = "This Month", amount = 5000, dueDate = "2026-12-22", paidAt = "2026-12-14", entryId = "e2"),
+            ),
+        )
+        val paidPace = dailyObligationPace(paidStore, todayIso = "2026-12-14")
+        assertEquals(0L, paidPace.unpaidCents)
+        assertEquals(0L, paidPace.perDayCents)
+        assertEquals(true, paidPace.hasAnyMonthlyObligations)
+    }
+
+    @Test
+    fun extractsDistinctRecentCategoryAmountsAndFormatsCompactRm() {
+        val entries = listOf(
+            Entry(id = "1", type = "expense", amount = 5000, cat = "fuel", date = "2026-12-10", loggedAt = "2026-12-10T08:00:00Z"),
+            Entry(id = "2", type = "expense", amount = 3000, cat = "fuel", date = "2026-12-11", loggedAt = "2026-12-11T08:00:00Z"),
+            Entry(id = "3", type = "expense", amount = 5000, cat = "fuel", date = "2026-12-12", loggedAt = "2026-12-12T08:00:00Z"),
+            Entry(id = "4", type = "expense", amount = 1250, cat = "food", date = "2026-12-13", loggedAt = "2026-12-13T08:00:00Z"),
+            Entry(id = "5", type = "expense", amount = 4500, cat = "fuel", date = "2026-12-14", loggedAt = "2026-12-14T08:00:00Z"),
+            Entry(id = "6", type = "expense", amount = 2000, cat = "fuel", date = "2026-12-09", loggedAt = "2026-12-09T08:00:00Z"),
+        )
+        assertEquals(listOf(4500L, 5000L, 3000L), recentCategoryAmounts(entries, "expense", "fuel", limit = 3))
+        assertEquals(listOf(1250L), recentCategoryAmounts(entries, "expense", "food", limit = 3))
+        assertEquals(emptyList(), recentCategoryAmounts(entries, "income", "fuel", limit = 3))
+
+        assertEquals("1,240", rmCompact(124000L))
+        assertEquals("18.50", rmCompact(1850L))
+        assertEquals("0", rmCompact(0L))
+        assertEquals("−5", rmCompact(-500L))
+    }
 }
