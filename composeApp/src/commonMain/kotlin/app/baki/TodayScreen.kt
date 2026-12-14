@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -151,10 +152,18 @@ fun TodayScreen(
     val scope = rememberCoroutineScope()
     val quick = remember(store) { quickAdds(store) }
     val density = LocalDensity.current
-    val maxCollapsePx = with(density) { 116.dp.toPx() }
-    var collapsePx by remember { mutableStateOf(0f) }
-    val collapseFraction by remember(maxCollapsePx) {
-        derivedStateOf { (collapsePx / maxCollapsePx).coerceIn(0f, 1f) }
+    val maxCollapsePx = with(density) { 104.dp.toPx() }
+    var collapsePx by remember(day) { mutableStateOf(0f) }
+    val heroCollapsed by remember(maxCollapsePx) {
+        derivedStateOf { collapsePx >= maxCollapsePx * 0.45f }
+    }
+    val atListTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+    }
+    LaunchedEffect(atListTop, listState.isScrollInProgress) {
+        if (atListTop && !listState.isScrollInProgress && collapsePx > 0f) {
+            collapsePx = 0f
+        }
     }
     val heroNestedScroll = remember(maxCollapsePx) {
         object : NestedScrollConnection {
@@ -164,6 +173,11 @@ fun TodayScreen(
                     val prev = collapsePx
                     collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
                     return Offset(0f, -(collapsePx - prev))
+                }
+                if (dy > 0f && collapsePx > 0f && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
+                    val prev = collapsePx
+                    collapsePx = (collapsePx - dy).coerceIn(0f, maxCollapsePx)
+                    return Offset(0f, prev - collapsePx)
                 }
                 return Offset.Zero
             }
@@ -193,30 +207,54 @@ fun TodayScreen(
         else -> BloomMood.NORMAL
     }
 
-    Column(Modifier.fillMaxSize().nestedScroll(heroNestedScroll)) {
+    Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 6.dp)) {
             DayPill(day, today, onDay)
             Spacer(Modifier.height(Space.s))
-            if (collapseFraction < 0.55f) {
-                PhoneSectionLabel(
-                    if (day == today) "today's take" else "that day's take",
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(Space.xs))
-                TodayCover(
-                    cents = t.net,
-                    reducedMotion = reduced,
-                    largeText = largeText,
-                    description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
-                    live = liveActive,
-                    stampKey = stampKey,
-                    mood = heroMood,
-                )
-            } else {
-                CompactTodayTake(day = day, today = today, cents = t.net) {
-                    scope.launch {
-                        collapsePx = 0f
-                        listState.animateScrollToItem(0)
+            androidx.compose.animation.AnimatedContent(
+                targetState = heroCollapsed,
+                transitionSpec = {
+                    if (reduced) {
+                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    } else {
+                        val sizeSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntSize>(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                        )
+                        val scaleSpring = androidx.compose.animation.core.spring<Float>(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                        )
+                        (fadeIn(tween(220)) + androidx.compose.animation.scaleIn(initialScale = 0.94f, animationSpec = scaleSpring))
+                            .togetherWith(fadeOut(tween(130)) + androidx.compose.animation.scaleOut(targetScale = 0.94f))
+                            .using(androidx.compose.animation.SizeTransform(clip = true) { _, _ -> sizeSpring })
+                    }
+                },
+                label = "todayHeroMorph",
+            ) { collapsed ->
+                if (!collapsed) {
+                    Column(Modifier.fillMaxWidth()) {
+                        PhoneSectionLabel(
+                            if (day == today) "today's take" else "that day's take",
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(Space.xs))
+                        TodayCover(
+                            cents = t.net,
+                            reducedMotion = reduced,
+                            largeText = largeText,
+                            description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
+                            live = liveActive,
+                            stampKey = stampKey,
+                            mood = heroMood,
+                        )
+                    }
+                } else {
+                    CompactTodayTake(day = day, today = today, cents = t.net) {
+                        scope.launch {
+                            collapsePx = 0f
+                            listState.animateScrollToItem(0)
+                        }
                     }
                 }
             }
@@ -230,7 +268,7 @@ fun TodayScreen(
     ) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = Space.l),
+        modifier = Modifier.fillMaxSize().nestedScroll(heroNestedScroll).padding(horizontal = Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.s),
         // Leave room for the floating bar and the + at the end of the page.
         contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),

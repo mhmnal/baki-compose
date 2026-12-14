@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
@@ -64,17 +65,19 @@ internal actual fun AtmosphereBackdrop(
         return
     }
     val dynamic = LocalBakiDynamicColor.current
-    val desaturate = ColorFilter.colorMatrix(
-        ColorMatrix().apply { setToSaturation(if (dynamic && dark) 0.38f else 0.58f) },
-    )
-    Box(modifier) {
+    val desaturate = androidx.compose.runtime.remember(dynamic, dark) {
+        ColorFilter.colorMatrix(
+            ColorMatrix().apply { setToSaturation(if (dynamic && dark) 0.38f else 0.58f) },
+        )
+    }
+    Box(modifier.graphicsLayer {}) {
         Image(
             bitmap = bitmap,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             colorFilter = desaturate,
             modifier = if (Build.VERSION.SDK_INT >= 31) {
-                Modifier.fillMaxSize().blur(56.dp, BlurredEdgeTreatment.Unbounded)
+                Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Unbounded)
             } else {
                 Modifier.fillMaxSize()
             },
@@ -118,12 +121,12 @@ private fun loadWallpaperAtmosphere(context: Context): ImageBitmap? {
     return try {
         val drawable = WallpaperManager.getInstance(context).getDrawable() ?: return null
         val width = if (Build.VERSION.SDK_INT >= 31) {
-            drawable.intrinsicWidth.coerceIn(480, 720)
+            drawable.intrinsicWidth.coerceIn(180, 270)
         } else {
-            360
+            180
         }
         val height = (width * drawable.intrinsicHeight.toFloat() / drawable.intrinsicWidth.coerceAtLeast(1))
-            .toInt().coerceIn(if (Build.VERSION.SDK_INT >= 31) 960 else 640, if (Build.VERSION.SDK_INT >= 31) 1600 else 900)
+            .toInt().coerceIn(320, 600)
         val sharp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sharp)
         drawable.setBounds(0, 0, width, height)

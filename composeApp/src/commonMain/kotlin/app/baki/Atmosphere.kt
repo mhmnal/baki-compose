@@ -48,30 +48,42 @@ internal fun AtmosphereFallback(dark: Boolean, modifier: Modifier) {
     }
 }
 
-/** Lightweight tiled monochrome grain over the blurred/tinted backdrop (eliminates OLED banding). */
+/**
+ * Cached tiled monochrome grain over the blurred/tinted backdrop (eliminates OLED banding).
+ * Pre-renders a single 128x128 tile once and draws it in 1 GPU quad via ImageShader.
+ */
 @Composable
 internal fun AtmosphereGrainOverlay(dark: Boolean, modifier: Modifier = Modifier) {
-    val alpha = if (dark) 0.045f else 0.03f
-    androidx.compose.foundation.Canvas(modifier) {
-        val step = 3.dp.toPx().coerceAtLeast(2f)
-        val dot = 1.dp.toPx().coerceAtLeast(1f)
+    val grainBrush = androidx.compose.runtime.remember(dark) {
+        val tileSize = 128
+        val alpha = if (dark) 0.045f else 0.03f
+        val tile = androidx.compose.ui.graphics.ImageBitmap(tileSize, tileSize)
+        val canvas = androidx.compose.ui.graphics.Canvas(tile)
+        val paint = androidx.compose.ui.graphics.Paint()
         var seed = 0x517CC1B7L
-        var y = 0f
-        while (y < size.height) {
-            var x = 0f
-            while (x < size.width) {
+        for (y in 0 until tileSize step 2) {
+            for (x in 0 until tileSize step 2) {
                 seed = seed * 6364136223846793005L + 1442695040888963407L
                 val v = ((seed ushr 33) and 0xFFL).toInt()
                 if (v > 180) {
-                    drawRect(
-                        color = Color.White.copy(alpha = alpha * ((v - 180) / 75f)),
-                        topLeft = androidx.compose.ui.geometry.Offset(x, y),
-                        size = androidx.compose.ui.geometry.Size(dot, dot),
+                    paint.color = Color.White.copy(alpha = alpha * ((v - 180) / 75f))
+                    canvas.drawRect(
+                        left = x.toFloat(),
+                        top = y.toFloat(),
+                        right = (x + 1).toFloat(),
+                        bottom = (y + 1).toFloat(),
+                        paint = paint,
                     )
                 }
-                x += step
             }
-            y += step
         }
+        androidx.compose.ui.graphics.ShaderBrush(
+            androidx.compose.ui.graphics.ImageShader(
+                image = tile,
+                tileModeX = androidx.compose.ui.graphics.TileMode.Repeated,
+                tileModeY = androidx.compose.ui.graphics.TileMode.Repeated,
+            ),
+        )
     }
+    Box(modifier.background(grainBrush))
 }
