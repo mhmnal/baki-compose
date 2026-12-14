@@ -942,25 +942,52 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
     } else {
         selectedDay?.let { "Through ${it.iso.takeLast(5)}" } ?: "Running net"
     }
+    val activeDays = shown.count { it.active }
+    val weekNet = shown.sumOf { it.net }
+    val avgActiveDay = if (activeDays > 0) weekNet / activeDays else 0L
+    val onPace = range == 7 && targetPerDay > 0.01 && activeDays > 0 && (avgActiveDay / 100.0) >= targetPerDay
     Column(Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(heroLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 Text(
                     "${if (heroAmount < 0) "-" else ""}RM ${rm(abs(heroAmount))}",
                     color = if (heroAmount < 0) scheme.error else scheme.onSurface,
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                 )
+                if (range == 7 && activeDays > 0) {
+                    Text(
+                        if (selectedDay != null) "Tap another bar or tap again to reset"
+                        else "$activeDays active ${if (activeDays == 1) "day" else "days"} · avg RM ${rm(avgActiveDay)}/day",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
             }
             if (!largeText) {
-                Surface(shape = RoundedCornerShape(50), color = if (range == 30) scheme.primaryContainer else scheme.tertiaryContainer) {
+                val pillBg = when {
+                    range == 30 -> scheme.primaryContainer
+                    onPace -> bakiSuccessColor().copy(alpha = 0.18f)
+                    else -> scheme.tertiaryContainer
+                }
+                val pillInk = when {
+                    range == 30 -> scheme.onPrimaryContainer
+                    onPace -> bakiSuccessColor()
+                    else -> scheme.onTertiaryContainer
+                }
+                val pillText = when {
+                    range == 30 -> "30-day curve"
+                    onPace -> "On pace"
+                    else -> "Target RM ${rm(targetPerDay)}/day"
+                }
+                Surface(shape = RoundedCornerShape(50), color = pillBg) {
                     Text(
-                        if (range == 30) "30-day curve" else "Target RM ${rm(targetPerDay)}/day",
-                        color = if (range == 30) scheme.onPrimaryContainer else scheme.onTertiaryContainer,
+                        pillText,
+                        color = pillInk,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
                     )
