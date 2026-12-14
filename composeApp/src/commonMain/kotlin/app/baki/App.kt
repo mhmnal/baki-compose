@@ -2090,18 +2090,24 @@ private fun LiveRoadTrack(
                 cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
             )
         } else {
-            // Kinetic M3E flowing sine-wave ribbon up to the lead point
-            val amp = 4.5.dp.toPx()
+            // Kinetic M3E flowing sine-wave ribbon that tapers cleanly into the exact center of the lead dot
+            val amp = 4.dp.toPx()
             val waveLen = 24.dp.toPx()
+            val taperIn = 10.dp.toPx()
+            val taperOut = 18.dp.toPx()
             val phaseRad = (motion.phase / 34f) * (kotlin.math.PI * 2.0).toFloat()
             val wavePath = androidx.compose.ui.graphics.Path()
-            val step = 4f
+            val step = 3f
             var x = 0f
             while (x <= leadX) {
-                val y = cy + kotlin.math.sin((x / waveLen) * (kotlin.math.PI * 2.0).toFloat() - phaseRad) * amp
+                val eIn = (x / taperIn).coerceIn(0f, 1f)
+                val eOut = ((leadX - x) / taperOut).coerceIn(0f, 1f)
+                val env = (eIn * eIn * (3f - 2f * eIn)) * (eOut * eOut * (3f - 2f * eOut))
+                val y = cy + kotlin.math.sin((x / waveLen) * (kotlin.math.PI * 2.0).toFloat() - phaseRad) * amp * env
                 if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
                 x += step
             }
+            wavePath.lineTo(leadX, cy)
             drawPath(
                 path = wavePath,
                 color = leadAccent,
@@ -2112,10 +2118,10 @@ private fun LiveRoadTrack(
             )
         }
 
-        // Clean M3E lead dot
+        // Clean M3E lead dot (sized to cleanly anchor the tapered wave end)
         drawCircle(
             color = leadAccent,
-            radius = 4.5.dp.toPx(),
+            radius = 5.5.dp.toPx(),
             center = Offset(leadX, cy),
         )
     }
