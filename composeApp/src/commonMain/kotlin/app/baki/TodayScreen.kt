@@ -599,10 +599,11 @@ private fun QuickAction(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val (pressShape, pressScale) = rememberM3ePressFeedback(interaction, restingCorner = 24.dp, pressedCorner = 12.dp)
     Row(
         Modifier.heightIn(min = Control.secondary)
-            .bakiPressSquish(interaction)
-            .clip(CircleShape)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .clip(pressShape)
             .background(scheme.surfaceContainerHigh)
             .combinedClickable(
                 interactionSource = interaction,

@@ -202,7 +202,7 @@ fun EndShiftSheet(
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Tolls reimbursed by Grab", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Switch(checked = reimbursedTolls, onCheckedChange = { reimbursedTolls = it })
+            BakiSwitch(checked = reimbursedTolls, onCheckedChange = { reimbursedTolls = it })
         }
         PairFields(
             first = { m ->

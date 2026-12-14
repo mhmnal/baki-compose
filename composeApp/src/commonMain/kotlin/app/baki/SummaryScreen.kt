@@ -1009,7 +1009,7 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                         if (shown.isNotEmpty()) {
                             val index = (point.x / (size.width.toFloat() / shown.size))
                                 .toInt().coerceIn(0, shown.lastIndex)
-                            PlatformEffects.haptic(Haptic.Tick)
+                            PlatformEffects.haptic(Haptic.SegmentTick)
                             selected = if (selected == index) null else index
                         }
                     }
@@ -1021,7 +1021,7 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                             val index = (change.position.x / (size.width.toFloat() / shown.size))
                                 .toInt().coerceIn(0, shown.lastIndex)
                             if (selected != index) {
-                                PlatformEffects.haptic(Haptic.Tick)
+                                PlatformEffects.haptic(Haptic.SegmentTick)
                                 selected = index
                             }
                         }

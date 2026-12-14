@@ -128,14 +128,63 @@ actual object PlatformEffects {
         if (!v.hasVibrator()) return
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val effect = when (kind) {
-                    Haptic.Tick -> VibrationEffect.EFFECT_TICK
-                    Haptic.Confirm -> VibrationEffect.EFFECT_CLICK
-                    Haptic.Warn -> VibrationEffect.EFFECT_DOUBLE_CLICK
+                val composed = when (kind) {
+                    Haptic.SegmentTick -> if (v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.55f)
+                            .compose()
+                    } else null
+                    Haptic.ToggleOn -> if (v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE)) {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.75f)
+                            .compose()
+                    } else null
+                    Haptic.ToggleOff -> if (v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL)) {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.65f)
+                            .compose()
+                    } else null
+                    Haptic.Confirm -> if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        v.areAllPrimitivesSupported(
+                            VibrationEffect.Composition.PRIMITIVE_CLICK,
+                            VibrationEffect.Composition.PRIMITIVE_THUD,
+                        )
+                    ) {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.60f, 45)
+                            .compose()
+                    } else null
+                    Haptic.Warn -> if (v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)) {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.90f)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.90f, 65)
+                            .compose()
+                    } else null
+                    Haptic.Tick -> if (v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)) {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.70f)
+                            .compose()
+                    } else null
                 }
-                v.vibrate(VibrationEffect.createPredefined(effect))
+                if (composed != null) {
+                    v.vibrate(composed)
+                } else {
+                    val effect = when (kind) {
+                        Haptic.Tick, Haptic.SegmentTick, Haptic.ToggleOff -> VibrationEffect.EFFECT_TICK
+                        Haptic.Confirm, Haptic.ToggleOn -> VibrationEffect.EFFECT_CLICK
+                        Haptic.Warn -> VibrationEffect.EFFECT_DOUBLE_CLICK
+                    }
+                    v.vibrate(VibrationEffect.createPredefined(effect))
+                }
             } else {
-                val ms = when (kind) { Haptic.Tick -> 8L; Haptic.Confirm -> 20L; Haptic.Warn -> 12L }
+                val ms = when (kind) {
+                    Haptic.Tick, Haptic.SegmentTick -> 8L
+                    Haptic.ToggleOn, Haptic.ToggleOff -> 10L
+                    Haptic.Confirm -> 20L
+                    Haptic.Warn -> 12L
+                }
                 v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
             }
         }

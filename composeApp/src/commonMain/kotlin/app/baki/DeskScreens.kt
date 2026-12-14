@@ -2622,7 +2622,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     Text("Sync route traces", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                     Text("Routes are sealed end-to-end; the server never sees coordinates.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = routeSync, onCheckedChange = { routeSync = it })
+                BakiSwitch(checked = routeSync, onCheckedChange = { routeSync = it })
             }
             Spacer(Modifier.height(Space.s))
             OutlinedTextField(
@@ -2685,7 +2685,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     Text("High contrast", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                     Text("stronger text and outlines", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = repo.config.highContrast, onCheckedChange = { repo.setHighContrast(it) })
+                BakiSwitch(checked = repo.config.highContrast, onCheckedChange = { repo.setHighContrast(it) })
             }
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2693,7 +2693,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     Text("Reduce motion", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                     Text("turns off slides, scales and cover sweep", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = repo.config.reducedMotion, onCheckedChange = { repo.setReducedMotion(it) })
+                BakiSwitch(checked = repo.config.reducedMotion, onCheckedChange = { repo.setReducedMotion(it) })
             }
         }
         DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(1, 3)) {

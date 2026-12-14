@@ -12,6 +12,12 @@ import androidx.compose.runtime.setValue
 enum class Haptic {
     /** navigation, selection, a chip press */
     Tick,
+    /** light detent for chart scrubs, segmented pills, filter switches */
+    SegmentTick,
+    /** upward tactile rise: toggle enabled, shift started, hero expanded */
+    ToggleOn,
+    /** soft tactile fall: toggle disabled, shift paused */
+    ToggleOff,
     /** something was saved or committed */
     Confirm,
     /** something was removed or a field is invalid */

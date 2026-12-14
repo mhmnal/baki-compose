@@ -646,7 +646,7 @@ private fun AppContent(repo: BakiRepo) {
                     labels = listOf("Today", "Spend", "Shifts", "Stats", "Plan"),
                     icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
                     selected = if (settingsOpen) -1 else tab,
-                    onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
+                    onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; tab = i },
                     action = null,
                     compactDock = true,
                     backdrop = navBackdrop,
@@ -667,7 +667,7 @@ private fun AppContent(repo: BakiRepo) {
                 labels = listOf("Today", "Spend", "Shifts", "Stats", "Plan"),
                 icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
                 selected = if (settingsOpen) -1 else tab,
-                onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
+                onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; tab = i },
                 action = null,
                 backdrop = navBackdrop,
                 modifier = Modifier
@@ -2704,7 +2704,7 @@ private fun BillEditorDialog(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Monthly", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
-            Switch(checked = annual, onCheckedChange = { annual = it })
+            BakiSwitch(checked = annual, onCheckedChange = { annual = it })
             Text("Annual", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
         }
         if (annual) {
@@ -2744,7 +2744,7 @@ private fun BillEditorDialog(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Optional (pay from leftovers)", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.weight(1f))
-            Switch(checked = optional, onCheckedChange = { optional = it })
+            BakiSwitch(checked = optional, onCheckedChange = { optional = it })
         }
     }
 }
@@ -4157,14 +4157,9 @@ private fun SwitchRow(
                 Text(sub, color = if (warn) scheme.secondary else scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
             }
         }
-        Switch(
+        BakiSwitch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = scheme.onPrimary, checkedTrackColor = scheme.primary,
-                uncheckedThumbColor = scheme.onSurfaceVariant, uncheckedTrackColor = scheme.surfaceContainerLow,
-                uncheckedBorderColor = scheme.onSurfaceVariant,
-            ),
         )
     }
 }
@@ -4573,7 +4568,7 @@ private fun ShiftDialog(
                         Text("Grab pays these back; excluded from running cost",
                             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )
                     }
-                    Switch(checked = reimbursed, onCheckedChange = { reimbursed = it })
+                    BakiSwitch(checked = reimbursed, onCheckedChange = { reimbursed = it })
                 }
                 FormSection("ODOMETER")
                 PairFields(
@@ -4847,7 +4842,7 @@ private fun BudgetSheet(
                 Text("Carry unspent forward", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 Text("Positive remainder rolls into next month.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
-            Switch(checked = carry, onCheckedChange = { carry = it })
+            BakiSwitch(checked = carry, onCheckedChange = { carry = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Daily food fund", color = scheme.onSurface, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) )

@@ -85,7 +85,7 @@ fun PhonePreviewControls(repo: BakiRepo) {
                     Text("High contrast", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                     Text("stronger text and outlines", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = repo.config.highContrast, onCheckedChange = { repo.setHighContrast(it) })
+                BakiSwitch(checked = repo.config.highContrast, onCheckedChange = { repo.setHighContrast(it) })
             }
             DeskLabel("MOTION LAB")
             ConnectedChoiceGroup(
@@ -102,7 +102,7 @@ fun PhonePreviewControls(repo: BakiRepo) {
                     Text("Reduced motion", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                     Text("standard scheme, no overshoot", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = repo.config.reducedMotion, onCheckedChange = { repo.setReducedMotion(it) })
+                BakiSwitch(checked = repo.config.reducedMotion, onCheckedChange = { repo.setReducedMotion(it) })
             }
             Text(
                 "Use Slow for spring shape and overshoot. Use Standard for the utilitarian baseline. Real frame pacing still needs the Android emulator/phone.",

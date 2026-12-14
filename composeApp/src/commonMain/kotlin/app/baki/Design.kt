@@ -1,6 +1,8 @@
 package app.baki
 
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
@@ -263,7 +265,7 @@ fun ConnectedChoiceGroup(
             androidx.compose.material3.ToggleButton(
                 checked = checked,
                 onCheckedChange = {
-                    if (!checked) PlatformEffects.haptic(Haptic.Tick)
+                    if (!checked) PlatformEffects.haptic(Haptic.SegmentTick)
                     onSelect(label)
                 },
                 shapes = when {
@@ -593,6 +595,135 @@ internal fun M3eLoadingWave(
                 color = color,
                 style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
             )
+        }
+    }
+}
+
+/**
+ * Android 17 M3E press shape-morph + subtle scale spring.
+ * Tightens corners on press (e.g. 24.dp pill -> 12.dp squircle) with snappy spatial spring.
+ */
+@Composable
+internal fun rememberM3ePressFeedback(
+    interactionSource: androidx.compose.foundation.interaction.InteractionSource,
+    restingCorner: Dp = 24.dp,
+    pressedCorner: Dp = 12.dp,
+): Pair<RoundedCornerShape, Float> {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val reduced = LocalReducedMotion.current
+    val corner by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (pressed) pressedCorner else restingCorner,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+        ),
+        label = "m3e-press-corner",
+    )
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed && !reduced) 0.96f else 1f,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else BakiMotion.fastSpatialFloat(),
+        label = "m3e-press-scale",
+    )
+    return RoundedCornerShape(corner) to scale
+}
+
+/**
+ * Android 17 Pixel-style expressive Switch: check icon inside the active thumb and
+ * differentiated Pixel LRA ToggleOn / ToggleOff haptics.
+ */
+@Composable
+internal fun BakiSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.material3.Switch(
+        checked = checked,
+        onCheckedChange = { next ->
+            PlatformEffects.haptic(if (next) Haptic.ToggleOn else Haptic.ToggleOff)
+            onCheckedChange(next)
+        },
+        enabled = enabled,
+        modifier = modifier,
+        thumbContent = if (checked) {
+            {
+                androidx.compose.material3.Icon(
+                    imageVector = BakiIcons.Check,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            null
+        },
+        colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedThumbColor = scheme.onPrimary,
+            checkedTrackColor = scheme.primary,
+            uncheckedThumbColor = scheme.onSurfaceVariant,
+            uncheckedTrackColor = scheme.surfaceContainerLow,
+            uncheckedBorderColor = scheme.outline,
+        ),
+    )
+}
+
+/**
+ * Android 17 M3E connected segmented pill group (outer 20.dp / inner 4.dp, press morph + SegmentTick).
+ */
+@Composable
+internal fun BakiSegmentedRow(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { idx, label ->
+            val selected = idx == selectedIndex
+            val interaction = androidx.compose.runtime.remember {
+                androidx.compose.foundation.interaction.MutableInteractionSource()
+            }
+            val pressed by interaction.collectIsPressedAsState()
+            val reduced = LocalReducedMotion.current
+            val outer = GroupTokens.OuterRadius
+            val inner = if (pressed && !reduced) 10.dp else GroupTokens.InnerRadius
+            val shape = when {
+                options.size <= 1 -> RoundedCornerShape(outer)
+                idx == 0 -> RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner)
+                idx == options.lastIndex -> RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer)
+                else -> RoundedCornerShape(inner)
+            }
+            androidx.compose.material3.Surface(
+                onClick = {
+                    if (!selected) {
+                        PlatformEffects.haptic(Haptic.SegmentTick)
+                        onSelect(idx)
+                    }
+                },
+                interactionSource = interaction,
+                shape = shape,
+                color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+                contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = Space.m, vertical = Space.s),
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
