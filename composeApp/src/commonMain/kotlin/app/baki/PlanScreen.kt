@@ -220,7 +220,7 @@ fun PlanScreen(
                                 }
                             }
                             Spacer(Modifier.height(Space.xs))
-                            BraunGaugeBar(
+                            ExpressiveGoalBar(
                                 progress = barFrac,
                                 color = if (remaining == 0L) bakiSuccessColor() else scheme.primary,
                             )
@@ -784,3 +784,38 @@ private fun parseRmCents(raw: String): Long? =
         .trim()
         .toDoubleOrNull()
         ?.let { kotlin.math.round(it * 100.0).toLong() }
+
+@Composable
+private fun ExpressiveGoalBar(
+    progress: Float,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    val reduced = LocalReducedMotion.current
+    val target = progress.coerceIn(0f, 1f)
+    val frac by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = target,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else BakiMotion.spatialFloat(),
+        label = "goal-frac",
+    )
+    val cornerDp by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (target >= 0.99f) 10.dp else (4f + target * 5f).dp,
+        animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(),
+        label = "goal-corner",
+    )
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(10.dp)) {
+        val radius = androidx.compose.ui.geometry.CornerRadius(cornerDp.toPx(), cornerDp.toPx())
+        drawRoundRect(color = track, cornerRadius = radius)
+        if (frac > 0f) {
+            drawRoundRect(
+                color = color,
+                size = androidx.compose.ui.geometry.Size(
+                    width = (size.width * frac).coerceAtLeast(size.height),
+                    height = size.height,
+                ),
+                cornerRadius = radius,
+            )
+        }
+    }
+}

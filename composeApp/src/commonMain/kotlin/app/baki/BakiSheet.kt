@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
@@ -51,8 +52,13 @@ fun BakiSheet(
     val scrollState = rememberScrollState()
     val reduced = LocalReducedMotion.current
     val seam = remember { Animatable(0f) }
+    val entrance = remember { Animatable(if (reduced) 1f else 0f) }
+    val enterSpec = BakiMotion.fastSpatialFloat()
     LaunchedEffect(Unit) {
         if (reduced) seam.snapTo(1f) else seam.animateTo(1f, tween(460))
+    }
+    LaunchedEffect(Unit) {
+        if (!reduced) entrance.animateTo(1f, enterSpec)
     }
     val seamColor = MaterialTheme.colorScheme.primary
 
@@ -60,7 +66,7 @@ fun BakiSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
-        shape = MaterialTheme.shapes.medium.copy(
+        shape = MaterialTheme.shapes.extraLarge.copy(
             bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp),
             bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp),
         ),
@@ -68,7 +74,18 @@ fun BakiSheet(
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)) },
         tonalElevation = 0.dp,
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (reduced) Modifier
+                    else Modifier.graphicsLayer {
+                        alpha = entrance.value
+                        translationY = (1f - entrance.value) * 14.dp.toPx()
+                    },
+                ),
+            contentAlignment = Alignment.TopCenter,
+        ) {
         val seamAlpha = (sin(seam.value * PI).toFloat() * 0.34f).coerceIn(0f, 0.34f)
         Canvas(Modifier.fillMaxWidth().height(1.dp)) {
             drawRect(

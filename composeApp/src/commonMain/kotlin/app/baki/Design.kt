@@ -1,5 +1,6 @@
 package app.baki
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
@@ -506,4 +507,92 @@ fun Modifier.qsInnerRimLight(
         cornerRadius = CornerRadius(cornerRadius.toPx()),
         style = Stroke(width = stroke),
     )
+}
+
+@Composable
+internal fun M3eEmptyState(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.fillMaxWidth().padding(vertical = Space.l, horizontal = Space.m),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = scheme.surfaceContainerHigh,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        Text(
+            title,
+            color = scheme.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            subtitle,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+internal fun M3eLoadingWave(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+) {
+    val reduced = LocalReducedMotion.current
+    val phase = if (reduced) {
+        0f
+    } else {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "m3e-wave")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (kotlin.math.PI * 2.0).toFloat(),
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable<Float>(
+                animation = androidx.compose.animation.core.tween<Float>(
+                    durationMillis = 1200,
+                    easing = androidx.compose.animation.core.LinearEasing,
+                ),
+            ),
+            label = "m3e-wave-phase",
+        ).value
+    }
+    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(6.dp)) {
+        if (reduced) {
+            drawRoundRect(
+                color = color.copy(alpha = 0.7f),
+                cornerRadius = CornerRadius(size.height / 2f),
+            )
+        } else {
+            val midY = size.height / 2f
+            val amp = (size.height * 0.34f).coerceAtLeast(1.5f)
+            val path = androidx.compose.ui.graphics.Path()
+            val step = 4f
+            var x = 0f
+            while (x <= size.width) {
+                val y = midY + kotlin.math.sin((x / 18.dp.toPx()) * kotlin.math.PI.toFloat() + phase) * amp
+                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                x += step
+            }
+            drawPath(
+                path = path,
+                color = color,
+                style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+    }
 }
