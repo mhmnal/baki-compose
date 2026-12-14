@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.129.3 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.3** |
+| versionCode | **349** |
+| APK | `dist/baki-compose-0.129.3.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `bbc7d2f9bc4fe32c8cf1376221e68813a2b52be8e0fd6996b63736d09fd02be3` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.3 R8 installed on Nothing Phone 3a** (code 349) |
+| Desktop | **0.129.3 installed** |
+| Design | surfaceDim backdrop and primaryContainer Today hero |
+
+### Changed
+
+- Dark/light backdrop anchored to `surfaceDim`.
+- Today Hero moved to `primaryContainer`.
+- Includes all 0.129.2 dynamic-color hardening and 0.129.1 motion work.
+
 ## Release — 0.129.2 (2026-12-14)
+
 
 | | |
 |---|---|
