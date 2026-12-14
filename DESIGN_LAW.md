@@ -1,6 +1,6 @@
 # Baki Design Law
 
-**Canon version:** 0.128.8 · **Updated:** 2026-12-13
+**Canon version:** 0.129.0 · **Updated:** 2026-12-14
 
 ## M3E canon (current)
 

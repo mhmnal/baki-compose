@@ -1,6 +1,30 @@
 # Baki — current status
 
+## Release — 0.129.0 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.0** |
+| versionCode | **346** |
+| APK | `dist/baki-compose-0.129.0.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `8069c0d425451390995b394a254f84d8306b655f73421c25d5aa49045b477db9` |
+| Tests | **291 tests, 0 failures** |
+| Phone | **0.129.0 R8 installed on Nothing Phone 3a** (code 346) |
+| Desktop | **0.129.0 installed** |
+| Design | M3E hero contraction, charts, motion and obligations timeline |
+
+### Changed
+
+- Today hero scroll contraction and shared-hero de-ghosting.
+- M3E chart overhaul and desktop audit plates.
+- Sentence-case section labels; refreshed goldens.
+- Retired `PixelFlatExperiment` and `InstrumentShape`; `extraLarge = 28.dp`.
+- BakiSheet spring entrance, expressive goal-bar shape morph, empty/loading primitives.
+- Chronological Obligations Timeline on Plan.
+- Includes 0.128.8 commitments and audit hardening.
+
 ## Release — 0.128.8 (2026-12-13)
+
 
 | | |
 |---|---|
