@@ -101,6 +101,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildTypes {
+        debug {
+            // Side-by-side with the release install. Gemini may replace this package freely
+            // without touching app.baki.compose or its local data.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             // R8: drop unused code and shrink resources. The app ships Compose + Ktor +
             // serialization, most of which the linker can prove is unreachable.

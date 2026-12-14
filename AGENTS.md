@@ -68,9 +68,12 @@ user can switch it on or off.
   - Work on a feature branch only (never commit directly to `handoff/0.94-seal` or `master`).
   - Make incremental commits after each logical step.
   - Run only fast, targeted checks via capped scripts (`./scripts/fastcheck.sh`, `./scripts/test-safe.sh`, or `./scripts/gradle-capped.sh` with `--offline`).
-  - **Never** bump version/code, run R8, sign, publish, install on devices, push
-    `handoff/0.94-seal` or `master`, or edit `AGENTS.md`, `DESIGN_LAW.md`,
+  - **Never** bump version/code, run R8, sign, publish, install **release** packages,
+    push `handoff/0.94-seal` or `master`, or edit `AGENTS.md`, `DESIGN_LAW.md`,
     `STATUS.md` or `HANDOFF.md`.
+  - Debug-device exception: may install the `.debug` package on a device the user
+    names, using `./scripts/install-debug-device.sh <serial>`. Never uninstall
+    `app.baki.compose`, never use the release keystore, and stop on a signature mismatch.
   - Always finish with this exact handoff block:
 
     ```text
