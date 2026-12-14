@@ -101,7 +101,7 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
         if (!hasActivity) return
         Surface(
             color = scheme.surfaceContainerLow,
-            shape = InstrumentShape,
+            shape = MaterialTheme.shapes.extraLarge,
             border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = modifier.fillMaxWidth().padding(vertical = Space.s),
         ) {
@@ -138,9 +138,9 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
     Column(
         modifier
             .fillMaxWidth()
-            .clip(InstrumentShape)
+            .clip(MaterialTheme.shapes.extraLarge)
             .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), InstrumentShape),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.extraLarge),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 12.dp),

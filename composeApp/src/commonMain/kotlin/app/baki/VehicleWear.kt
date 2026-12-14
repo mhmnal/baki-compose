@@ -241,7 +241,7 @@ fun VehicleWearCard(
             modifier = modifier.fillMaxWidth().semantics {
                 contentDescription = "Odometer wear, work and personal distance"
             },
-            shape = InstrumentShape,
+            shape = MaterialTheme.shapes.extraLarge,
             color = scheme.surfaceContainerLow,
         ) { body() }
     }

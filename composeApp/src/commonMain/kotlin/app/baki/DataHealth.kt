@@ -140,7 +140,7 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Surface(
-            shape = InstrumentShape,
+            shape = MaterialTheme.shapes.extraLarge,
             color = scheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {

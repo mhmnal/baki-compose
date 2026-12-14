@@ -205,9 +205,6 @@ fun rememberM3eFabShape(open: Boolean): androidx.compose.ui.graphics.Shape {
     return remember(sealAmount) { bakiSealMorphShape(sealAmount) }
 }
 
-/** Soft instrument surface: distinct from paper, quieter than a Material card. */
-val InstrumentShape = RoundedCornerShape(28.dp)
-
 /** Docked action tab: resting squircle radius, and the tighter press/open radius. */
 val ActionTabRadius = 16.dp
 val ActionTabPressedRadius = 22.dp

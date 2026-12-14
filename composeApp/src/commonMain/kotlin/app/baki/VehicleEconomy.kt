@@ -141,7 +141,7 @@ fun VehicleEconomyCard(
         Box(modifier.fillMaxWidth()) { body() }
     } else {
         Surface(
-            shape = InstrumentShape,
+            shape = MaterialTheme.shapes.extraLarge,
             color = scheme.surfaceContainerLow,
             modifier = modifier.fillMaxWidth(),
         ) { body() }

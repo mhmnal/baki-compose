@@ -1456,7 +1456,7 @@ fun RowCard(
     shape: androidx.compose.ui.graphics.Shape? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val rowShape = shape ?: if (receipt) ReceiptCorner else InstrumentShape
+    val rowShape = shape ?: if (receipt) ReceiptCorner else MaterialTheme.shapes.extraLarge
     val ink = if (amountTint == Color.Unspecified) scheme.onSurface else amountTint
     val dot = if (dotTint == Color.Unspecified) ink else dotTint
     val gestureScope = rememberCoroutineScope()
@@ -2915,7 +2915,7 @@ private fun MoreScreen(
         SectionTitle("Vehicle")
         Spacer(Modifier.height(Space.s))
         Surface(
-            shape = InstrumentShape,
+            shape = MaterialTheme.shapes.extraLarge,
             color = scheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {

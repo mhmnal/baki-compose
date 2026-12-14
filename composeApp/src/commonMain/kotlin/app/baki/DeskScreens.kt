@@ -989,7 +989,7 @@ internal fun DeskLedger(
                     ) {
                         Surface(
                             color = scheme.surfaceContainerLow,
-                            shape = InstrumentShape,
+                            shape = MaterialTheme.shapes.extraLarge,
                             modifier = Modifier.fillMaxWidth().padding(vertical = Space.xs),
                         ) {
                             Row(
@@ -1464,7 +1464,7 @@ internal fun DeskRoutes(
     val selectedRoute = selectedId?.let { routes[it] }
 
     Row(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        Surface(Modifier.width(340.dp).fillMaxHeight(), shape = InstrumentShape, color = scheme.surfaceContainerLow) {
+        Surface(Modifier.width(340.dp).fillMaxHeight(), shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow) {
             Column(Modifier.fillMaxSize().padding(Space.m)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DeskLabel("DRIVES · ${routes.size}/${shifts.size}")
@@ -1511,7 +1511,7 @@ internal fun DeskRoutes(
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxHeight(), shape = InstrumentShape, color = scheme.surfaceContainerLow) {
+        Surface(Modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow) {
             if (selectedShift == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Choose a shift to review its drive.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
@@ -2042,7 +2042,7 @@ private fun DeskAuditPlate(
     title: String,
     trailing: String,
     tone: AuditBadgeTone = AuditBadgeTone.NEUTRAL,
-    shape: androidx.compose.ui.graphics.Shape = InstrumentShape,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.extraLarge,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme

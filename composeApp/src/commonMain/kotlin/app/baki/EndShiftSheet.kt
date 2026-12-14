@@ -131,7 +131,7 @@ fun EndShiftSheet(
             background = scheme.primaryContainer,
             ink = scheme.onPrimaryContainer,
         )
-        Surface(shape = InstrumentShape, color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 WrapUpRow("Worked", "${liveClock(workedMs)} (${"%.1f".format(workedHours)}h)")
                 if (breakMin > 0) WrapUpRow("Breaks", "${breakMin}m")

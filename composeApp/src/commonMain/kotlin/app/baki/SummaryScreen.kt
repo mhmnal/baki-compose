@@ -207,7 +207,7 @@ fun SummaryScreen(
                     }
                 }
                 Spacer(Modifier.height(Space.s))
-                Md3Card(container = MaterialTheme.colorScheme.surfaceContainerLow, shape = InstrumentShape, padding = Space.ml) {
+                Md3Card(container = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, padding = Space.ml) {
                     val reduced = LocalReducedMotion.current
                     androidx.compose.animation.AnimatedContent(
                         targetState = inkRange,
@@ -771,7 +771,7 @@ internal fun InstrumentPlate(
 private fun Md3Card(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    shape: androidx.compose.ui.graphics.Shape = InstrumentShape,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.extraLarge,
     padding: androidx.compose.ui.unit.Dp = Space.l,
     modifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
