@@ -146,7 +146,7 @@ class ColorContrastTest {
     @Test
     fun allSeedsMeetContrastGuarantees() {
         for (fixture in fixtures) {
-            val s = fixture.scheme
+            val s = fixture.scheme.withA17LuminousSurfaces(fixture.dark)
             val heroContrast = contrastRatio(s.primary, s.surfaceContainerHigh)
             assertTrue(
                 heroContrast >= 4.5,

@@ -83,7 +83,7 @@ internal actual fun AtmosphereBackdrop(
         Box(
             Modifier.fillMaxSize().background(
                 if (dynamic) {
-                    scheme.surfaceDim.copy(alpha = if (dark) 0.92f else 0.82f)
+                    scheme.surfaceDim.copy(alpha = if (dark) 0.72f else 0.70f)
                 } else if (dark) {
                     BraunCarbon.copy(alpha = 0.88f)
                 } else {

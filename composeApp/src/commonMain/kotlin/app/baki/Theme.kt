@@ -250,6 +250,33 @@ private fun ColorScheme.highContrastVariant(): ColorScheme {
  * Baki's single signature identity: Oat & Pine (light) and Roast & Pine (dark), plus High Contrast.
  * MaterialTheme is the only design-token provider; there is no parallel palette.
  */
+/**
+ * Android 17 luminous tinted surfaces: lifts low-chroma neutral M3 surfaces into rich primary-tinted
+ * darks (matching Pixel QS/Widgets) and airy tinted-mist light mode without per-seed HCT hacks.
+ */
+internal fun ColorScheme.withA17LuminousSurfaces(dark: Boolean): ColorScheme = if (dark) {
+    copy(
+        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
+        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
+        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.12f),
+        surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, primary, 0.08f),
+        surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, primary, 0.10f),
+        surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, primary, 0.15f),
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, primary, 0.20f),
+        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, primary, 0.24f),
+    )
+} else {
+    copy(
+        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
+        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.14f),
+        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.08f),
+        surfaceContainerLow = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.04f),
+        surfaceContainer = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.07f),
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.10f),
+        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.14f),
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BakiTheme(
@@ -274,7 +301,7 @@ fun BakiTheme(
     }
     val scheme = when {
         dynamicScheme != null && highContrast -> dynamicScheme.highContrastVariant()
-        dynamicScheme != null -> dynamicScheme
+        dynamicScheme != null -> dynamicScheme.withA17LuminousSurfaces(dark)
         highContrast && dark -> BakiDarkHighContrast
         highContrast -> BakiLightHighContrast
         dark -> BakiDarkColors
