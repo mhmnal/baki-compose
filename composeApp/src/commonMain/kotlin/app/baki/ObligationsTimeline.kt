@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
@@ -24,6 +25,7 @@ internal enum class ObligationKind { BILL, COMMITMENT }
 
 internal data class ObligationItem(
     val id: String,
+    val sourceId: String,
     val name: String,
     val amountCents: Long,
     val dueIso: String?,
@@ -66,6 +68,7 @@ internal fun buildObligationsTimeline(store: Store, todayIso: String): List<Obli
             val (diff, horizon) = classify(dueIso)
             ObligationItem(
                 id = "bill:${b.id}",
+                sourceId = b.id,
                 name = b.name,
                 amountCents = b.amount,
                 dueIso = dueIso,
@@ -81,6 +84,7 @@ internal fun buildObligationsTimeline(store: Store, todayIso: String): List<Obli
             val (diff, horizon) = classify(c.dueDate)
             ObligationItem(
                 id = "commitment:${c.id}",
+                sourceId = c.id,
                 name = c.name,
                 amountCents = c.amount,
                 dueIso = c.dueDate,
@@ -102,6 +106,7 @@ internal fun ObligationsTimelineCard(
     store: Store,
     todayIso: String,
     modifier: Modifier = Modifier,
+    onSelect: ((ObligationItem) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val items = remember(store, todayIso) { buildObligationsTimeline(store, todayIso) }
@@ -148,11 +153,9 @@ internal fun ObligationsTimelineCard(
                             item.dueIso ?: "Upcoming",
                         )
                     }
-                    Surface(
-                        shape = shape,
-                        color = scheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val (_, pressScale) = rememberM3ePressFeedback(interaction)
+                    val rowContent: @Composable () -> Unit = {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
                             verticalAlignment = Alignment.CenterVertically,
@@ -188,6 +191,30 @@ internal fun ObligationsTimelineCard(
                                     )
                                 }
                             }
+                        }
+                    }
+                    if (onSelect != null) {
+                        Surface(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                onSelect(item)
+                            },
+                            interactionSource = interaction,
+                            shape = shape,
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
+                        ) {
+                            rowContent()
+                        }
+                    } else {
+                        Surface(
+                            shape = shape,
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            rowContent()
                         }
                     }
                 }

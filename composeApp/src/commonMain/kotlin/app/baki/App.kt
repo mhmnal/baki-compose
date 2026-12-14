@@ -322,13 +322,21 @@ private fun AppContent(repo: BakiRepo) {
         if (pendingAction != null) BakiIntents.pending = null
     }
 
-    PlatformBackHandler(enabled = addMenuOpen || adding != 0 || tab != 0) {
-        when {
-            addMenuOpen -> addMenuOpen = false
-            adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null }
-            tab != 0 -> tab = 0
-        }
-    }
+    var predictiveBackProgress by remember { mutableStateOf(0f) }
+    PlatformPredictiveBackHandler(
+        enabled = addMenuOpen || adding != 0 || settingsOpen || tab != 0,
+        onProgress = { predictiveBackProgress = it },
+        onCancel = { predictiveBackProgress = 0f },
+        onBack = {
+            predictiveBackProgress = 0f
+            when {
+                addMenuOpen -> addMenuOpen = false
+                adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null }
+                settingsOpen -> settingsOpen = false
+                tab != 0 -> tab = 0
+            }
+        },
+    )
 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -440,7 +448,12 @@ private fun AppContent(repo: BakiRepo) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    val s = 1f - predictiveBackProgress * 0.08f
+                    scaleX = s
+                    scaleY = s
+                    alpha = 1f - predictiveBackProgress * 0.25f
+                },
                 label = "tab",
             ) { current ->
             CompositionLocalProvider(

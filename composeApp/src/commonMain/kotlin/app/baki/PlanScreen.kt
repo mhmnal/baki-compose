@@ -83,6 +83,7 @@ fun PlanScreen(
     var addingGoal by remember { mutableStateOf(false) }
     var editingCashAnchor by remember { mutableStateOf(false) }
     var settlingBill by remember { mutableStateOf<Pair<Bill, String>?>(null) }
+    var settlingCommitment by remember { mutableStateOf<Commitment?>(null) }
     var addingCommitment by remember { mutableStateOf(false) }
 
     val largeText = LocalDensity.current.fontScale >= 1.3f
@@ -183,7 +184,24 @@ fun PlanScreen(
         }
 
         item {
-            ObligationsTimelineCard(store = store, todayIso = todayIso())
+            ObligationsTimelineCard(
+                store = store,
+                todayIso = todayIso(),
+                onSelect = if (repo.readOnly) null else { item ->
+                    when (item.kind) {
+                        ObligationKind.BILL -> {
+                            store.bills.firstOrNull { it.id == item.sourceId }?.let { bill ->
+                                settlingBill = bill to Bills.periodOf(bill, month)
+                            }
+                        }
+                        ObligationKind.COMMITMENT -> {
+                            store.commitments.firstOrNull { it.id == item.sourceId }?.let { c ->
+                                settlingCommitment = c
+                            }
+                        }
+                    }
+                },
+            )
         }
 
         item {
@@ -518,6 +536,32 @@ fun PlanScreen(
             onClear = {
                 editingCashAnchor = false
                 scope.launch { repo.setCashAnchor(null) }
+            },
+        )
+    }
+
+    settlingCommitment?.let { target ->
+        BakiAlertDialog(
+            onDismissRequest = { settlingCommitment = null },
+            title = { Text(target.name) },
+            text = {
+                Text(
+                    "Mark RM ${rm(target.amount)} due ${prettyDate(target.dueDate)} as paid?",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        PlatformEffects.haptic(Haptic.Confirm)
+                        val id = target.id
+                        settlingCommitment = null
+                        scope.launch { repo.payCommitment(id) }
+                    },
+                ) { Text("Mark paid") }
+            },
+            dismissButton = {
+                TextButton(onClick = { settlingCommitment = null }) { Text("Cancel") }
             },
         )
     }
