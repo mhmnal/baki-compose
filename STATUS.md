@@ -1,6 +1,26 @@
 # Baki — current status
 
+## Release — 0.129.8 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.8** |
+| versionCode | **354** |
+| APK | `dist/baki-compose-0.129.8.apk` · R8 · **8,110,961 bytes** |
+| SHA-256 | `2916915fbf8d78ffbefd8e2997d974558864af3be5088e95a314d7a2f426703d` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.8 R8 installed on Pixel 8a** (code 354); Nothing not connected |
+| Desktop | **0.129.8 installed** |
+| Design | Cached backdrop layers and spring Today Hero morph |
+
+### Changed
+
+- Cached backdrop grain/blur layers to cut recomposition cost.
+- Smooth spring Today Hero expand/collapse.
+- Includes all 0.129.7 grain and multicolor-nav work.
+
 ## Release — 0.129.7 (2026-12-14)
+
 
 | | |
 |---|---|
