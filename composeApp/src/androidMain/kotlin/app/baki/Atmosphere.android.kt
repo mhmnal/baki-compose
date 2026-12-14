@@ -79,57 +79,30 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize()
             },
         )
-        // Atmosphere follows the wallpaper's accent1, independently of the card accent.
-        val wallpaperTint = Color(
-            runCatching {
-                context.getColor(if (dark) android.R.color.system_accent1_700 else android.R.color.system_accent1_100)
-            }.getOrDefault(android.graphics.Color.TRANSPARENT)
-        )
-        val wallpaperAccent = Color(
-            runCatching { context.getColor(android.R.color.system_accent1_500) }
-                .getOrDefault(android.graphics.Color.TRANSPARENT)
-        )
-        val wallpaperDeep = Color(
-            runCatching {
-                context.getColor(if (dark) android.R.color.system_accent1_900 else android.R.color.system_accent1_50)
-            }.getOrDefault(android.graphics.Color.TRANSPARENT)
-        )
+        val scheme = androidx.compose.material3.MaterialTheme.colorScheme
         Box(
             Modifier.fillMaxSize().background(
-                if (dynamic && dark) wallpaperDeep.copy(alpha = 0.90f) else if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.64f),
+                if (dynamic) {
+                    scheme.surfaceDim.copy(alpha = if (dark) 0.78f else 0.74f)
+                } else if (dark) {
+                    BraunCarbon.copy(alpha = 0.76f)
+                } else {
+                    BraunChalk.copy(alpha = 0.72f)
+                },
             ),
         )
         if (dynamic) {
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.linearGradient(
+                    Brush.verticalGradient(
                         listOf(
-                            wallpaperTint.copy(alpha = if (dark) 0.18f else 0.18f),
-                            wallpaperAccent.copy(alpha = if (dark) 0.06f else 0.08f),
-                            wallpaperDeep.copy(alpha = if (dark) 0.30f else 0.16f),
+                            scheme.primaryContainer.copy(alpha = if (dark) 0.16f else 0.12f),
+                            Color.Transparent,
                         ),
                     ),
                 ),
             )
-        } else {
-            // Braun keeps its matte material identity: the photo is only a quiet undertone.
-            Box(
-                Modifier.fillMaxSize().background(
-                    if (dark) BraunCarbon.copy(alpha = 0.64f) else BraunChalk.copy(alpha = 0.68f),
-                ),
-            )
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (dark) Color(0xFF07111D).copy(alpha = 0.56f) else Color.White.copy(alpha = 0.74f),
-                        Color.Transparent,
-                        if (dark) wallpaperAccent.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.16f),
-                    ),
-                ),
-            ),
-        )
     }
 }
 

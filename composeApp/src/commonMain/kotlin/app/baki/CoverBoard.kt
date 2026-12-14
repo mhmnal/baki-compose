@@ -232,8 +232,8 @@ fun BakiCoverBoard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val expressiveHero = bloom == BloomKind.TODAY || bloom == BloomKind.LIVE
-    val face = scheme.surfaceContainerHigh
-    val ink = scheme.onSurface
+    val face = if (expressiveHero) scheme.primaryContainer else scheme.surfaceContainerHigh
+    val ink = if (expressiveHero) scheme.onPrimaryContainer else scheme.onSurface
     val board = boardFor(bloom, mood).copy(
         face = face,
         ink = ink,
@@ -249,14 +249,7 @@ fun BakiCoverBoard(
             )
         }
     } else Modifier
-    val washModifier = if (expressiveHero) {
-        Modifier.background(
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(scheme.tertiary.copy(alpha = 0.14f), Color.Transparent),
-            ),
-        )
-    } else Modifier
-    Box(modifier.fillMaxWidth().then(sharedModifier).clip(MaterialTheme.shapes.extraLarge).background(face).then(washModifier).qsInnerRimLight()) {
+    Box(modifier.fillMaxWidth().then(sharedModifier).clip(MaterialTheme.shapes.extraLarge).background(face).qsInnerRimLight()) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }

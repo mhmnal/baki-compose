@@ -31,17 +31,16 @@ internal expect fun AtmosphereBackdrop(
 @Composable
 internal fun AtmosphereFallback(dark: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val top = if (dark) scheme.background else scheme.surface
-    val bottom = if (dark) scheme.primaryContainer.copy(alpha = 0.58f) else scheme.secondaryContainer.copy(alpha = 0.48f)
     Box(
-        modifier.background(
-            Brush.verticalGradient(
-                listOf(
-                    top,
-                    scheme.primaryContainer.copy(alpha = if (dark) 0.34f else 0.22f),
-                    bottom,
+        modifier
+            .background(scheme.surfaceDim)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = if (dark) 0.16f else 0.12f),
+                        Color.Transparent,
+                    ),
                 ),
             ),
-        ),
     )
 }

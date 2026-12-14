@@ -840,34 +840,27 @@ private fun CompactTodayTake(day: String, today: String, cents: Long, onClick: (
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
-        color = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurface,
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(scheme.tertiary.copy(alpha = 0.14f), Color.Transparent),
-                    ),
-                )
-                .padding(horizontal = Space.l, vertical = Space.s),
+            Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     if (day == today) "Today's take" else "Take · ${prettyDate(day)}",
-                    color = scheme.onSurfaceVariant,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
                     "RM ${rm(cents)}",
-                    color = scheme.onSurface,
+                    color = scheme.onPrimaryContainer,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 )
             }
-            Text("Back to top", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            Text("Back to top", color = scheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
         }
     }
 }
