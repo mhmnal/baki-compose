@@ -1,6 +1,28 @@
 # Baki — current status
 
+## Release — 0.129.9 (2026-12-14)
+
+| | |
+|---|---|
+| Version | **0.129.9** |
+| versionCode | **355** |
+| APK | `dist/baki-compose-0.129.9.apk` · R8 · **8,111,353 bytes** |
+| SHA-256 | `4d58065f582dee7483531aef1a17ee36d42011eed1a20b9af2e2fa476323ed12` |
+| Tests | **292 tests, 0 failures** |
+| Phone | **0.129.9 R8 installed on Pixel 8a** (code 355); Nothing not connected |
+| Desktop | **0.129.9 installed** |
+| Design | A17 tactile controls, unified contracting hero, widgets, predictive back |
+
+### Changed
+
+- Pixel LRA haptic compositions, BakiSwitch check-thumb and M3E press shape-morph.
+- Unified contracting hero across Today, Spend, Shifts, Stats and Plan.
+- LiveRoadTrack wave tapered into the centered lead dot.
+- Pixel-matched dynamic home widgets and live-shift progress notification.
+- Interactive Obligations Timeline rows and Android predictive back.
+
 ## Release — 0.129.8 (2026-12-14)
+
 
 | | |
 |---|---|
