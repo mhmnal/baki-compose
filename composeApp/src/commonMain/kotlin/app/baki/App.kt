@@ -2286,7 +2286,7 @@ private fun SpendingScreen(
                 TextField(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("Search note, category, amount") },
-                    leadingIcon = { Icon(BakiIcons.Search, contentDescription = null, modifier = Modifier.size(IconSize.row)) },
+                    leadingIcon = { Icon(BakiIcons.Search, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(IconSize.row)) },
                     trailingIcon = if (query.isNotEmpty()) {
                         {
                             IconButton(onClick = { query = "" }) {
@@ -2295,15 +2295,14 @@ private fun SpendingScreen(
                         }
                     } else null,
                     singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.small),
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        focusedContainerColor = scheme.surfaceContainerHigh,
+                        unfocusedContainerColor = scheme.surfaceContainerHigh,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
                     ),
                 )
                 Spacer(Modifier.height(Space.s))
@@ -2324,8 +2323,12 @@ private fun SpendingScreen(
                                 catFilter = "all"
                             },
                             label = { Text("Clear filters") },
-                            shape = MaterialTheme.shapes.small,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
+                            shape = CircleShape,
+                            border = null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = scheme.surfaceContainerHigh,
+                                labelColor = scheme.onSurface,
+                            ),
                         )
                     }
                     chips.forEach { (id, label) ->

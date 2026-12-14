@@ -40,16 +40,16 @@ class WeekCloseUiTest {
 
             onNodeWithContentDescription("Stats").performClick()
             waitForIdle()
+            onNodeWithTag("summary-list").performScrollToNode(hasText("Calendar"))
+            onNodeWithText("30D").performClick()
+            waitForIdle()
+            onNodeWithText("Running net", substring = true).assertExists()
+
             onNodeWithTag("summary-list").performScrollToNode(hasText("Week close", ignoreCase = true))
             onNodeWithText("Week close", ignoreCase = true).assertExists()
             onNodeWithTag("summary-list").performScrollToNode(hasTestTag("week-close-review"))
             onNodeWithTag("week-close-review").assertIsEnabled()
             onNodeWithTag("week-close-picker").assertExists()
-
-            onNodeWithTag("summary-list").performScrollToNode(hasText("Calendar"))
-            onNodeWithText("30D").performClick()
-            waitForIdle()
-            onNodeWithText("Running net", substring = true).assertExists()
         } finally {
             previous?.let { saveLocal(it, markDirty = false) }
             PhonePreview.active = false

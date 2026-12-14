@@ -188,11 +188,8 @@ fun SummaryScreen(
                 StatementCover(month = month, t = t, days = days, cost = cost, prevNet = prevNet)
             }
         }
-        item {
-            WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
-        }
-        // Paper first: documents stay together, then analysis opens with a deliberate breath.
-        item { Spacer(Modifier.height(Space.l)) }
+        // Paper first, then visual charts lead right beneath it.
+        item { Spacer(Modifier.height(Space.m)) }
         item {
             Column(Modifier.fillMaxWidth()) {
                 val largeText = LocalDensity.current.fontScale >= 1.6f
@@ -246,6 +243,9 @@ fun SummaryScreen(
             InstrumentPlate("Net by hour", "4h blocks") {
                 HoursHeatmap(store)
             }
+        }
+        item {
+            WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
         }
         item {
             InstrumentPlate("Cash truth", "not a bank balance") {

@@ -70,13 +70,11 @@ fun PlanScreen(
             if (Bills.isCovered(store, bill, period)) 0L else bill.amount
         }
     }
-    val totalBillsCents = remember(bills) { bills.sumOf { it.amount } }
     val goalsSavedCents = remember(goals) { goals.sumOf { it.savedCents } }
-    val commitments = remember(store) { Commitments.active(store).sortedBy { it.dueDate } }
-    val monthlyCommitments = remember(store, month) { Commitments.unpaidIn(store, month) }
     val unpaidCommitmentsCents = remember(store, month) { Commitments.unpaidTotal(store, month) }
+    val unpaidObligationsCents = unpaidBillsCents + unpaidCommitmentsCents
     val anchoredCashCents = allTimeCash.cashNet + store.settings.cashOffsetCents
-    val safeToSpendCents = anchoredCashCents - unpaidBillsCents - goalsSavedCents - unpaidCommitmentsCents
+    val safeToSpendCents = anchoredCashCents - unpaidObligationsCents - goalsSavedCents
 
     var managingFund by remember { mutableStateOf<String?>(null) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
@@ -155,7 +153,7 @@ fun PlanScreen(
                                     .clickable(enabled = !repo.readOnly, onClick = openCashAnchor)
                                     .padding(vertical = Space.xs),
                             )
-                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else bakiSuccessColor())
+                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidObligationsCents)}", if (unpaidObligationsCents > 0L) scheme.secondary else bakiSuccessColor())
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary)
                         }
                     } else {
@@ -174,7 +172,7 @@ fun PlanScreen(
                                     .padding(vertical = Space.xs),
                             )
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
-                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidBillsCents)}", if (unpaidBillsCents > 0L) scheme.secondary else bakiSuccessColor(), Modifier.weight(1f))
+                            PlanStripCell("BILLS LEFT", "RM ${rm(unpaidObligationsCents)}", if (unpaidObligationsCents > 0L) scheme.secondary else bakiSuccessColor(), Modifier.weight(1f))
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary, Modifier.weight(1f))
                         }
@@ -187,6 +185,8 @@ fun PlanScreen(
             ObligationsTimelineCard(
                 store = store,
                 todayIso = todayIso(),
+                month = month,
+                readOnly = repo.readOnly,
                 onSelect = if (repo.readOnly) null else { item ->
                     when (item.kind) {
                         ObligationKind.BILL -> {
@@ -201,6 +201,10 @@ fun PlanScreen(
                         }
                     }
                 },
+                onAddCommitment = { addingCommitment = true },
+                onManageBills = onManageBills,
+                onUndoCommitment = { id -> scope.launch { repo.unpayCommitment(id) } },
+                onDeleteCommitment = { id -> scope.launch { repo.deleteCommitment(id) } },
             )
         }
 
@@ -324,148 +328,6 @@ fun PlanScreen(
         }
 
         item {
-            val perShiftBills = if (totalBillsCents > 0L) totalBillsCents / 22L else 0L
-            InstrumentPlate(
-                title = "Monthly bills",
-                trailing = if (bills.isEmpty()) "none" else "RM ${rm(totalBillsCents)}/mo",
-            ) {
-                if (bills.isEmpty()) {
-                    // Empty state lives in the footer action; keep the card short.
-                } else {
-                    if (perShiftBills > 0L) {
-                        Text(
-                            "Set aside ~RM ${rm(perShiftBills)}/shift (22 shifts/mo) · RM ${rm(unpaidBillsCents)} left this month",
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                        Spacer(Modifier.height(Space.s))
-                    }
-                    ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
-                    bills.forEachIndexed { idx, bill ->
-                        val period = Bills.periodOf(bill, month)
-                        val payment = Bills.payment(store, bill, period)
-                        val isPaid = payment != null
-                        Surface(
-                            shape = GroupTokens.itemShape(idx, bills.size),
-                            color = scheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(bill.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                Text(
-                                    "RM ${rm(bill.amount)}" + (bill.dueDay?.let { " · day $it" } ?: ""),
-                                    color = scheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                )
-                            }
-                            if (isPaid) {
-                                val paidLabel = if (payment.amount != bill.amount) "Paid · RM ${rm(payment.amount)}" else "Paid"
-                                Text(paidLabel, color = bakiSuccessColor(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
-                            } else {
-                                FilledTonalButton(
-                                    enabled = !repo.readOnly,
-                                    onClick = {
-                                        PlatformEffects.haptic(Haptic.Tick)
-                                        settlingBill = bill to period
-                                    },
-                                    contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
-                                    modifier = Modifier.heightIn(min = 36.dp),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = scheme.primaryContainer,
-                                        contentColor = scheme.onPrimaryContainer,
-                                    ),
-                                ) { Text("Pay", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
-                            }
-                        }
-                        }
-                    }
-                    }
-                }
-                Spacer(Modifier.height(Space.xs))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onManageBills) {
-                        Text("Manage bills", color = scheme.primary, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
-        }
-
-        item {
-            InstrumentPlate(
-                title = "Upcoming commitments",
-                trailing = if (commitments.isEmpty()) "none" else "RM ${rm(unpaidCommitmentsCents)} this month",
-            ) {
-                if (commitments.isEmpty()) {
-                    Text(
-                        "One-off dated payments such as a phone instalment.",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else {
-                    if (monthlyCommitments.isEmpty()) {
-                        Text(
-                            "Nothing due in ${monthLabel(month)}. Future commitments are listed below.",
-                            color = scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
-                        commitments.forEachIndexed { index, c ->
-                            Surface(
-                                shape = GroupTokens.itemShape(index, commitments.size),
-                                color = scheme.surfaceContainerHigh,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(c.name, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                        val overdue = c.dueDate < todayIso() && !Commitments.isPaid(store, c)
-                                        Text(
-                                            "RM ${rm(c.amount)} · ${if (overdue) "overdue " else "due "}${prettyDate(c.dueDate)}",
-                                            color = if (overdue) scheme.error else scheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        )
-                                    }
-                                    if (Commitments.isPaid(store, c)) {
-                                        Text("Paid", color = bakiSuccessColor(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                                        TextButton(
-                                            onClick = { scope.launch { repo.unpayCommitment(c.id) } },
-                                            enabled = !repo.readOnly,
-                                            contentPadding = PaddingValues(horizontal = Space.xs),
-                                        ) { Text("Undo", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
-                                    } else {
-                                        TextButton(
-                                            onClick = { scope.launch { repo.payCommitment(c.id) } },
-                                            enabled = !repo.readOnly,
-                                            contentPadding = PaddingValues(horizontal = Space.s),
-                                        ) { Text("Mark paid") }
-                                    }
-                                    TextButton(
-                                        onClick = { scope.launch { repo.deleteCommitment(c.id) } },
-                                        enabled = !repo.readOnly,
-                                        contentPadding = PaddingValues(horizontal = Space.xs),
-                                    ) { Text("Remove", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { addingCommitment = true }, enabled = !repo.readOnly) {
-                        Text("+ Add commitment", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                    }
-                }
-            }
-        }
-
-        item {
             InstrumentPlate(
                 "Reserves & Caps",
                 if (fundAccounts.size <= 2) "rolling" else "${fundAccounts.size} accounts",
@@ -561,7 +423,16 @@ fun PlanScreen(
                 ) { Text("Mark paid") }
             },
             dismissButton = {
-                TextButton(onClick = { settlingCommitment = null }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    TextButton(
+                        onClick = {
+                            val id = target.id
+                            settlingCommitment = null
+                            scope.launch { repo.deleteCommitment(id) }
+                        },
+                    ) { Text("Remove", color = scheme.error) }
+                    TextButton(onClick = { settlingCommitment = null }) { Text("Cancel") }
+                }
             },
         )
     }
