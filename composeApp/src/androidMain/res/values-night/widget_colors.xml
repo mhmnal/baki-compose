@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native Light/Dark semantic widget tokens (API < 31 Dark) -->
+    <color name="widget_surface">#1E201D</color>
+    <color name="widget_inner">#141614</color>
+    <color name="widget_pill_accent">#A4D9B5</color>
+    <color name="widget_ink">#ECEEE9</color>
+    <color name="widget_muted">#A3A8A1</color>
+    <color name="widget_on_accent">#0E2115</color>
+    <color name="widget_progress_bg">#141614</color>
+    <color name="widget_progress_fill">#2C4C37</color>
+    <color name="widget_food_track">#2A2E29</color>
+    <color name="widget_food_fill">#A4D9B5</color>
+</resources>

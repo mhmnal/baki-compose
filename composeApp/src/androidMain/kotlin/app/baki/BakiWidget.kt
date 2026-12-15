@@ -7,13 +7,29 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 
 /**
- * Pixel Battery-style 4x1 Money Bar widget:
- * Left capsule: Safe to spend · Right capsule: Food cap left · Circular + Quick Log pill.
+ * Pixel Battery-style responsive Money Bar widget:
+ * - Compact 4x1: Safe to spend · Food left + fill bar · + Quick Log pill
+ * - Expanded 4x2..8x2: Safe to spend headline + 3 capsules (Food left + bar, Today's take, Grab cover)
+ *
+ * Light/Dark and Material You colors resolve natively via values(-night)(-v31)/widget_colors.xml.
  */
 class BakiWidget : AppWidgetProvider() {
+
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        AppCtx.attach(ctx)
+        ids.forEach { id -> runCatching { mgr.updateAppWidget(id, safeBuild(ctx, mgr.getAppWidgetOptions(id))) } }
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        AppCtx.attach(ctx)
+        runCatching { mgr.updateAppWidget(appWidgetId, safeBuild(ctx, newOptions)) }
+    }
 
     companion object {
         fun refresh(ctx: Context) {
@@ -21,17 +37,32 @@ class BakiWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, BakiWidget::class.java))
             if (ids.isEmpty()) return
-            ids.forEach { id -> runCatching { mgr.updateAppWidget(id, safeBuild(ctx)) } }
+            ids.forEach { id -> runCatching { mgr.updateAppWidget(id, safeBuild(ctx, mgr.getAppWidgetOptions(id))) } }
         }
 
-        private fun safeBuild(ctx: Context): RemoteViews =
-            runCatching { build(ctx) }.getOrElse { fallback(ctx) }
+        private fun safeBuild(ctx: Context, options: Bundle? = null): RemoteViews =
+            runCatching { buildResponsive(ctx, options) }.getOrElse { fallback(ctx) }
+
+        private fun buildResponsive(ctx: Context, options: Bundle?): RemoteViews {
+            val compact = buildSingle(ctx, R.layout.baki_widget, expanded = false)
+            if (Build.VERSION.SDK_INT >= 31) {
+                val expanded = buildSingle(ctx, R.layout.baki_widget_expanded, expanded = true)
+                return RemoteViews(
+                    mapOf(
+                        SizeF(220f, 56f) to compact,
+                        SizeF(220f, 118f) to expanded,
+                    ),
+                )
+            }
+            val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+            return if (minH >= 110) buildSingle(ctx, R.layout.baki_widget_expanded, expanded = true) else compact
+        }
 
         private fun fallback(ctx: Context): RemoteViews {
             val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
             views.setTextViewText(R.id.widget_amount, "RM —")
             views.setTextViewText(R.id.widget_sub, "RM —")
-            views.setViewVisibility(R.id.widget_food_bar, android.view.View.GONE)
+            views.setViewVisibility(R.id.widget_food_bar, View.GONE)
             views.setOnClickPendingIntent(R.id.widget_root, openPending(ctx))
             return views
         }
@@ -58,61 +89,40 @@ class BakiWidget : AppWidgetProvider() {
             )
         }
 
-        private fun build(ctx: Context): RemoteViews {
+        private fun buildSingle(ctx: Context, layoutRes: Int, expanded: Boolean): RemoteViews {
             AppCtx.attach(ctx)
-            val views = RemoteViews(ctx.packageName, R.layout.baki_widget)
-            val dark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val innerBg = if (dark) R.drawable.widget_inner_dark else R.drawable.widget_inner_light
-            views.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
-            views.setInt(R.id.widget_left_cell, "setBackgroundResource", innerBg)
-            views.setInt(R.id.widget_right_cell, "setBackgroundResource", innerBg)
-            views.setInt(
-                R.id.widget_action,
-                "setBackgroundResource",
-                if (dark) R.drawable.widget_pill_accent_dark else R.drawable.widget_pill_accent_light,
-            )
-
-            val heroInk = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
-            }
-            val mutedInk = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_neutral1_200 else android.R.color.system_neutral1_700)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
-            }
-            val onAccent = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_accent1_900 else android.R.color.system_neutral1_50)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_ink_light else R.color.widget_ink_dark)
-            }
-
-            views.setTextColor(R.id.widget_label, mutedInk)
-            views.setTextColor(R.id.widget_amount, heroInk)
-            views.setTextColor(R.id.widget_sub_label, mutedInk)
-            views.setTextColor(R.id.widget_sub, heroInk)
-            views.setTextColor(R.id.widget_action_text, onAccent)
+            val views = RemoteViews(ctx.packageName, layoutRes)
 
             val today = todayIso()
             val summary = loadWidgetSummary() ?: runCatching { buildWidgetSummary(loadLocal(), today) }.getOrNull()
+            val isToday = summary != null && summary.date == today
             val safeCents = summary?.safeToSpendCents ?: 0L
-            val foodLeft = if (summary != null && summary.date == today) summary.foodLeftCents else summary?.foodCapCents ?: 0L
+            val todayNet = if (isToday) summary!!.todayNetCents else 0L
             val foodCap = summary?.foodCapCents ?: 0L
+            val foodLeft = if (isToday) summary!!.foodLeftCents else foodCap
+            val now = nowMillis()
+            val paidUntil = summary?.paidUntilMs?.takeIf { it > now }
 
             views.setTextViewText(R.id.widget_label, "Safe to spend")
             views.setTextViewText(R.id.widget_amount, "RM ${rmCompact(safeCents)}")
             views.setTextViewText(R.id.widget_sub_label, if (foodCap > 0L) "Food left" else "Today")
             views.setTextViewText(
                 R.id.widget_sub,
-                if (foodCap > 0L) "RM ${rmCompact(foodLeft)}" else "RM ${rmCompact(summary?.todayNetCents ?: 0L)}",
+                if (foodCap > 0L) "RM ${rmCompact(foodLeft)}" else "RM ${rmCompact(todayNet)}",
             )
             if (foodCap > 0L) {
-                views.setViewVisibility(R.id.widget_food_bar, android.view.View.VISIBLE)
+                views.setViewVisibility(R.id.widget_food_bar, View.VISIBLE)
                 views.setProgressBar(R.id.widget_food_bar, 100, foodCapRemainingPct(foodLeft, foodCap), false)
             } else {
-                views.setViewVisibility(R.id.widget_food_bar, android.view.View.GONE)
+                views.setViewVisibility(R.id.widget_food_bar, View.GONE)
+            }
+
+            if (expanded) {
+                views.setTextViewText(R.id.widget_today_val, "RM ${rmCompact(todayNet)}")
+                views.setTextViewText(
+                    R.id.widget_cover_val,
+                    paidUntil?.let { "Until ${clockOf(it)}" } ?: "Not active",
+                )
             }
 
             val open = openPending(ctx)
@@ -122,9 +132,5 @@ class BakiWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_action, quickAddPending(ctx))
             return views
         }
-    }
-
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        ids.forEach { id -> runCatching { mgr.updateAppWidget(id, safeBuild(ctx)) } }
     }
 }

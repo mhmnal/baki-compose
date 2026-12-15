@@ -6,11 +6,11 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.widget.RemoteViews
 
 /**
  * Pixel Weather-style 2x2 sculptural pebble widget showing Today's Take with a one-tap + Log pill.
+ * Colors and pebble silhouette resolve natively via values(-night)(-v31)/widget_colors.xml.
  */
 class BakiPebbleWidget : AppWidgetProvider() {
 
@@ -29,38 +29,6 @@ class BakiPebbleWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             AppCtx.attach(ctx)
             val views = RemoteViews(ctx.packageName, R.layout.baki_pebble_widget)
-            val dark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-            views.setImageViewResource(
-                R.id.pebble_bg,
-                if (dark) R.drawable.widget_pebble_dark else R.drawable.widget_pebble_light,
-            )
-            views.setInt(
-                R.id.pebble_add,
-                "setBackgroundResource",
-                if (dark) R.drawable.widget_pill_accent_dark else R.drawable.widget_pill_accent_light,
-            )
-
-            val heroInk = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
-            }
-            val mutedInk = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_neutral1_200 else android.R.color.system_neutral1_700)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
-            }
-            val onAccent = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_accent1_900 else android.R.color.system_neutral1_50)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_ink_light else R.color.widget_ink_dark)
-            }
-
-            views.setTextColor(R.id.pebble_label, mutedInk)
-            views.setTextColor(R.id.pebble_amount, heroInk)
-            views.setTextColor(R.id.pebble_sub, mutedInk)
-            views.setTextColor(R.id.pebble_add, onAccent)
 
             val today = todayIso()
             val summary = loadWidgetSummary() ?: runCatching { buildWidgetSummary(loadLocal(), today) }.getOrNull()

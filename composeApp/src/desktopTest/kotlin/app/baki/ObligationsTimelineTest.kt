@@ -210,4 +210,35 @@ class ObligationsTimelineTest {
             todayBillsStripText(DailyObligationPace(0L, 17, 0L, false), null, null),
         )
     }
+
+    @Test
+    fun coverAnchorAlignsExpiryEarlierThanDelayedShiftStart() {
+        val tz = kotlinx.datetime.TimeZone.UTC
+        val day1Online0800 = shiftStartMs(Shift(id = "a", date = "2026-12-15", start = "08:00"), tz)
+        val day1Shift0845 = Shift(id = "s1", date = "2026-12-15", start = "08:45", hours = 4.0, km = 60.0, gross = 12000)
+
+        // Case 1: Driver went online at 08:00, no shift logged yet -> covered until 08:00 next day
+        val preShiftStore = Store(settings = Settings(coverAnchorMs = day1Online0800))
+        assertEquals(day1Online0800 + DAY_MS, coverPaidUntil(preShiftStore, tz))
+
+        // Case 2: Driver went online at 08:00, started shift at 08:45 -> earlier 08:00 + 24h wins!
+        val delayedShiftStore = Store(
+            shifts = listOf(day1Shift0845),
+            settings = Settings(coverAnchorMs = day1Online0800),
+        )
+        assertEquals(day1Online0800 + DAY_MS, coverPaidUntil(delayedShiftStore, tz))
+
+        // Case 3: Next day shift at 08:15 (after 08:00 anchor expired) -> new shift supersedes old anchor
+        val day2Shift0815 = Shift(id = "s2", date = "2026-12-16", start = "08:15", hours = 2.0, km = 30.0, gross = 6000)
+        val nextDayStore = Store(
+            shifts = listOf(day1Shift0845, day2Shift0815),
+            settings = Settings(coverAnchorMs = day1Online0800),
+        )
+        assertEquals(shiftStartMs(day2Shift0815, tz) + DAY_MS, coverPaidUntil(nextDayStore, tz))
+
+        // resolveCoverAnchorMs: typing "23:45" at 00:30 resolves to yesterday 23:45
+        val now0030 = shiftStartMs(Shift(id = "t", date = "2026-12-16", start = "00:30"), tz)
+        val resolved = resolveCoverAnchorMs("23:45", nowMs = now0030, tz = tz)
+        assertEquals(shiftStartMs(Shift(id = "y", date = "2026-12-15", start = "23:45"), tz), resolved)
+    }
 }

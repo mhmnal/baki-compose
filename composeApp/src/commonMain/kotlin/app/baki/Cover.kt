@@ -1,10 +1,12 @@
 package app.baki
 
 import kotlin.time.ExperimentalTime
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToLong
 
 /**
@@ -142,21 +144,62 @@ fun recomputeCover(store: Store, now: String = nowIso()): Pair<Store, Boolean> {
 }
 
 /**
- * When the paid 24h insurance window ends: the last charged shift start + 24h.
- * A shift started before that moment costs nothing extra.
+ * When the paid 24h insurance window ends: derived from shifts, refined by an optional
+ * user-set [Settings.coverAnchorMs] (when the driver actually went online in Grab Driver).
+ *
+ * If [coverAnchorMs] falls earlier inside the latest shift's 24h window (e.g. went online
+ * at 08:00, started shift at 08:45), the earlier 08:00 + 24h expiry wins so Baki warns on time.
+ * Once a newer shift starts after the anchor expires, the shift timeline takes over naturally.
  */
 fun coverPaidUntil(store: Store, tz: TimeZone = TimeZone.currentSystemDefault()): Long? {
-    if (store.shifts.isEmpty()) return null
-    var paidUntil = Long.MIN_VALUE
-    coverWindows(store.shifts, tz) // keep the loop and the rule in one place
+    val anchor = store.settings.coverAnchorMs
     val sorted = store.shifts.sortedBy { shiftStartMs(it, tz) }
+    var paidUntil = Long.MIN_VALUE
+    var anchorApplied = anchor == null
     for (sh in sorted) {
         val start = shiftStartMs(sh, tz)
         val end = shiftEndMs(sh, tz)
-        if (paidUntil == Long.MIN_VALUE || start >= paidUntil) paidUntil = start + DAY_MS
-        while (paidUntil < end) paidUntil += DAY_MS
+        if (!anchorApplied && anchor != null && start >= anchor) {
+            // Driver went online in Grab Driver before this shift started: Grab's 24h clock began at `anchor`.
+            if (paidUntil == Long.MIN_VALUE || anchor >= paidUntil) {
+                paidUntil = anchor + DAY_MS
+            }
+            anchorApplied = true
+        }
+        if (paidUntil == Long.MIN_VALUE || start >= paidUntil) {
+            paidUntil = start + DAY_MS
+        }
+        while (paidUntil < end) {
+            paidUntil += DAY_MS
+        }
     }
-    return paidUntil
+    if (!anchorApplied && anchor != null) {
+        if (paidUntil == Long.MIN_VALUE || anchor >= paidUntil) {
+            paidUntil = anchor + DAY_MS
+        }
+    }
+    return if (paidUntil == Long.MIN_VALUE) null else paidUntil
+}
+
+/**
+ * Parse a local "HH:mm" clock string into the most recent epoch ms at or before [nowMs].
+ * If the typed clock is more than 1 minute in the future today (e.g. typing "23:45" at 00:30),
+ * it resolves to yesterday's occurrence.
+ */
+@OptIn(ExperimentalTime::class)
+fun resolveCoverAnchorMs(
+    clockHhMm: String,
+    nowMs: Long = nowMillis(),
+    tz: TimeZone = TimeZone.currentSystemDefault(),
+): Long? {
+    val parts = clockHhMm.trim().split(":")
+    if (parts.size != 2) return null
+    val h = parts[0].toIntOrNull() ?: return null
+    val m = parts[1].toIntOrNull() ?: return null
+    if (h !in 0..23 || m !in 0..59) return null
+    val today = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(tz).date
+    val candidate = today.atStartOfDayIn(tz).toEpochMilliseconds() + (h * 60L + m) * 60_000L
+    return if (candidate > nowMs + 60_000L) candidate - DAY_MS else candidate
 }
 
 /** "00:00" / "14:30" local clock for a moment. */

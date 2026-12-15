@@ -233,6 +233,8 @@ data class Settings(
     val cashOffsetCents: Long = 0L,
     /** ISO date when cashOffsetCents was last anchored, or null when unanchored. */
     val cashAnchoredOn: String? = null,
+    /** Epoch ms when Grab Driver actually deducted the current 24h cover (when driver went online). */
+    val coverAnchorMs: Long? = null,
 )
 
 @Serializable

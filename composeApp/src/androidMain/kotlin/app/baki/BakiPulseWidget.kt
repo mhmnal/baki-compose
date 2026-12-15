@@ -6,12 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.widget.RemoteViews
 
 /**
  * Pixel Screen-Time-style 4x2 Daily Pulse widget:
  * Safe to spend headline, Today's take pill, and 3 bottom capsules (Food left, Next due, + Log).
+ * Light/Dark and Material You colors resolve natively via resource qualifiers.
  */
 class BakiPulseWidget : AppWidgetProvider() {
 
@@ -30,44 +30,6 @@ class BakiPulseWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             AppCtx.attach(ctx)
             val views = RemoteViews(ctx.packageName, R.layout.baki_pulse_widget)
-            val dark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val innerBg = if (dark) R.drawable.widget_inner_dark else R.drawable.widget_inner_light
-
-            views.setInt(R.id.pulse_root, "setBackgroundResource", if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
-            views.setInt(R.id.pulse_today_pill, "setBackgroundResource", innerBg)
-            views.setInt(R.id.pulse_food_cell, "setBackgroundResource", innerBg)
-            views.setInt(R.id.pulse_bill_cell, "setBackgroundResource", innerBg)
-            views.setInt(
-                R.id.pulse_log_btn,
-                "setBackgroundResource",
-                if (dark) R.drawable.widget_pill_accent_dark else R.drawable.widget_pill_accent_light,
-            )
-
-            val heroInk = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_800)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_ink_dark else R.color.widget_ink_light)
-            }
-            val mutedInk = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_neutral1_200 else android.R.color.system_neutral1_700)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_muted_dark else R.color.widget_muted_light)
-            }
-            val onAccent = if (Build.VERSION.SDK_INT >= 31) {
-                ctx.getColor(if (dark) android.R.color.system_accent1_900 else android.R.color.system_neutral1_50)
-            } else {
-                ctx.getColor(if (dark) R.color.widget_ink_light else R.color.widget_ink_dark)
-            }
-
-            views.setTextColor(R.id.pulse_label, mutedInk)
-            views.setTextColor(R.id.pulse_safe, heroInk)
-            views.setTextColor(R.id.pulse_today_pill, heroInk)
-            views.setTextColor(R.id.pulse_food_label, mutedInk)
-            views.setTextColor(R.id.pulse_food_val, heroInk)
-            views.setTextColor(R.id.pulse_bill_label, mutedInk)
-            views.setTextColor(R.id.pulse_bill_val, heroInk)
-            views.setTextColor(R.id.pulse_log_text, onAccent)
 
             val today = todayIso()
             val summary = loadWidgetSummary() ?: runCatching { buildWidgetSummary(loadLocal(), today) }.getOrNull()

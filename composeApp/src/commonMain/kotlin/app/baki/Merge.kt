@@ -122,6 +122,11 @@ fun mergeStores(
                 } else {
                     a.settings.cashAnchoredOn ?: b.settings.cashAnchoredOn
                 },
+                coverAnchorMs = if (remoteIsNewer) {
+                    b.settings.coverAnchorMs ?: a.settings.coverAnchorMs
+                } else {
+                    a.settings.coverAnchorMs ?: b.settings.coverAnchorMs
+                },
             )
         },
         // bills merge by id (newest wins); a payment is unique per bill+period

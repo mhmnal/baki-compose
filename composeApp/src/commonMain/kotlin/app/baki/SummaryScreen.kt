@@ -338,9 +338,6 @@ fun SummaryScreen(
                 }
             }
         }
-        item {
-            WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
-        }
         if (cats.isEmpty()) item {
             EmptyState("No activity yet.", "Your spending will show up here.", stamp = "no activity")
         }

@@ -1708,6 +1708,26 @@ class BakiRepo(
         }
     }
 
+    /** Align the 24h Grab insurance clock to when the driver actually went online in Grab Driver. */
+    suspend fun setCoverAnchor(epochMs: Long?) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(coverAnchorMs = epochMs),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show(
+                if (epochMs == null) "Cover clock reset to shifts"
+                else "Grab cover synced · until ${clockOf(epochMs + DAY_MS)}",
+            )
+            pushInBackground()
+        }
+    }
+
     /** The service target is user-set; null clears it. */
     suspend fun setServiceTarget(km: Int?, date: String?) {
         val ok = mutex.withLock {

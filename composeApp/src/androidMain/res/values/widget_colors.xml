@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Braun Carbon / Chalk hardware palette -->
+    <!-- Legacy Braun palette tokens (kept for pre-31 fallbacks & BakiQuickWidget) -->
     <color name="widget_bg_dark">#161614</color>
     <color name="widget_bg_light">#F0EDE5</color>
     <color name="widget_ink_dark">#F0EDE5</color>
@@ -11,4 +11,16 @@
     <color name="widget_accent_light">#242421</color>
     <color name="widget_border_dark">#33332F</color>
     <color name="widget_border_light">#D1CEC5</color>
+
+    <!-- Native Light/Dark semantic widget tokens (API < 31 Light default) -->
+    <color name="widget_surface">#EDEAE1</color>
+    <color name="widget_inner">#F7F5EE</color>
+    <color name="widget_pill_accent">#2E6A44</color>
+    <color name="widget_ink">#1A1A18</color>
+    <color name="widget_muted">#5A5852</color>
+    <color name="widget_on_accent">#F7F5EE</color>
+    <color name="widget_progress_bg">#E2DFD5</color>
+    <color name="widget_progress_fill">#B7D6C2</color>
+    <color name="widget_food_track">#DFDCD2</color>
+    <color name="widget_food_fill">#2E6A44</color>
 </resources>

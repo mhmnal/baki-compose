@@ -148,6 +148,7 @@ fun TodayScreen(
     }
     val shift = shifts.maxByOrNull { it.updated }
     val paidUntil = coverPaidUntil(store)
+    var editingCoverAnchor by remember { mutableStateOf(false) }
     var shiftExpanded by remember(day) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val quick = remember(store) { quickAdds(store) }
@@ -210,6 +211,12 @@ fun TodayScreen(
                 FoodStrip(
                     food, paidUntil, animate = !reduced,
                     onClick = { if (!repo.readOnly) onPreset("food") },
+                    onCoverClick = if (repo.readOnly) null else {
+                        {
+                            PlatformEffects.haptic(Haptic.SegmentTick)
+                            editingCoverAnchor = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (day == today) {
@@ -532,6 +539,17 @@ fun TodayScreen(
     }
     }
     }
+    if (editingCoverAnchor) {
+        CoverAnchorDialog(
+            currentPaidUntil = paidUntil,
+            hasAnchor = store.settings.coverAnchorMs != null,
+            onDismiss = { editingCoverAnchor = false },
+            onSave = { anchorMs ->
+                editingCoverAnchor = false
+                scope.launch { repo.setCoverAnchor(anchorMs) }
+            },
+        )
+    }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -567,7 +585,82 @@ private fun QuickAction(
             Text(label, color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
             amount?.let { Text(it, color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold)) }
         }
-    
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CoverAnchorDialog(
+    currentPaidUntil: Long?,
+    hasAnchor: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Long?) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val now = remember { nowMillis() }
+    var clockText by remember { mutableStateOf(clockOf(now)) }
+    val active = currentPaidUntil != null && currentPaidUntil > now
+    BakiAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Grab 24h cover clock") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(
+                    if (active) "Active until ${clockOf(currentPaidUntil!!)}. Set the time Grab Driver actually deducted insurance when you went online."
+                    else "No active 24h cover. Set when you went online in Grab Driver to start the 24h countdown without changing shift hours.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    listOf(
+                        "Now" to 0L,
+                        "−15m" to 15L,
+                        "−30m" to 30L,
+                        "−45m" to 45L,
+                        "−1h" to 60L,
+                    ).forEach { (label, minsAgo) ->
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                onSave(now - minsAgo * 60_000L)
+                            },
+                            contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = clockText,
+                    onValueChange = { clockText = it.take(5) },
+                    label = { Text("Or exact online time (HH:mm)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    val resolved = resolveCoverAnchorMs(clockText, now) ?: return@TextButton
+                    PlatformEffects.haptic(Haptic.Confirm)
+                    onSave(resolved)
+                },
+            ) { Text("Set time") }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                if (hasAnchor) {
+                    androidx.compose.material3.TextButton(onClick = { onSave(null) }) {
+                        Text("Reset", color = scheme.onSurfaceVariant)
+                    }
+                }
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
@@ -1089,6 +1182,7 @@ private fun FoodStrip(
     paidUntil: Long?,
     animate: Boolean = true,
     onClick: (() -> Unit)? = null,
+    onCoverClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1139,7 +1233,7 @@ private fun FoodStrip(
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
-                CoverMark(cover != null, paidUntil)
+                CoverMark(cover != null, paidUntil, onClick = onCoverClick)
             }
             Spacer(Modifier.height(Space.s))
             BraunGaugeBar(
@@ -1151,16 +1245,20 @@ private fun FoodStrip(
 }
 
 @Composable
-private fun CoverMark(active: Boolean, paidUntil: Long?) {
+private fun CoverMark(active: Boolean, paidUntil: Long?, onClick: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.semantics {
-            contentDescription = if (active) {
-                paidUntil?.let { "Cover active until ${clockOf(it)}" } ?: "Cover active"
-            } else "Cover not active"
-        },
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 2.dp)
+            .semantics {
+                contentDescription = if (active) {
+                    paidUntil?.let { "Cover active until ${clockOf(it)}, tap to adjust" } ?: "Cover active, tap to adjust"
+                } else "Cover not active, tap to set Grab online time"
+            },
     ) {
         Icon(
             BakiIcons.Shield,

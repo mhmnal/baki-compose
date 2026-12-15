@@ -5,8 +5,8 @@
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:padding="8dp"
-    android:background="@drawable/widget_bg_dark">
+    android:padding="6dp"
+    android:background="@drawable/widget_bg">
 
     <!-- Left capsule: Safe to spend (Pixel Battery-style split cell) -->
     <LinearLayout
@@ -16,19 +16,19 @@
         android:layout_weight="1.35"
         android:orientation="vertical"
         android:gravity="center_vertical"
-        android:paddingStart="14dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:background="@drawable/widget_inner_dark">
+        android:paddingStart="12dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:background="@drawable/widget_inner">
 
         <TextView
             android:id="@+id/widget_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Safe to spend"
-            android:textColor="@color/widget_muted_dark"
-            android:textSize="11sp"
+            android:textColor="@color/widget_muted"
+            android:textSize="10sp"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -37,14 +37,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="RM 0"
-            android:textColor="@color/widget_ink_dark"
-            android:textSize="22sp"
+            android:textColor="@color/widget_ink"
+            android:textSize="20sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
     </LinearLayout>
 
-    <!-- Right capsule: Food cap left -->
+    <!-- Right capsule: Food cap left + fill bar -->
     <LinearLayout
         android:id="@+id/widget_right_cell"
         android:layout_width="0dp"
@@ -53,19 +53,19 @@
         android:layout_marginStart="6dp"
         android:orientation="vertical"
         android:gravity="center_vertical"
-        android:paddingStart="12dp"
+        android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:background="@drawable/widget_inner_dark">
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:background="@drawable/widget_inner">
 
         <TextView
             android:id="@+id/widget_sub_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Food left"
-            android:textColor="@color/widget_muted_dark"
-            android:textSize="11sp"
+            android:textColor="@color/widget_muted"
+            android:textSize="10sp"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -74,8 +74,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="RM 0"
-            android:textColor="@color/widget_ink_dark"
-            android:textSize="18sp"
+            android:textColor="@color/widget_ink"
+            android:textSize="16sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -84,28 +84,28 @@
             android:id="@+id/widget_food_bar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="5dp"
-            android:layout_marginTop="4dp"
+            android:layout_height="4dp"
+            android:layout_marginTop="3dp"
             android:max="100"
             android:progress="0"
             android:progressDrawable="@drawable/widget_food_bar" />
     </LinearLayout>
 
-    <!-- Circular + Quick Log pill (Pixel Battery badge geometry) -->
+    <!-- Circular + Quick Log pill -->
     <LinearLayout
         android:id="@+id/widget_action"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:layout_marginStart="6dp"
         android:gravity="center"
-        android:background="@drawable/widget_pill_accent_dark">
+        android:background="@drawable/widget_pill_accent">
 
         <TextView
             android:id="@+id/widget_action_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="+"
-            android:textColor="@color/widget_ink_light"
+            android:textColor="@color/widget_on_accent"
             android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
