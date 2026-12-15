@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.134.0 (2026-12-16)
+
+| | |
+|---|---|
+| Version | **0.134.0** |
+| versionCode | **360** |
+| APK | `dist/baki-compose-0.134.0.apk` · R8 · **8,140,361 bytes** |
+| SHA-256 | `1b3d00dce62a665ef72df83dfefbc4298b28cefe1a448ad609a5a1ccb04905a0` |
+| Tests | **300 tests, 0 failures** |
+| Phone | **Mobile install pending — Nothing offline, Pixel not connected** |
+| Desktop | **0.134.0 installed** |
+| Design | Native Light/Dark responsive widgets, Grab Cover clock anchor, Stats cleanup |
+
+### Changed
+
+- Widgets native Light/Dark and responsive 4×1…8×2 layouts.
+- Grab Cover clock anchor.
+- Removed WeekCloseCard from Stats.
+- Includes all 0.133 emotional-IA work.
+
 ## Release — 0.133.0 (2026-12-15)
+
 
 | | |
 |---|---|
