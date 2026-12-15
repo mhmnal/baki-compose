@@ -96,9 +96,8 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
     }
 
     if (routes.isEmpty()) {
-        // Keep the feature discoverable when a day has shifts but no usable path (location off).
-        val hasActivity = (live != null && day == today) || store.shifts.any { it.date == day }
-        if (!hasActivity) return
+        // Stay quiet on finished/idle days — only show the placeholder while a live shift is active.
+        if (live == null || day != today) return
         Surface(
             color = scheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.extraLarge,

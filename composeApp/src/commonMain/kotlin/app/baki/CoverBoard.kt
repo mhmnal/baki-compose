@@ -3,6 +3,7 @@ package app.baki
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
@@ -407,7 +408,7 @@ fun FoilSecurityStrip(
     }
 }
 
-/** Accounting equation strip under Cash on Hand: earned − unpaid − spent = cash. */
+/** Accounting equation strip: earned − unpaid − spent = cash. */
 @Composable
 fun CashTruthBridge(
     truth: CashTruth,
@@ -415,6 +416,7 @@ fun CashTruthBridge(
     cashCents: Long = truth.cashNet,
     anchorOffsetCents: Long = 0L,
     anchoredOn: String? = null,
+    onClickUnpaid: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val largeText = LocalDensity.current.fontScale >= 1.3f
@@ -425,6 +427,7 @@ fun CashTruthBridge(
     val unpaidColor = if (unpaid > 0L) scheme.secondary else scheme.onSurfaceVariant
     val cashColor = if (cash < 0L) scheme.error else scheme.primary
     val cashLabel = "${if (cash < 0L) "−" else ""}RM ${rm(kotlin.math.abs(cash))}"
+    val unpaidInteractive = unpaid > 0L && onClickUnpaid != null
 
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -439,11 +442,20 @@ fun CashTruthBridge(
             ) {
                 listOf(
                     Triple("Earned", "RM ${rm(earned)}", scheme.onSurface),
-                    Triple("Unpaid", "RM ${rm(unpaid)}", unpaidColor),
+                    Triple(if (unpaidInteractive) "Unpaid ›" else "Unpaid", "RM ${rm(unpaid)}", unpaidColor),
                     Triple("Spent", "RM ${rm(spent)}", scheme.onSurface),
-                ).forEach { (label, value, ink) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                ).forEachIndexed { idx, (label, value, ink) ->
+                    val rowMod = if (idx == 1 && unpaidInteractive) {
+                        Modifier.fillMaxWidth()
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clickable {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                onClickUnpaid?.invoke()
+                            }
+                            .padding(vertical = 2.dp)
+                    } else Modifier.fillMaxWidth()
+                    Row(rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = if (idx == 1 && unpaidInteractive) scheme.primary else scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         Text(value, color = ink, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
                     }
                 }
@@ -461,7 +473,19 @@ fun CashTruthBridge(
             ) {
                 CashTruthCell("EARNED", "RM ${rm(earned)}", scheme.onSurface)
                 Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                CashTruthCell("UNPAID", "RM ${rm(unpaid)}", unpaidColor)
+                Box(
+                    modifier = if (unpaidInteractive) {
+                        Modifier
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clickable {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                onClickUnpaid?.invoke()
+                            }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    } else Modifier,
+                ) {
+                    CashTruthCell(if (unpaidInteractive) "UNPAID ›" else "UNPAID", "RM ${rm(unpaid)}", unpaidColor)
+                }
                 Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 CashTruthCell("SPENT", "RM ${rm(spent)}", scheme.onSurface)
                 Text("=", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)

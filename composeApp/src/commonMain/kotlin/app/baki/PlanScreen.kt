@@ -53,6 +53,7 @@ fun PlanScreen(
     store: Store,
     month: String,
     onOpenCategory: ((String) -> Unit)? = null,
+    onOpenUnpaidShifts: (() -> Unit)? = null,
     onManageBills: () -> Unit = {},
     onEditCaps: (() -> Unit)? = null,
     bottomInset: Dp = 188.dp,
@@ -176,6 +177,52 @@ fun PlanScreen(
                             PlanStripCell("BILLS LEFT", "RM ${rm(unpaidObligationsCents)}", if (unpaidObligationsCents > 0L) scheme.secondary else bakiSuccessColor(), Modifier.weight(1f))
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary, Modifier.weight(1f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.xs))
+                CashTruthBridge(
+                    truth = allTimeCash,
+                    modifier = Modifier.fillMaxWidth(),
+                    cashCents = anchoredCashCents,
+                    anchorOffsetCents = store.settings.cashOffsetCents,
+                    anchoredOn = store.settings.cashAnchoredOn,
+                    onClickUnpaid = if (allTimeCash.unpaid > 0L) onOpenUnpaidShifts else null,
+                )
+                val reassurance = unpaidPayoutReassurance(safeToSpendCents, allTimeCash.unpaid)
+                if (reassurance != null) {
+                    Spacer(Modifier.height(Space.xs))
+                    Surface(
+                        onClick = {
+                            PlatformEffects.haptic(Haptic.SegmentTick)
+                            onOpenUnpaidShifts?.invoke()
+                        },
+                        enabled = onOpenUnpaidShifts != null,
+                        shape = MaterialTheme.shapes.medium,
+                        color = scheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.s),
+                        ) {
+                            Text(
+                                reassurance,
+                                color = scheme.onSurface,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onOpenUnpaidShifts != null) {
+                                Text(
+                                    "View shifts",
+                                    color = scheme.primary,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
                         }
                     }
                 }

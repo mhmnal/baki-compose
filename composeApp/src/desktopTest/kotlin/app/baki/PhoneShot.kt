@@ -42,9 +42,9 @@ class PhoneShot {
 
     private val phoneTabs = listOf(
         0 to "overview",
-        1 to "spending",
-        2 to "shifts",
-        3 to "summary",
+        1 to "summary",
+        2 to "plan",
+        3 to "activity",
         4 to "more",
     )
 

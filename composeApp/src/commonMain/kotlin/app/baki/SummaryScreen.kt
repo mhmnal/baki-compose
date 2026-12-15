@@ -103,7 +103,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 
-/** Month at a glance: statement cover, month-in-ink, week strip, spend, calendar, reserves. */
+/** Month at a glance: monthly net hero, month-in-ink above the fold, breakdown, calendar, vehicle pulse. */
 @Composable
 fun SummaryScreen(
     repo: BakiRepo,
@@ -112,43 +112,46 @@ fun SummaryScreen(
     onMonth: (String) -> Unit,
     onOpenDay: ((String) -> Unit)? = null,
     onOpenCategory: ((String) -> Unit)? = null,
+    onOpenVehicle: () -> Unit = {},
     bottomInset: Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     val t = remember(store, month) { monthTotals(store, month) }
-    val allTimeCash = remember(store) { cashTruth(store, null) }
-    val cash = remember(store, month) { cashTruth(store, month) }
     val days = remember(store, month) { monthDays(store, month) }
     val cats = remember(store, month) { expensesByCategory(store, month) }
     val cost = remember(store, month) { monthCost(store, month) }
+    val economy = remember(store) { measuredEconomy(store) }
+    val svc = remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
     val prevMonth = addDays("$month-01", -1).take(7)
     val prevNet = remember(store, prevMonth) { monthTotals(store, prevMonth).net }
+    val delta = t.net - prevNet
     val dayLabel = if (days.size == 1) "1 active day" else "${days.size} active days"
     var inkRange by remember(month) { mutableStateOf(7) }
 
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val reduceMotion = LocalReducedMotion.current
-    val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
-    val cashMood = if (anchoredCash < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
+    val netMood = if (t.net < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL
 
     M3eContractingHeroScaffold(
         listState = listState,
         resetKey = month,
-        compactLabel = "Cash on hand",
-        compactCents = anchoredCash,
+        compactLabel = "${monthLabel(month)} net",
+        compactCents = t.net,
+        topBar = { MonthHeader(month, onMonth) },
         expandedHero = {
             Column(Modifier.fillMaxWidth()) {
-                PhoneSectionLabel("cash on hand")
+                PhoneSectionLabel("month's net")
                 Spacer(Modifier.height(Space.xs))
                 BakiCoverBoard(
                     modifier = Modifier.fillMaxWidth(),
                     bloom = BloomKind.VAULT,
-                    mood = cashMood,
+                    mood = netMood,
+                    sharedKey = "baki-money-hero",
                 ) {
                     val board = LocalBakiBoard.current
                     HeroAmount(
-                        cents = anchoredCash,
+                        cents = t.net,
                         reducedMotion = reduceMotion,
                         fontFamily = archivoVariableFontFamily(800, 75f),
                         currencyFontFamily = archivoVariableFontFamily(350, 112f),
@@ -156,8 +159,8 @@ fun SummaryScreen(
                         ink = board.ink,
                         decimalInk = board.ink.copy(alpha = 0.94f),
                         largeText = largeText,
-                        height = if (largeText) null else 204.dp,
-                        description = "Cash on hand RM ${rm(anchoredCash)}",
+                        height = if (largeText) null else 192.dp,
+                        description = "${monthLabel(month)} net RM ${rm(t.net)}",
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -171,25 +174,53 @@ fun SummaryScreen(
         contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
     ) {
         item {
-            Column(Modifier.fillMaxWidth()) {
-                CashTruthBridge(
-                    allTimeCash,
-                    Modifier.fillMaxWidth(),
-                    cashCents = anchoredCash,
-                    anchorOffsetCents = store.settings.cashOffsetCents,
-                    anchoredOn = store.settings.cashAnchoredOn,
-                )
-                Spacer(Modifier.height(Space.m))
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = scheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    ) {
+                        val deltaPositive = delta >= 0L
+                        val successBg = bakiSuccessColor()
+                        val successInk = if (successBg.luminance() > 0.45f) Color(0xFF0E1B12) else Color.White
+                        Surface(
+                            shape = CircleShape,
+                            color = if (deltaPositive) successBg else scheme.errorContainer,
+                            contentColor = if (deltaPositive) successInk else scheme.onErrorContainer,
+                        ) {
+                            Text(
+                                "${if (deltaPositive) "+" else "−"}RM ${rmCompact(abs(delta))} vs last month",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                modifier = Modifier.padding(horizontal = Space.s, vertical = 3.dp),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            dayLabel,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    val costSuffix = if (cost.km > 0.01) " · RM ${"%.2f".format(cost.perKm)}/km" else ""
+                    Text(
+                        "In RM ${rmCompact(t.income)} · Out RM ${rmCompact(t.expense)}$costSuffix",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
             }
         }
-        item { MonthHeader(month, onMonth) }
-        item {
-            ReceiptCard(reduceMotion = LocalReducedMotion.current) {
-                StatementCover(month = month, t = t, days = days, cost = cost, prevNet = prevNet)
-            }
-        }
-        // Paper first, then visual charts lead right beneath it.
-        item { Spacer(Modifier.height(Space.m)) }
         item {
             Column(Modifier.fillMaxWidth()) {
                 val largeText = LocalDensity.current.fontScale >= 1.6f
@@ -244,13 +275,71 @@ fun SummaryScreen(
                 HoursHeatmap(store)
             }
         }
-        item {
-            WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
+        if (economy != null || svc.remainingKm != null || svc.targetOn != null) item {
+            Surface(
+                onClick = {
+                    PlatformEffects.haptic(Haptic.SegmentTick)
+                    onOpenVehicle()
+                },
+                shape = MaterialTheme.shapes.extraLarge,
+                color = scheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(Space.ml),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Vehicle pulse",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "Settings",
+                            color = scheme.primary,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.m),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (economy != null) {
+                            val kmCost = if (cost.perKm > 0.005) " · RM ${"%.2f".format(cost.perKm)}/km" else ""
+                            Text(
+                                "${"%.1f".format(economy.kml)} km/L$kmCost",
+                                color = scheme.onSurface,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                        }
+                        val svcText = when {
+                            svc.remainingKm != null && svc.remainingKm!! <= 0 -> "Service due (${-svc.remainingKm!!} km over)"
+                            svc.remainingKm != null -> "${svc.remainingKm} km to service"
+                            svc.targetOn != null -> "Service ${prettyDate(svc.targetOn)}"
+                            else -> null
+                        }
+                        if (svcText != null) {
+                            Text(
+                                svcText,
+                                color = if (svc.overdue) scheme.error else scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (svc.overdue) FontWeight.Bold else FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
         }
         item {
-            InstrumentPlate("Cash truth", "not a bank balance") {
-                CashTruthCard(cash, month, compact = true)
-            }
+            WeekCloseCard(repo = repo, store = store, reduceMotion = LocalReducedMotion.current)
         }
         if (cats.isEmpty()) item {
             EmptyState("No activity yet.", "Your spending will show up here.", stamp = "no activity")

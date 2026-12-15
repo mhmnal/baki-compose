@@ -214,16 +214,29 @@ fun TodayScreen(
                 )
                 if (day == today) {
                     val pace = remember(store, today) { dailyObligationPace(store, today) }
-                    if (pace.hasAnyMonthlyObligations) {
+                    val todayDom = today.drop(8).take(2).toIntOrNull()
+                    val thisMonth = today.take(7)
+                    val dueSoon = remember(store, thisMonth, todayDom) {
+                        if (todayDom == null) null
+                        else Bills.unpaid(store, thisMonth).mapNotNull { b ->
+                            val d = b.dueDay ?: return@mapNotNull null
+                            val diff = d - todayDom
+                            if (diff in 0..5) b to diff else null
+                        }.minByOrNull { it.second }
+                    }
+                    val stripText = todayBillsStripText(pace, dueSoon?.first, dueSoon?.second)
+                    if (stripText != null) {
                         Spacer(Modifier.height(Space.xs))
-                        val paceText = if (pace.unpaidCents > 0L) {
-                            "RM ${rmCompact(pace.unpaidCents)} left in bills · ~RM ${rmCompact(pace.perDayCents)}/day across ${pace.daysRemaining}d"
-                        } else {
-                            "All bills covered this month"
+                        val urgent = dueSoon != null && pace.unpaidCents > 0L
+                        val stripBg = if (urgent) scheme.secondaryContainer else scheme.surfaceContainerLow
+                        val stripInk = when {
+                            urgent -> scheme.onSecondaryContainer
+                            pace.unpaidCents == 0L -> bakiSuccessColor()
+                            else -> scheme.onSurfaceVariant
                         }
                         Surface(
                             shape = MaterialTheme.shapes.medium,
-                            color = scheme.surfaceContainerLow,
+                            color = stripBg,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(MaterialTheme.shapes.medium)
@@ -237,10 +250,10 @@ fun TodayScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    paceText,
-                                    color = if (pace.unpaidCents > 0L) scheme.onSurfaceVariant else bakiSuccessColor(),
+                                    stripText,
+                                    color = stripInk,
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (pace.unpaidCents > 0L) FontWeight.Medium else FontWeight.SemiBold,
+                                        fontWeight = if (urgent || pace.unpaidCents == 0L) FontWeight.SemiBold else FontWeight.Medium,
                                         fontFeatureSettings = "tnum",
                                     ),
                                     modifier = Modifier.weight(1f),
@@ -248,51 +261,10 @@ fun TodayScreen(
                                 if (onOpenPlan != null) {
                                     Text(
                                         "Plan",
-                                        color = scheme.primary,
+                                        color = if (urgent) scheme.onSecondaryContainer else scheme.primary,
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     )
                                 }
-                            }
-                        }
-                    }
-                    val todayDom = today.drop(8).take(2).toIntOrNull()
-                    val thisMonth = today.take(7)
-                    val dueSoon = remember(store, thisMonth, todayDom) {
-                        if (todayDom == null) null
-                        else Bills.unpaid(store, thisMonth).mapNotNull { b ->
-                            val d = b.dueDay ?: return@mapNotNull null
-                            val diff = d - todayDom
-                            if (diff in 0..5) b to diff else null
-                        }.minByOrNull { it.second }
-                    }
-                    dueSoon?.let { (bill, daysLeft) ->
-                        Spacer(Modifier.height(Space.xs))
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = scheme.secondaryContainer.copy(alpha = 0.72f),
-                            contentColor = scheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.medium)
-                                .clickable(enabled = onOpenPlan != null) {
-                                    PlatformEffects.haptic(Haptic.Tick)
-                                    onOpenPlan?.invoke()
-                                },
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "${bill.name} · RM ${rm(bill.amount)} · ${if (daysLeft == 0) "due today" else "due in ${daysLeft}d"}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    "Plan",
-                                    color = scheme.primary,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                )
                             }
                         }
                     }

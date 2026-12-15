@@ -151,4 +151,63 @@ class ObligationsTimelineTest {
         assertEquals(0, empty.count)
         assertEquals(0L, empty.totalCents)
     }
+
+    @Test
+    fun buildsUnifiedActivityItemsAcrossFiltersAndScopes() {
+        val store = Store(
+            shifts = listOf(
+                Shift(id = "s1", date = "2026-12-14", start = "09:00", hours = 4.0, km = 60.0, gross = 12000, note = "Airport run"),
+                Shift(id = "s2", date = "2026-11-20", start = "18:00", hours = 3.0, km = 40.0, gross = 9000, note = "Old shift"),
+            ),
+            entries = listOf(
+                Entry(id = "e1", type = "expense", amount = 3500, cat = "fuel", date = "2026-12-14", note = "Petronas"),
+                Entry(id = "e2", type = "income", amount = 5000, cat = "bonus", date = "2026-12-13", note = "Quest bonus"),
+                Entry(id = "e3", type = "expense", amount = 8000, cat = "maintenance", date = "2026-11-15", note = "Oil change"),
+            ),
+        )
+        val decAll = buildActivityItems(store, month = "2026-12", allTime = false, filter = ActivityFilter.ALL)
+        assertEquals(3, decAll.size)
+
+        val decShifts = buildActivityItems(store, month = "2026-12", allTime = false, filter = ActivityFilter.SHIFTS)
+        assertEquals(1, decShifts.size)
+
+        val allTimeShifts = buildActivityItems(store, month = "2026-12", allTime = true, filter = ActivityFilter.SHIFTS)
+        assertEquals(2, allTimeShifts.size)
+
+        val allTimeSearch = buildActivityItems(store, month = "2026-12", allTime = true, filter = ActivityFilter.ALL, query = "oil")
+        assertEquals(1, allTimeSearch.size)
+        assertEquals("e3", (allTimeSearch.first() as ActivityItem.EntryRow).entry.id)
+
+        val decIncome = buildActivityItems(store, month = "2026-12", allTime = false, filter = ActivityFilter.INCOME)
+        assertEquals(1, decIncome.size)
+    }
+
+    @Test
+    fun computesUnpaidPayoutReassuranceAndMergedTodayBillsStrip() {
+        assertEquals(null, unpaidPayoutReassurance(safeToSpendCents = 5000L, unpaidCents = 19000L))
+        assertEquals(null, unpaidPayoutReassurance(safeToSpendCents = -25000L, unpaidCents = 19000L))
+        assertEquals(
+            "RM 190 in unpaid Grab payouts covers this",
+            unpaidPayoutReassurance(safeToSpendCents = -4500L, unpaidCents = 19000L),
+        )
+
+        val pace = DailyObligationPace(unpaidCents = 10000L, daysRemaining = 17, perDayCents = 600L, hasAnyMonthlyObligations = true)
+        val phoneBill = Bill(id = "b1", name = "Phone", amount = 5000L, category = "bills", dueDay = 16)
+        assertEquals(
+            "Phone due in 2d · RM 100 left · ~RM 6/day",
+            todayBillsStripText(pace, phoneBill, 2),
+        )
+        assertEquals(
+            "RM 100 left in bills · ~RM 6/day across 17d",
+            todayBillsStripText(pace, null, null),
+        )
+        assertEquals(
+            "All bills covered this month",
+            todayBillsStripText(DailyObligationPace(0L, 17, 0L, true), null, null),
+        )
+        assertEquals(
+            null,
+            todayBillsStripText(DailyObligationPace(0L, 17, 0L, false), null, null),
+        )
+    }
 }

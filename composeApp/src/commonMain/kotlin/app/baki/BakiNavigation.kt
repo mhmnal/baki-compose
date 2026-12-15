@@ -290,20 +290,22 @@ private fun LiquidGlassNavBar(
         } else {
             scheme.tertiaryContainer
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
-            val slotW = maxWidth / count
-            Box(
-                Modifier
-                    .offset(x = slotW * lensPos)
-                    .width(slotW)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        scaleX = lensStretchX
-                        scaleY = lensStretchY
-                    }
-                    .clip(CircleShape)
-                    .background(activePillBg),
-            )
+        if (selected in labels.indices) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(Space.xs)) {
+                val slotW = maxWidth / count
+                Box(
+                    Modifier
+                        .offset(x = slotW * lensPos)
+                        .width(slotW)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = lensStretchX
+                            scaleY = lensStretchY
+                        }
+                        .clip(CircleShape)
+                        .background(activePillBg),
+                )
+            }
         }
 
         // Fixed-slot tabs above the recessed keycap

@@ -231,7 +231,7 @@ private sealed interface PayoutsTarget {
 private fun AppContent(repo: BakiRepo) {
     // read the palette *inside* the theme provider, or every colour falls back to dark
     val scheme = MaterialTheme.colorScheme
-    var tab by remember { mutableStateOf(PhonePreview.initialTab) }
+    var tab by remember { mutableStateOf(PhonePreview.initialTab.coerceIn(0, 2)) }
     var adding by remember { mutableStateOf(0) }   // 0 none, 2 entry, 3 shift, 4 payout
     var endingShift by remember { mutableStateOf(false) }
     var addMenuOpen by remember { mutableStateOf(PhonePreview.menuOpen) }
@@ -300,15 +300,33 @@ private fun AppContent(repo: BakiRepo) {
         }
     }
 
-    var spendCatPreset by remember { mutableStateOf<String?>(null) }
+    var activityOpen by remember { mutableStateOf(PhonePreview.initialTab == 3) }
+    var activityFilter by remember { mutableStateOf(ActivityFilter.ALL) }
+    var activityCatPreset by remember { mutableStateOf<String?>(null) }
+    var activityAllTime by remember { mutableStateOf(false) }
     var moreInitialTab by remember { mutableStateOf<MoreTab?>(null) }
-    var settingsOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(PhonePreview.initialTab >= 4) }
+
+    fun openActivity(
+        filter: ActivityFilter = ActivityFilter.ALL,
+        cat: String? = null,
+        allTime: Boolean = false,
+    ) {
+        addMenuOpen = false
+        settingsOpen = false
+        activityFilter = filter
+        activityCatPreset = cat
+        activityAllTime = allTime
+        activityOpen = true
+    }
 
     // notification actions: "+ Payout" and "End shift" come back as intents
     val pendingAction = BakiIntents.pending
     LaunchedEffect(pendingAction) {
         when (pendingAction) {
             "start_shift" -> {
+                settingsOpen = false
+                activityOpen = false
                 tab = 0
                 day = todayIso()
                 if (repo.live == null && !repo.readOnly) {
@@ -319,6 +337,7 @@ private fun AppContent(repo: BakiRepo) {
             "payout" -> if (repo.live != null) adding = 4
             "qr" -> {
                 moreInitialTab = MoreTab.SHIFT
+                activityOpen = false
                 settingsOpen = true
             }
             "end" -> if (repo.live != null) { PlatformEffects.tapFeedback(); endingShift = true }
@@ -332,7 +351,7 @@ private fun AppContent(repo: BakiRepo) {
 
     var predictiveBackProgress by remember { mutableStateOf(0f) }
     PlatformPredictiveBackHandler(
-        enabled = addMenuOpen || adding != 0 || settingsOpen || tab != 0,
+        enabled = addMenuOpen || adding != 0 || settingsOpen || activityOpen || tab != 0,
         onProgress = { predictiveBackProgress = it },
         onCancel = { predictiveBackProgress = 0f },
         onBack = {
@@ -341,6 +360,7 @@ private fun AppContent(repo: BakiRepo) {
                 addMenuOpen -> addMenuOpen = false
                 adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null }
                 settingsOpen -> settingsOpen = false
+                activityOpen -> activityOpen = false
                 tab != 0 -> tab = 0
             }
         },
@@ -412,16 +432,27 @@ private fun AppContent(repo: BakiRepo) {
         ) {
             Header(
                 repo = repo,
+                activityOpen = activityOpen,
+                onToggleActivity = {
+                    PlatformEffects.haptic(Haptic.Tick)
+                    addMenuOpen = false
+                    if (activityOpen) {
+                        activityOpen = false
+                    } else {
+                        openActivity(ActivityFilter.ALL)
+                    }
+                },
                 settingsOpen = settingsOpen,
                 onToggleSettings = {
                     PlatformEffects.haptic(Haptic.Tick)
                     addMenuOpen = false
+                    activityOpen = false
                     settingsOpen = !settingsOpen
                 },
             )
             StoreHealth.recoveryWarning?.let { RecoveryBanner(it) }
             if (repo.store.entries.isEmpty() && repo.store.shifts.isEmpty() && repo.status == "offline") {
-                FirstRunCard(onOpenMore = { settingsOpen = true })
+                FirstRunCard(onOpenMore = { activityOpen = false; settingsOpen = true })
             }
             val reduceMotion = LocalReducedMotion.current
             val motion = MaterialTheme.motionScheme
@@ -434,7 +465,11 @@ private fun AppContent(repo: BakiRepo) {
             ) {
             SharedTransitionLayout {
             AnimatedContent(
-                targetState = if (settingsOpen) 5 else tab,
+                targetState = when {
+                    settingsOpen -> 4
+                    activityOpen -> 3
+                    else -> tab
+                },
                 transitionSpec = {
                     if (reduceMotion) {
                         androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
@@ -507,35 +542,58 @@ private fun AppContent(repo: BakiRepo) {
                         presetNote = null
                         adding = 2
                     },
-                    onSeeAll = { tab = 1 },
-                    onOpenPlan = { settingsOpen = false; tab = 4 },
+                    onSeeAll = { openActivity(ActivityFilter.ALL) },
+                    onOpenPlan = { settingsOpen = false; activityOpen = false; tab = 2 },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
-                1 -> SpendingScreen(
+                1 -> SummaryScreen(
+                    repo = repo,
+                    store = repo.store,
+                    month = month,
+                    onMonth = { month = it },
+                    onOpenDay = { picked ->
+                        day = picked
+                        tab = 0
+                    },
+                    onOpenCategory = { cat ->
+                        openActivity(ActivityFilter.SPEND, cat = cat)
+                    },
+                    onOpenVehicle = {
+                        moreInitialTab = MoreTab.SHIFT
+                        activityOpen = false
+                        settingsOpen = true
+                    },
+                    bottomInset = measuredNavHeight + 24.dp,
+                )
+                2 -> PlanScreen(
+                    repo = repo,
+                    store = repo.store,
+                    month = month,
+                    onOpenCategory = { cat ->
+                        openActivity(ActivityFilter.SPEND, cat = cat)
+                    },
+                    onOpenUnpaidShifts = {
+                        openActivity(ActivityFilter.SHIFTS, allTime = true)
+                    },
+                    onManageBills = {
+                        moreInitialTab = MoreTab.MONEY
+                        activityOpen = false
+                        settingsOpen = true
+                    },
+                    onEditCaps = { adding = 5 },
+                    bottomInset = measuredNavHeight + 24.dp,
+                )
+                3 -> ActivityScreen(
                     repo = repo,
                     month = month,
-                    initialCat = spendCatPreset,
-                    onConsumedInitialCat = { spendCatPreset = null },
+                    initialFilter = activityFilter,
+                    initialCat = activityCatPreset,
+                    initialAllTime = activityAllTime,
+                    onConsumedPresets = { activityCatPreset = null },
                     onMonth = { month = it },
-                    onEditEntry = { editingEntry = it; entryType = it.type; adding = 2 },
-                    onRepeatEntry = { entry ->
-                        editingEntry = null
-                        entryType = entry.type
-                        presetCat = entry.cat
-                        presetAmount = "%.2f".format(entry.amount / 100.0)
-                        presetNote = entry.note
-                        adding = 2
-                    },
-                    onDeleteEntry = { entry -> deleteEntryWithUndo(entry) },
-                    bottomInset = measuredNavHeight + 24.dp,
-                )
-                2 -> ShiftsScreen(
-                    repo = repo,
                     onAddShift = { editingShift = null; adding = 3 },
                     onEditShift = { editingShift = it; adding = 3 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
-                    onOpenVehicle = { moreInitialTab = MoreTab.SHIFT; settingsOpen = true },
-                    bottomInset = measuredNavHeight + 24.dp,
                     onDeleteShift = { shift ->
                         scope.launch {
                             val savedRoute = repo.deleteShift(shift.id)
@@ -548,35 +606,17 @@ private fun AppContent(repo: BakiRepo) {
                             }
                         }
                     },
-                )
-                3 -> SummaryScreen(
-                    repo = repo,
-                    store = repo.store,
-                    month = month,
-                    onMonth = { month = it },
-                    onOpenDay = { picked ->
-                        day = picked
-                        tab = 0
+                    onEditEntry = { editingEntry = it; entryType = it.type; adding = 2 },
+                    onRepeatEntry = { entry ->
+                        editingEntry = null
+                        entryType = entry.type
+                        presetCat = entry.cat
+                        presetAmount = "%.2f".format(entry.amount / 100.0)
+                        presetNote = entry.note
+                        adding = 2
                     },
-                    onOpenCategory = { cat ->
-                        spendCatPreset = cat
-                        tab = 1
-                    },
-                    bottomInset = measuredNavHeight + 24.dp,
-                )
-                4 -> PlanScreen(
-                    repo = repo,
-                    store = repo.store,
-                    month = month,
-                    onOpenCategory = { cat ->
-                        spendCatPreset = cat
-                        tab = 1
-                    },
-                    onManageBills = {
-                        moreInitialTab = MoreTab.MONEY
-                        settingsOpen = true
-                    },
-                    onEditCaps = { adding = 5 },
+                    onDeleteEntry = { entry -> deleteEntryWithUndo(entry) },
+                    onClose = { activityOpen = false },
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 else -> MoreScreen(
@@ -585,7 +625,7 @@ private fun AppContent(repo: BakiRepo) {
                     onConsumedInitialTab = { moreInitialTab = null },
                     snackbar = snackbar,
                     bottomInset = measuredNavHeight + 24.dp,
-                    onOpenWeek = { tab = 3 },
+                    onOpenWeek = { settingsOpen = false; activityOpen = false; tab = 1 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
                     onEditBudgets = { editingBudgets = true; adding = 5 },
                     onAddService = {
@@ -609,13 +649,13 @@ private fun AppContent(repo: BakiRepo) {
     // Adaptive navigation: floating rail on tablets, custom dock on phones.
     if (wide && !sheetOpen) {
         BakiWideNavigation(
-            labels = listOf("Today", "Spending", "Shifts", "Summary", "Plan"),
-            icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
-            selected = if (settingsOpen) -1 else tab,
+            labels = listOf("Today", "Stats", "Plan"),
+            icons = listOf(BakiIcons.Today, BakiIcons.Insights, BakiIcons.Wallet),
+            selected = if (settingsOpen || activityOpen) -1 else tab,
             expanded = wideRailExpanded,
             onToggle = { wideRailExpanded = !wideRailExpanded },
-            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; tab = i },
-            showAdd = tab == 0 && !repo.readOnly && repo.live == null,
+            onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; activityOpen = false; tab = i },
+            showAdd = tab == 0 && !settingsOpen && !activityOpen && !repo.readOnly && repo.live == null,
             onAdd = { editingEntry = null; entryType = "expense"; presetCat = null; adding = 2 },
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -648,11 +688,7 @@ private fun AppContent(repo: BakiRepo) {
     val stackFab = LocalDensity.current.fontScale >= 1.3f
     if (!wide && !sheetOpen) {
         val showFab = !repo.readOnly && repo.live == null
-        val fabLabel = when (tab) {
-            1 -> "Expense"
-            2 -> "Shift"
-            else -> "Log"
-        }
+        val fabLabel = "Log"
         if (!stackFab) {
             Row(
                 modifier = Modifier
@@ -666,10 +702,10 @@ private fun AppContent(repo: BakiRepo) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BakiBottomNavigation(
-                    labels = listOf("Today", "Spend", "Shifts", "Stats", "Plan"),
-                    icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
-                    selected = if (settingsOpen) -1 else tab,
-                    onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; tab = i },
+                    labels = listOf("Today", "Stats", "Plan"),
+                    icons = listOf(BakiIcons.Today, BakiIcons.Insights, BakiIcons.Wallet),
+                    selected = if (settingsOpen || activityOpen) -1 else tab,
+                    onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; activityOpen = false; tab = i },
                     action = null,
                     compactDock = true,
                     backdrop = navBackdrop,
@@ -687,10 +723,10 @@ private fun AppContent(repo: BakiRepo) {
             }
         } else {
             BakiBottomNavigation(
-                labels = listOf("Today", "Spend", "Shifts", "Stats", "Plan"),
-                icons = listOf(BakiIcons.Today, BakiIcons.Receipt, BakiIcons.Car, BakiIcons.Insights, BakiIcons.Wallet),
-                selected = if (settingsOpen) -1 else tab,
-                onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; tab = i },
+                labels = listOf("Today", "Stats", "Plan"),
+                icons = listOf(BakiIcons.Today, BakiIcons.Insights, BakiIcons.Wallet),
+                selected = if (settingsOpen || activityOpen) -1 else tab,
+                onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; activityOpen = false; tab = i },
                 action = null,
                 backdrop = navBackdrop,
                 modifier = Modifier
@@ -1132,6 +1168,8 @@ private fun FirstRunCard(onOpenMore: () -> Unit) {
 @Composable
 fun Header(
     repo: BakiRepo,
+    activityOpen: Boolean = false,
+    onToggleActivity: () -> Unit = {},
     settingsOpen: Boolean = false,
     onToggleSettings: () -> Unit = {},
 ) {
@@ -1192,6 +1230,29 @@ fun Header(
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     )
                 }
+            }
+        }
+        Spacer(Modifier.width(Space.xs))
+        Surface(
+            onClick = onToggleActivity,
+            shape = CircleShape,
+            color = if (activityOpen) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (activityOpen) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("header-activity")
+                .semantics {
+                    role = Role.Button
+                    selected = activityOpen
+                    contentDescription = if (activityOpen) "Close activity" else "Activity"
+                },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (activityOpen) BakiIcons.Close else BakiIcons.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(IconSize.row),
+                )
             }
         }
         Spacer(Modifier.width(Space.xs))
