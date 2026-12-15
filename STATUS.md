@@ -1,6 +1,28 @@
 # Baki — current status
 
+## Release — 0.133.0 (2026-12-15)
+
+| | |
+|---|---|
+| Version | **0.133.0** |
+| versionCode | **359** |
+| APK | `dist/baki-compose-0.133.0.apk` · R8 · **8,141,034 bytes** |
+| SHA-256 | `09e3c02ca5d5d72a4ebbaa278147c1ca6ec80b4d27e8f30bf58143674c04c9f6` |
+| Tests | **299 tests, 0 failures** |
+| Phone | **0.133.0 R8 installed on Nothing Phone 3a** (code 359); Pixel not connected |
+| Desktop | **0.133.0 installed** |
+| Design | Emotional IA: 3-tab nav, unified Activity, quiet Today |
+
+### Changed
+
+- Three-tab navigation.
+- Unified Activity overlay.
+- Stats monthly net and Plan cash truth.
+- Quieter Today surface.
+- Includes all 0.132 reserves and hero-settle work.
+
 ## Release — 0.132.0 (2026-12-15)
+
 
 | | |
 |---|---|
