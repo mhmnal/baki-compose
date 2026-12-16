@@ -252,7 +252,7 @@ fun PlanScreen(
                                 )
                             },
                             confirmButton = {
-                                Button(onClick = {
+                                androidx.compose.material3.Button(onClick = {
                                     confirmBatchClear = false
                                     scope.launch { repo.markAllUnpaidShiftsCleared() }
                                 }) { Text("Mark all paid") }

@@ -170,8 +170,9 @@ fun ShiftDebriefSheet(
                 if (coverCents > 0L) {
                     DebriefLine("Grab cover", "−RM ${rm(coverCents)}", scheme.onSurfaceVariant)
                 }
-                if (metrics.extra > 0.0) {
-                    DebriefLine("Tolls / extra", "−RM ${rm((metrics.extra * 100.0).roundToLong())}", scheme.onSurfaceVariant)
+                val extraCents = if (shift.reimbursedTolls) 0L else shift.extra
+                if (extraCents > 0L) {
+                    DebriefLine("Tolls / extra", "−RM ${rm(extraCents)}", scheme.onSurfaceVariant)
                 }
                 HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
                 DebriefLine("True net", "RM ${rm(netCents)}", if (netCents < 0L) scheme.error else scheme.tertiary, bold = true)

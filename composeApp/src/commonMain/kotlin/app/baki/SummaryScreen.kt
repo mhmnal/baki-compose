@@ -267,6 +267,11 @@ fun SummaryScreen(
             }
         }
         item {
+            InstrumentPlate("Calendar", monthLabel(month)) {
+                CalendarHeat(store, month, compact = true, onOpenDay = onOpenDay)
+            }
+        }
+        item {
             val rhythm = remember(store) { computeDriverRhythm(store) }
             if (rhythm.sampleShifts > 0) {
                 InstrumentPlate(
@@ -275,11 +280,6 @@ fun SummaryScreen(
                 ) {
                     DriverRhythmCardBody(rhythm = rhythm, targetRate = store.settings.profit.targetRate)
                 }
-            }
-        }
-        item {
-            InstrumentPlate("Calendar", monthLabel(month)) {
-                CalendarHeat(store, month, compact = true, onOpenDay = onOpenDay)
             }
         }
         item {

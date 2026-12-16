@@ -259,7 +259,7 @@ fun LiveCard(
                     Column(
                         horizontalAlignment = Alignment.End,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable {
                                 PlatformEffects.haptic(Haptic.Tick)
                                 editingStart = true
