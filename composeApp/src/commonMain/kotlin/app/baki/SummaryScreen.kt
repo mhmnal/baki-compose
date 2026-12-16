@@ -288,6 +288,9 @@ fun SummaryScreen(
             }
         }
         item {
+            ThirtyDayRoutesCard(store = store)
+        }
+        item {
             val nearestTracker = remember(store.settings.vehicleTrackers, svc.latestOdo) {
                 nearestVehicleTrackerSummary(store.settings.vehicleTrackers, svc.latestOdo)
             }

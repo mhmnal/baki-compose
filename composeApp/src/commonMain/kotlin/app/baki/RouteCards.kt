@@ -181,9 +181,151 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
             modifier = Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 0.dp),
             showAttribution = true,
         )
+        val combinedMotion = remember(routes, live?.pauses) {
+            val stats = routes.mapNotNull { mr ->
+                val pauses = if (live != null && mr.route.shiftId == live.id) live.pauses else emptyList()
+                analyzeRouteMotion(mr.route, pauses)
+            }
+            if (stats.isEmpty()) null else {
+                val mMs = stats.sumOf { it.movingMs }
+                val wMs = stats.sumOf { it.waitingMs }
+                val totalMs = (mMs + wMs).coerceAtLeast(1L)
+                val distKm = stats.sumOf { it.distanceKm }
+                val avgKmh = if (mMs > 0L) distKm / (mMs / 3_600_000.0) else 0.0
+                RouteMotionStats(
+                    movingMs = mMs,
+                    waitingMs = wMs,
+                    movingPct = ((mMs * 100.0) / totalMs).toInt().coerceIn(0, 100),
+                    avgMovingKmh = avgKmh,
+                    distanceKm = distKm,
+                )
+            }
+        }
+        if (combinedMotion != null) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s)) {
+                MotionBreakdownBar(stats = combinedMotion)
+            }
+        }
     }
 
     if (expanded) {
         DayMapFullScreen(date = day, routes = routes) { expanded = false }
+    }
+}
+
+/**
+ * 30-day multi-shift trail overlay card for Stats, color-graded by each shift's true net RM/hr
+ * relative to the driver's target hourly floor. Stays hidden when no recent GPS traces exist.
+ */
+@Composable
+fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val today = remember { todayIso() }
+    val lowColor = scheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val midColor = scheme.primary.copy(alpha = 0.72f)
+    val highColor = scheme.tertiary
+    var overlay by remember { mutableStateOf<OverlaySummary?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(store.shifts.size, today) {
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val cutoff = addDays(today, -30)
+            val map = LinkedHashMap<String, ShiftRoute>()
+            store.shifts
+                .filter { it.date >= cutoff && it.date <= today }
+                .takeLast(30)
+                .forEach { sh ->
+                    RouteStore.route(sh.id)?.takeIf { it.points.size >= 2 }?.let { map[sh.id] = it }
+                }
+            buildThirtyDayOverlay(
+                store = store,
+                routesByShiftId = map,
+                today = today,
+                lowColor = lowColor,
+                midColor = midColor,
+                highColor = highColor,
+            )
+        }
+        overlay = loaded
+    }
+
+    val summary = overlay ?: return
+    if (summary.routes.isEmpty()) return
+
+    val target = store.settings.profit.targetRate
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(scheme.surfaceContainerLow)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.extraLarge),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Last 30 days routes",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    buildString {
+                        append(if (summary.shiftCount == 1) "1 shift" else "${summary.shiftCount} shifts")
+                        append(" · %.0f km".format(summary.totalKm))
+                        summary.avgMovingPct?.let { append(" · $it% moving") }
+                    },
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .heightIn(min = Control.primary)
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clickable { expanded = true }
+                    .padding(horizontal = Space.m),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Open",
+                    color = scheme.primary,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
+            }
+        }
+        RouteMap(
+            routes = summary.routes,
+            modifier = Modifier.fillMaxWidth().height(168.dp),
+            showAttribution = true,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OverlayLegendDot(highColor, "≥ RM ${"%.0f".format(target * 1.25)}/hr")
+            OverlayLegendDot(midColor, "≥ RM ${"%.0f".format(target)}/hr")
+            OverlayLegendDot(lowColor, "Below floor")
+        }
+    }
+
+    if (expanded) {
+        DayMapFullScreen(date = "Last 30 days", routes = summary.routes) { expanded = false }
+    }
+}
+
+@Composable
+private fun OverlayLegendDot(color: Color, label: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Text(
+            label,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+        )
     }
 }
