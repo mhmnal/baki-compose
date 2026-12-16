@@ -92,6 +92,13 @@ user can switch it on or off.
     (`./scripts/release-and-publish.sh`), phone and desktop installs, release pushes,
     updating `STATUS.md` / `AGENTS.md` / `DESIGN_LAW.md` / `HANDOFF.md`, and stopping
     Gradle daemons (`./gradlew --stop`).
+  - Standing release command: when the user says `ship` (or `ship patch`,
+    `ship minor`, `ship major`, or `ship X.Y.Z`), run `./scripts/ship.sh [mode]`.
+    That single word is explicit authorization for the full release pipeline:
+    gate, merge into master/handoff, bump, R8, sign, publish, install connected
+    phones and desktop, update release docs, and push. Do not ask for confirmation
+    for those steps. Default is a minor bump. Stop and report on gate, build,
+    merge or signature failure.
   - May diagnose, revert, or make a minimal release-blocking fix **from an existing
     Neon handoff**, but must not originate a new feature, screen or visual redesign
     unless the Gemini quota override is active.
