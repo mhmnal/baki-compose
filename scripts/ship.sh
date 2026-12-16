@@ -56,7 +56,7 @@ PY
 NEW_CODE=$((PREV_CODE + 1))
 COMMITS_FILE="$(mktemp /tmp/baki-ship-commits.XXXXXX)"
 trap 'rm -f "$COMMITS_FILE"' EXIT
-git log --reverse --format='%s' master..HEAD > "$COMMITS_FILE"
+git log --reverse --format='%s' master..HEAD | grep -Ev '^(Merge branch|Add one-word ship release pipeline|test\()' > "$COMMITS_FILE" || true
 
 if [ "$DRY" = 1 ]; then
   echo "==> DRY RUN"
@@ -145,7 +145,12 @@ if [ "${#DEVICES[@]}" -gt 0 ]; then
   installed=()
   failed=()
   for serial in "${DEVICES[@]}"; do
-    model="$("$ADB" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || echo "$serial")"
+    device="$("$ADB" -s "$serial" shell getprop ro.product.device 2>/dev/null | tr -d '\r' || true)"
+    case "$device" in
+      Asteroids) model="Nothing Phone 3a" ;;
+      akita) model="Pixel 8a" ;;
+      *) model="$("$ADB" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r' || echo "$serial")" ;;
+    esac
     if "$ADB" -s "$serial" install -r "$APK" >/tmp/baki-ship-install-$serial.log 2>&1; then
       installed+=("$model")
     else

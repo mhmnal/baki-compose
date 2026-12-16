@@ -9,7 +9,7 @@ Version       0.136.0
 Code          362
 Tests         313 green
 R8 APK        dist/baki-compose-0.136.0.apk (8189513 bytes, signed, published on /dl)
-Phone         0.136.0 R8 installed on A059
+Phone         0.136.0 R8 installed on Nothing Phone 3a
 Desktop       0.136.0 installed
 ```
 
