@@ -9,6 +9,7 @@ data class QuickAddRequest(
     val type: String = "expense",
     val category: String? = null,
     val source: String = "shortcut",
+    val initialOdoKm: Int? = null,
 )
 
 object QuickCaptureRequest {

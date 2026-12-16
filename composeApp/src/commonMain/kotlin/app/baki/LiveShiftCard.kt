@@ -132,6 +132,7 @@ fun LiveCard(
     val scheme = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(nowMillis()) }
     var ending by remember { mutableStateOf(false) }
+    var editingStart by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val largeText = LocalDensity.current.fontScale >= 1.6f
 
@@ -255,7 +256,16 @@ fun LiveCard(
 
                     Spacer(Modifier.weight(1f))
 
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                editingStart = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
                         Text(
                             liveClock(worked),
                             color = cockpitInk,
@@ -265,7 +275,7 @@ fun LiveCard(
                             ),
                         )
                         Text(
-                            "since ${startClock(live.start)}",
+                            "since ${startClock(live.start)} · edit",
                             color = inkMuted,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -488,6 +498,23 @@ fun LiveCard(
         }
     }
     }
+    if (editingStart) {
+        AdjustLiveStartDialog(
+            currentStartMs = live.start,
+            defaultSyncCover = repo.store.settings.coverAnchorMs == null,
+            onDismiss = { editingStart = false },
+            onSave = { newStartMs, syncCover ->
+                editingStart = false
+                scope.launch {
+                    repo.adjustLiveStart(newStartMs, syncCoverAnchor = syncCover)
+                    ActionFeedback.show(
+                        if (syncCover) "Start & 24h Cover set to ${startClock(newStartMs)}"
+                        else "Shift start set to ${startClock(newStartMs)}",
+                    )
+                }
+            },
+        )
+    }
 }
 
 private class LiveRoadMotion {
@@ -614,6 +641,84 @@ private fun LiveRoadTrack(
             center = Offset(leadX, cy),
         )
     }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AdjustLiveStartDialog(
+    currentStartMs: Long,
+    defaultSyncCover: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Long, Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val now = remember { nowMillis() }
+    var clockText by remember(currentStartMs) { mutableStateOf(startClock(currentStartMs)) }
+    var syncCover by remember { mutableStateOf(defaultSyncCover) }
+
+    BakiAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Adjust shift start") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(
+                    "Started late in Baki? Nudge the start time back so your worked hours and hourly rate stay accurate.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    listOf(
+                        "−15m" to 15L,
+                        "−30m" to 30L,
+                        "−45m" to 45L,
+                        "−1h" to 60L,
+                    ).forEach { (label, mins) ->
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                onSave(currentStartMs - mins * 60_000L, syncCover)
+                            },
+                            contentPadding = PaddingValues(horizontal = Space.m, vertical = Space.xs),
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = clockText,
+                    onValueChange = { clockText = it.take(5) },
+                    label = { Text("Or exact start time (HH:mm)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { syncCover = !syncCover }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Also anchor 24h Grab Cover here", color = scheme.onSurface, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+                        Text("Matches when Grab Driver deducted daily insurance", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = syncCover, onCheckedChange = { syncCover = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val resolved = resolveCoverAnchorMs(clockText, now) ?: return@TextButton
+                    PlatformEffects.haptic(Haptic.Confirm)
+                    onSave(resolved, syncCover)
+                },
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable

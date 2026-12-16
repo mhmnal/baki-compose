@@ -1,0 +1,291 @@
+package app.baki
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToLong
+
+/**
+ * Post-shift debrief receipt shown immediately after ending a live shift:
+ * true net profit, real RM/hr vs target floor, RM/km, GPS moving/waiting breakdown,
+ * and a 1-tap shortcut to log fuel before heading home.
+ */
+@Composable
+fun ShiftDebriefSheet(
+    store: Store,
+    shift: Shift,
+    onLogFuel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val metrics = remember(store, shift) { operatingMetrics(store, shift) }
+    val targetRate = store.settings.profit.targetRate
+    val netCents = (metrics.net * 100.0).roundToLong()
+    val grossCents = (metrics.gross * 100.0).roundToLong()
+    val fuelCents = (metrics.fuel * 100.0).roundToLong()
+    val wearCents = (metrics.wear * 100.0).roundToLong()
+    val coverCents = (metrics.grabFee * 100.0).roundToLong()
+    val rate = metrics.netHr ?: 0.0
+    val beatFloor = rate >= targetRate
+    val rmPerKm = if (metrics.km > 0.1) metrics.net / metrics.km else null
+
+    var motion by remember(shift.id) { mutableStateOf<RouteMotionStats?>(null) }
+    LaunchedEffect(shift.id) {
+        motion = withContext(Dispatchers.Default) {
+            RouteStore.route(shift.id)?.let { analyzeRouteMotion(it) }
+        }
+    }
+
+    BakiSheet(
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                FilledTonalButton(
+                    onClick = onLogFuel,
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Text("Log fuel", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onDismiss,
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = scheme.primary,
+                        contentColor = scheme.onPrimary,
+                    ),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Text("Done", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+    ) {
+        Text(
+            "SHIFT DEBRIEF · ${prettyDate(shift.date).uppercase()}",
+            color = scheme.primary,
+            fontFamily = LocalBakiMono.current,
+            letterSpacing = 1.1.sp,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            "RM ${rm(netCents)}",
+            color = if (netCents < 0L) scheme.error else scheme.onSurface,
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontWeight = FontWeight.Black,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+        Text(
+            if (beatFloor) "True net profit · beat RM ${"%.0f".format(targetRate)}/hr floor"
+            else "True net profit · below RM ${"%.0f".format(targetRate)}/hr floor",
+            color = if (beatFloor) scheme.tertiary else scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        )
+
+        Spacer(Modifier.height(Space.m))
+
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = scheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                DebriefStat(
+                    label = "RATE",
+                    value = "RM ${"%.1f".format(rate)}/hr",
+                    accent = if (beatFloor) scheme.tertiary else scheme.secondary,
+                )
+                DebriefStat(
+                    label = "PER KM",
+                    value = rmPerKm?.let { "RM ${"%.2f".format(it)}" } ?: "—",
+                    accent = scheme.onSurface,
+                )
+                DebriefStat(
+                    label = "WORKED",
+                    value = "${"%.1f".format(metrics.hrs)} hr",
+                    accent = scheme.onSurface,
+                )
+                DebriefStat(
+                    label = "DISTANCE",
+                    value = if (metrics.km > 0.1) "${"%.1f".format(metrics.km)} km" else "—",
+                    accent = scheme.onSurface,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(Space.s))
+
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = scheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                DebriefLine("Gross fares & incentives", "RM ${rm(grossCents)}", scheme.onSurface)
+                DebriefLine("Est. fuel", "−RM ${rm(fuelCents)}", scheme.onSurfaceVariant)
+                DebriefLine("Car wear", "−RM ${rm(wearCents)}", scheme.onSurfaceVariant)
+                if (coverCents > 0L) {
+                    DebriefLine("Grab cover", "−RM ${rm(coverCents)}", scheme.onSurfaceVariant)
+                }
+                if (metrics.extra > 0.0) {
+                    DebriefLine("Tolls / extra", "−RM ${rm((metrics.extra * 100.0).roundToLong())}", scheme.onSurfaceVariant)
+                }
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                DebriefLine("True net", "RM ${rm(netCents)}", if (netCents < 0L) scheme.error else scheme.tertiary, bold = true)
+            }
+        }
+
+        motion?.let { stats ->
+            Spacer(Modifier.height(Space.s))
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = scheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m)) {
+                    Text(
+                        "ROAD TIME",
+                        color = scheme.onSurfaceVariant,
+                        fontFamily = LocalBakiMono.current,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Spacer(Modifier.height(Space.xs))
+                    MotionBreakdownBar(stats = stats)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebriefStat(label: String, value: String, accent: androidx.compose.ui.graphics.Color) {
+    val scheme = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            label,
+            color = scheme.onSurfaceVariant,
+            fontFamily = LocalBakiMono.current,
+            style = MaterialTheme.typography.labelSmall,
+        )
+        Text(
+            value,
+            color = accent,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+    }
+}
+
+@Composable
+private fun DebriefLine(
+    label: String,
+    value: String,
+    valueColor: androidx.compose.ui.graphics.Color,
+    bold: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            color = if (bold) scheme.onSurface else scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            color = valueColor,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+    }
+}
+
+/** Compact 2-segment moving vs waiting bar reused in ShiftDebriefSheet and RouteCards. */
+@Composable
+fun MotionBreakdownBar(stats: RouteMotionStats, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val movingFrac = (stats.movingPct / 100f).coerceIn(0.05f, 0.95f)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Row(
+            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))
+                .background(scheme.surfaceContainerHighest),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Box(
+                Modifier.weight(movingFrac).height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(scheme.tertiary),
+            )
+            Box(
+                Modifier.weight(1f - movingFrac).height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(scheme.outlineVariant.copy(alpha = 0.7f)),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${stats.movingPct}% moving · ${stats.waitingPct}% waiting",
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            if (stats.avgMovingKmh >= 1.0) {
+                Text(
+                    "avg ${"%.0f".format(stats.avgMovingKmh)} km/h",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+        }
+    }
+}

@@ -914,6 +914,40 @@ class BakiRepo(
         live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
     }
 
+    /** Immediately reloads live.json after an out-of-UI mutation (notification inline fare / widget). */
+    fun refreshLiveFromDisk() {
+        val disk = loadLive()
+        if (disk != live) live = disk
+    }
+
+    /**
+     * Back-dates or adjusts the start timestamp of an in-progress live shift (e.g. driver went online
+     * in Grab before opening Baki). Optionally anchors the 24h Grab Cover clock to the same moment.
+     */
+    suspend fun adjustLiveStart(
+        newStartMs: Long,
+        syncCoverAnchor: Boolean = false,
+        now: Long = clockMs(),
+    ): Boolean {
+        val current = live ?: return false
+        val earliest = now - 16L * 3_600_000L
+        val clamped = newStartMs.coerceIn(earliest, now)
+        val adjustedPauses = current.pauses.mapNotNull { p ->
+            val from = max(p.from, clamped)
+            val to = p.to
+            if (to != null && to <= from) null else p.copy(from = from)
+        }
+        val updated = current.copy(start = clamped, pauses = adjustedPauses)
+        live = updated
+        saveLive(updated)
+        PlatformEffects.liveChanged(updated.start, liveTotalCents(updated))
+        PlatformEffects.dataChanged()
+        if (syncCoverAnchor) {
+            setCoverAnchor(clamped)
+        }
+        return true
+    }
+
     private var lastCoverCheck = 0L
 
     /**
@@ -1072,8 +1106,8 @@ class BakiRepo(
         reimbursedTolls: Boolean = false,
         note: String = "",
         odoEnd: Double? = null,
-    ) {
-        val finishedShiftId: String? = mutex.withLock {
+    ): Shift? {
+        val finishedShift: Shift? = mutex.withLock {
             if (blocked()) return@withLock null
             val current = live ?: return@withLock null
             val total = overrideGrossCents ?: liveTotalCents(current)
@@ -1122,12 +1156,13 @@ class BakiRepo(
             saveLive(null)
             PlatformEffects.liveChanged(null, 0)
             PlatformEffects.haptic(Haptic.Confirm)
-            shiftId
+            store.shifts.firstOrNull { it.id == shiftId } ?: shift
         }
-        if (finishedShiftId != null) {
+        if (finishedShift != null) {
             pushWithTombs(emptyList())
             runCatching { pushRoutes() }
         }
+        return finishedShift
     }
 
     fun discardLive() {

@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput as CompatRemoteInput
 import androidx.core.content.ContextCompat
 
 /**
@@ -97,6 +99,15 @@ class LiveShiftService : Service() {
         }
     }
 
+    private fun inlinePayoutPendingIntent(): PendingIntent {
+        val i = Intent(this, WidgetActions::class.java).apply {
+            action = WidgetActions.ACTION_ADD_PAYOUT
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        return PendingIntent.getBroadcast(this, WidgetActions.ACTION_ADD_PAYOUT.hashCode(), i, flags)
+    }
+
     private fun action(action: String): PendingIntent {
         val i = Intent(this, MainActivity::class.java).apply {
             this.action = action
@@ -152,13 +163,31 @@ class LiveShiftService : Service() {
                     .setContentIntent(open)
                     .setColor(getColor(android.R.color.system_accent1_400))
                     .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-                    .addAction(Notification.Action.Builder(null, "+ Payout", action("payout")).build())
+                    .addAction(
+                        Notification.Action.Builder(null, "+ Fare", inlinePayoutPendingIntent())
+                            .addRemoteInput(
+                                RemoteInput.Builder(WidgetActions.KEY_PAYOUT_AMOUNT)
+                                    .setLabel("Fare RM (e.g. 18.50)")
+                                    .build(),
+                            )
+                            .setAllowGeneratedReplies(false)
+                            .build(),
+                    )
                     .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", action("pause")).build())
                     .addAction(Notification.Action.Builder(null, "+ Expense", action("quick_add")).build())
                 b.build()
             }.getOrNull()
             if (promoted != null) return promoted
         }
+
+        val compatInlineFare = NotificationCompat.Action.Builder(0, "+ Fare", inlinePayoutPendingIntent())
+            .addRemoteInput(
+                CompatRemoteInput.Builder(WidgetActions.KEY_PAYOUT_AMOUNT)
+                    .setLabel("Fare RM (e.g. 18.50)")
+                    .build(),
+            )
+            .setAllowGeneratedReplies(false)
+            .build()
 
         val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_widget_play)
@@ -174,7 +203,7 @@ class LiveShiftService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
             // Android renders at most 3 actions; tapping the notification opens the live card / wrap-up.
-            .addAction(0, "+ Payout", action("payout"))
+            .addAction(compatInlineFare)
             .addAction(0, if (paused) "Resume" else "Pause", action("pause"))
             .addAction(0, "+ Expense", action("quick_add"))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

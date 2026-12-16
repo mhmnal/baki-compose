@@ -295,6 +295,7 @@ private fun AppContent(repo: BakiRepo) {
     var tab by remember { mutableStateOf(PhonePreview.initialTab.coerceIn(0, 2)) }
     var adding by remember { mutableStateOf(0) }   // 0 none, 2 entry, 3 shift, 4 payout
     var endingShift by remember { mutableStateOf(false) }
+    var debriefShift by remember { mutableStateOf<Shift?>(null) }
     var addMenuOpen by remember { mutableStateOf(PhonePreview.menuOpen) }
     var day by remember { mutableStateOf(todayIso()) }
     var month by remember { mutableStateOf(todayIso().take(7)) }
@@ -895,7 +896,7 @@ private fun AppContent(repo: BakiRepo) {
                 onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd, splitGoals ->
                     endingShift = false
                     scope.launch {
-                        repo.endLive(
+                        val savedShift = repo.endLive(
                             overrideGrossCents = gross,
                             incentiveCents = inc,
                             extraCents = extra,
@@ -910,6 +911,7 @@ private fun AppContent(repo: BakiRepo) {
                         } else {
                             ActionFeedback.show("Shift saved")
                         }
+                        if (savedShift != null) debriefShift = savedShift
                     }
                 },
                 onDiscard = {
@@ -921,6 +923,26 @@ private fun AppContent(repo: BakiRepo) {
         } else {
             LaunchedEffect(Unit) { endingShift = false }
         }
+    }
+
+    debriefShift?.let { finished ->
+        ShiftDebriefSheet(
+            store = repo.store,
+            shift = finished,
+            onLogFuel = {
+                val odo = finished.odoEnd?.toInt()?.takeIf { it > 0 }
+                debriefShift = null
+                QuickCaptureRequest.open(
+                    QuickAddRequest(
+                        type = "expense",
+                        category = "fuel",
+                        source = "debrief",
+                        initialOdoKm = odo,
+                    ),
+                )
+            },
+            onDismiss = { debriefShift = null },
+        )
     }
 
     payoutsTarget?.let { target ->
