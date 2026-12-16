@@ -126,6 +126,15 @@ class MainActivity : ComponentActivity() {
     /** Notification actions arrive as "payout" / "end"; the UI picks them up. */
     private fun drainIntent(intent: Intent?) {
         // A shortcut or notification can open the one capture path without navigating the app first.
+        if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme.equals("baki", ignoreCase = true)) {
+            val payload = parsePairingUri(intent.data.toString())
+            if (payload != null) {
+                PendingPairing.deliver(payload)
+            } else {
+                PlatformEffects.notice("That pairing QR could not be read")
+            }
+            return
+        }
         if (intent?.action == ACTION_QUICK_ADD) {
             QuickCaptureRequest.open(
                 QuickAddRequest(

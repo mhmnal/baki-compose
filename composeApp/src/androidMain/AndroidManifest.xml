@@ -42,6 +42,13 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
+            <!-- 1-scan Desktop-to-Phone sync pairing via native camera / QR scanner -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="baki" android:host="pair" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".QrActivity"

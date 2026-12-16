@@ -1933,4 +1933,29 @@ class BakiRepo(
         startSyncLoops()
         scope.launch { runCatching { sync() } }
     }
+
+    /** Applies a confirmed Desktop-to-Phone pairing bundle (URL + token + optional route key). */
+    fun applyPairing(payload: PairingPayload) {
+        val cleanUrl = payload.serverUrl.trim().trimEnd('/')
+        if (cleanUrl.isEmpty()) return
+        val nextRouteSecret = if (payload.routeSecret.isNotBlank()) payload.routeSecret.trim() else config.routeSecret
+        val nextSyncRoutes = if (payload.routeSecret.isNotBlank()) payload.syncRoutes else config.syncRoutes
+        config = config.copy(
+            serverUrl = cleanUrl,
+            serverToken = payload.serverToken.trim(),
+            routeSecret = nextRouteSecret,
+            syncRoutes = nextSyncRoutes,
+        )
+        persistConfig(config)
+        val oldClient = client
+        client = TrackerClient(cleanUrl, config.serverToken)
+        oldClient.close()
+        pausedOnCellular = false
+        lastAutoDiscoverKey = null
+        lastAutoDiscoverAt = 0L
+        startSyncLoops()
+        scope.launch { runCatching { sync() } }
+        PlatformEffects.successFeedback()
+        ActionFeedback.show("Paired with ${extractUrlHost(cleanUrl)}")
+    }
 }

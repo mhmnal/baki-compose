@@ -2517,8 +2517,11 @@ internal fun DeskStatementPaper(
 @Composable
 internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
     val scheme = MaterialTheme.colorScheme
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var url by remember { mutableStateOf(repo.config.serverUrl) }
     var token by remember { mutableStateOf(repo.config.serverToken) }
+    var showToken by remember { mutableStateOf(false) }
+    var pairDialogOpen by remember { mutableStateOf(false) }
     var routeKey by remember { mutableStateOf(repo.config.routeSecret) }
     var showRouteKey by remember { mutableStateOf(false) }
     var routeSync by remember { mutableStateOf(repo.config.syncRoutes) }
@@ -2576,7 +2579,21 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             Spacer(Modifier.height(Space.s))
             OutlinedTextField(
                 value = token, onValueChange = { token = it }, singleLine = true,
-                label = { Text("API token (optional)") }, visualTransformation = PasswordVisualTransformation(),
+                label = { Text("API token (optional)") },
+                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (token.isNotBlank()) {
+                            TextButton(onClick = {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(token))
+                                note("API token copied")
+                            }) { Text("Copy", style = MaterialTheme.typography.labelMedium) }
+                        }
+                        TextButton(onClick = { showToken = !showToken }) {
+                            Text(if (showToken) "Hide" else "Show", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             )
             Spacer(Modifier.height(Space.s))
@@ -2591,6 +2608,14 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                     containerColor = scheme.primaryContainer,
                     contentColor = scheme.onPrimaryContainer,
                 )) { Text("Save & sync") }
+                FilledTonalButton(
+                    onClick = { pairDialogOpen = true },
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ),
+                ) { Text("Pair phone") }
                 TextButton(onClick = { scope.launch { runCatching { repo.sync() }; note("Sync requested") } }) { Text("Sync now") }
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -2839,6 +2864,136 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             },
             dismissButton = { TextButton(onClick = { restoreSummary = null; pendingRestore = null }) { Text("Cancel") } },
         )
+    }
+
+    if (pairDialogOpen) {
+        DeskPairPhoneDialog(
+            desktopUrl = url,
+            token = token,
+            routeSecret = routeKey,
+            syncRoutes = routeSync,
+            onCopy = { link ->
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
+                note("Pairing link copied")
+            },
+            onDismiss = { pairDialogOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun DeskPairPhoneDialog(
+    desktopUrl: String,
+    token: String,
+    routeSecret: String,
+    syncRoutes: Boolean,
+    onCopy: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val lanIp = remember { localLanIpv4() }
+    val pairUrl = remember(desktopUrl, lanIp) { resolvePairingUrl(desktopUrl, lanIp) }
+    val payload = remember(pairUrl, token, routeSecret, syncRoutes) {
+        PairingPayload(
+            serverUrl = pairUrl,
+            serverToken = token.trim(),
+            routeSecret = routeSecret.trim(),
+            syncRoutes = syncRoutes,
+        )
+    }
+    val uri = remember(payload) { encodePairingUri(payload) }
+    val qr = remember(uri) { QrEncoder.encode(uri) }
+    val loopbackOnly = extractUrlHost(pairUrl) in setOf("127.0.0.1", "localhost", "0.0.0.0", "::1")
+    val included = buildList {
+        if (payload.serverToken.isNotBlank()) add("API token")
+        if (payload.routeSecret.isNotBlank()) add("Shared route key")
+    }
+
+    BakiAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pair phone with Baki", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Space.s),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (qr != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(236.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(Color.White)
+                            .padding(14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        QrMatrixCanvas(matrix = qr, modifier = Modifier.fillMaxSize())
+                    }
+                } else {
+                    Text(
+                        "Pairing data is too long for a QR code. Use Copy pairing link instead.",
+                        color = scheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    pairUrl.ifBlank { "No server address configured" },
+                    color = scheme.primary,
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                if (loopbackOnly) {
+                    Text(
+                        "Connect this laptop to Wi-Fi so the QR uses your LAN IP instead of 127.0.0.1.",
+                        color = scheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    "Scan with your phone's Camera or Quick Settings QR scanner, then tap Open in Baki." +
+                        if (included.isNotEmpty()) " Includes ${included.joinToString(" + ")}." else "",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    "Keep this QR private — it contains your sync credentials.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        },
+        confirmButton = {
+            FilledTonalButton(
+                onClick = { onCopy(uri) },
+                shape = MaterialTheme.shapes.small,
+            ) { Text("Copy pairing link") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Done") }
+        },
+    )
+}
+
+@Composable
+private fun QrMatrixCanvas(matrix: QrMatrix, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val count = matrix.size
+        if (count <= 0) return@Canvas
+        val cell = minOf(size.width, size.height) / count.toFloat()
+        val ox = (size.width - cell * count) / 2f
+        val oy = (size.height - cell * count) / 2f
+        val ink = Color(0xFF111111)
+        for (y in 0 until count) {
+            for (x in 0 until count) {
+                if (matrix.get(x, y)) {
+                    drawRect(
+                        color = ink,
+                        topLeft = Offset(ox + x * cell, oy + y * cell),
+                        size = Size(cell + 0.5f, cell + 0.5f),
+                    )
+                }
+            }
+        }
     }
 }
 

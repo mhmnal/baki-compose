@@ -132,6 +132,10 @@ fun App(initialRepo: BakiRepo? = null) {
         return
     }
     val repo = loadedRepo!!
+    androidx.compose.runtime.DisposableEffect(repo) {
+        ActiveRepoHolder.attach(repo)
+        onDispose { ActiveRepoHolder.detach(repo) }
+    }
 
     // A PDF shared into the app is a statement import; the effect keeps it off the composition thread.
     val shared = SharedStatement.pending
@@ -178,8 +182,65 @@ fun App(initialRepo: BakiRepo? = null) {
             }
             val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ActionFeedbackOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp + gestureInset))
+
+            val pairing = PendingPairing.pending
+            if (pairing != null) {
+                PairServerDialog(
+                    payload = pairing,
+                    onConfirm = {
+                        repo.applyPairing(pairing)
+                        PendingPairing.clear()
+                    },
+                    onDismiss = { PendingPairing.clear() },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun PairServerDialog(
+    payload: PairingPayload,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val details = buildList {
+        if (payload.serverToken.isNotBlank()) add("API token included")
+        if (payload.routeSecret.isNotBlank()) add("Shared route key included")
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pair with Baki server?", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(
+                    payload.serverUrl,
+                    color = scheme.primary,
+                    fontFamily = LocalBakiMono.current,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                if (details.isNotEmpty()) {
+                    Text(
+                        details.joinToString(" · "),
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    "Baki will save this server address and sync immediately.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) { Text("Pair & sync") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 /** Static first frame while the encrypted ledger opens off the UI thread. */

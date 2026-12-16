@@ -242,7 +242,7 @@ private fun MoreTabs(selected: MoreTab, onSelect: (MoreTab) -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MoreScreen(
     repo: BakiRepo,
@@ -256,13 +256,24 @@ internal fun MoreScreen(
     onPayouts: (Shift) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var url by remember { mutableStateOf(repo.config.serverUrl) }
     var token by remember { mutableStateOf(repo.config.serverToken) }
+    var showToken by remember { mutableStateOf(false) }
+    var pastePairOpen by remember { mutableStateOf(false) }
+    var pastePairText by remember { mutableStateOf("") }
+    var pastePairError by remember { mutableStateOf<String?>(null) }
     var finding by remember { mutableStateOf(false) }
     var foundMsg by remember { mutableStateOf<String?>(null) }
     var foundOk by remember { mutableStateOf(false) }
     var routeKey by remember { mutableStateOf(repo.config.routeSecret) }
     var routeSync by remember { mutableStateOf(repo.config.syncRoutes) }
+    LaunchedEffect(repo.config.serverUrl, repo.config.serverToken, repo.config.routeSecret, repo.config.syncRoutes) {
+        url = repo.config.serverUrl
+        token = repo.config.serverToken
+        routeKey = repo.config.routeSecret
+        routeSync = repo.config.syncRoutes
+    }
     var routeSaved by remember { mutableStateOf(false) }
     var editingProfit by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
@@ -481,7 +492,12 @@ internal fun MoreScreen(
                 value = token, onValueChange = { token = it }, singleLine = true,
                 label = { Text("API token (optional)") },
                 supportingText = { Text("Only needed when the server runs with BAKI_TOKEN set.", color = scheme.onSurfaceVariant) },
-                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                visualTransformation = if (showToken) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(onClick = { showToken = !showToken }) {
+                        Text(if (showToken) "Hide" else "Show", style = MaterialTheme.typography.labelMedium)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(), colors = bakiFieldColorsPublic(),
             )
             Spacer(Modifier.height(Space.m))
@@ -499,40 +515,66 @@ internal fun MoreScreen(
                     ),
                 ) { Text("Sync now") }
             }
-            TextButton(
-                onClick = {
-                    if (finding) return@TextButton
-                    foundMsg = null
-                    finding = true
-                    scope.launch {
-                        val found = discoverBakiServer()
-                        finding = false
-                        if (found != null) {
-                            url = found.url
-                            foundOk = true
-                            foundMsg = "Found ${found.host}:${found.port}"
-                            repo.setServer(found.url, token)
-                            PlatformEffects.successFeedback()
-                        } else {
-                            foundOk = false
-                            foundMsg = "No Baki server found on this Wi-Fi"
-                        }
-                    }
-                },
-                enabled = !finding,
-                contentPadding = PaddingValues(horizontal = 0.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.m),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (finding) {
-                        LoadingIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = scheme.primary,
+                TextButton(
+                    onClick = {
+                        if (finding) return@TextButton
+                        foundMsg = null
+                        finding = true
+                        scope.launch {
+                            val found = discoverBakiServer()
+                            finding = false
+                            if (found != null) {
+                                url = found.url
+                                foundOk = true
+                                foundMsg = "Found ${found.host}:${found.port}" +
+                                    if (found.source.isNotBlank()) " (${found.source})" else ""
+                                repo.setServer(found.url, token)
+                                PlatformEffects.successFeedback()
+                            } else {
+                                foundOk = false
+                                foundMsg = "No Baki server found on this Wi-Fi"
+                            }
+                        }
+                    },
+                    enabled = !finding,
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (finding) {
+                            LoadingIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = scheme.primary,
+                            )
+                            Spacer(Modifier.width(Space.xs))
+                        }
+                        Text(
+                            if (finding) "Searching this Wi-Fi…" else "Find server on Wi-Fi",
+                            color = if (finding) scheme.onSurfaceVariant else scheme.primary,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
-                        Spacer(Modifier.width(Space.xs))
                     }
+                }
+                TextButton(
+                    onClick = {
+                        val clip = clipboard.getText()?.text?.trim().orEmpty()
+                        val parsed = parsePairingUri(clip)
+                        if (parsed != null) {
+                            PendingPairing.deliver(parsed)
+                        } else {
+                            pastePairText = clip
+                            pastePairError = null
+                            pastePairOpen = true
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                ) {
                     Text(
-                        if (finding) "Searching this Wi-Fi…" else "Find server on this Wi-Fi",
-                        color = if (finding) scheme.onSurfaceVariant else scheme.primary,
+                        "Paste pairing link",
+                        color = scheme.secondary,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                 }
@@ -540,10 +582,58 @@ internal fun MoreScreen(
             foundMsg?.let {
                 Text(it, color = if (foundOk) scheme.tertiary else scheme.error, style = MaterialTheme.typography.bodyMedium )
             }
+            if (repo.pausedOnCellular) {
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    "On mobile data · will sync automatically when you join home Wi-Fi",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             repo.lastError?.let {
                 Spacer(Modifier.height(Space.s))
                 Text(it, color = scheme.error, style = MaterialTheme.typography.bodyMedium )
             }
+        }
+        if (pastePairOpen) {
+            AlertDialog(
+                onDismissRequest = { pastePairOpen = false },
+                title = { Text("Paste pairing link", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Text(
+                            "Copy the baki://pair link from Desktop Settings → Pair phone, or scan its QR with your phone camera.",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedTextField(
+                            value = pastePairText,
+                            onValueChange = { pastePairText = it; pastePairError = null },
+                            label = { Text("baki://pair?...") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = bakiFieldColorsPublic(),
+                        )
+                        pastePairError?.let {
+                            Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        val parsed = parsePairingUri(pastePairText)
+                        if (parsed != null) {
+                            pastePairOpen = false
+                            PendingPairing.deliver(parsed)
+                        } else {
+                            pastePairError = "Not a valid baki://pair link"
+                        }
+                    }) { Text("Continue") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pastePairOpen = false }) { Text("Cancel") }
+                },
+            )
         }
         Spacer(Modifier.height(Space.m))
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
