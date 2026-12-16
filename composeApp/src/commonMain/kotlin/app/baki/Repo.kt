@@ -6,10 +6,11 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlin.math.abs
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +34,10 @@ fun newId(prefix: String = "c"): String {
 class BakiRepo(
     initial: ClientConfig = loadConfig(),
     customStorage: LedgerStorage? = null,
+    private val networkStateProvider: () -> NetworkState = ::currentNetworkState,
+    private val discoverServer: suspend () -> DiscoveredServer? = ::discoverBakiServer,
+    private val observeWifi: ((Long) -> Unit) -> () -> Unit = ::observeLanWifiChanges,
+    private val clockMs: () -> Long = ::nowMillis,
 ) {
     private val storage: LedgerStorage = customStorage ?: when (initial.storageEngine) {
         "sqlite" -> NormalizedSqliteStorage()
@@ -42,6 +47,9 @@ class BakiRepo(
     private val mutex = Mutex()
     private val syncMutex = Mutex()
     private var client = TrackerClient(initial.serverUrl, initial.serverToken)
+    private var wifiDisposer: (() -> Unit)? = null
+    private var lastAutoDiscoverKey: Long? = null
+    private var lastAutoDiscoverAt: Long = 0L
 
     var config by mutableStateOf(initial)
         private set
@@ -54,6 +62,9 @@ class BakiRepo(
     var status by mutableStateOf("local")
         private set
     var lastError by mutableStateOf<String?>(null)
+    /** True when configured with a private LAN IP while on mobile data / non-LAN Wi-Fi. */
+    var pausedOnCellular by mutableStateOf(false)
+        private set
     /** when the last successful pull finished */
     var lastSyncAt by mutableStateOf<Long?>(null)
     /** when the last successful upload finished */
@@ -62,6 +73,13 @@ class BakiRepo(
     /** records that differed on both sides during the last pull; newest edit wins. */
     var lastMergeConflicts by mutableStateOf(0)
         private set
+
+    fun close() {
+        runCatching { wifiDisposer?.invoke() }
+        wifiDisposer = null
+        scope.cancel()
+        client.close()
+    }
 
     val readOnly: Boolean get() = !config.allowWrites
     val storagePath: String get() = storage.path()
@@ -181,18 +199,44 @@ class BakiRepo(
     private val pushedRouteIds = mutableSetOf<String>()
     private var lastRoutePullAt = 0L
 
+    private fun shouldPauseForCellular(): Boolean {
+        val url = config.serverUrl
+        if (url.isBlank() || !isPrivateLanUrl(url)) return false
+        return !networkStateProvider().isLanWifi
+    }
+
     private fun startSyncLoops() {
         if (syncLoopsStarted) return
         syncLoopsStarted = true
+        wifiDisposer = observeWifi { _ ->
+            pausedOnCellular = false
+            lastAutoDiscoverKey = null
+            lastAutoDiscoverAt = 0L
+            if (config.serverUrl.isNotBlank()) {
+                scope.launch { runCatching { sync(showProgress = false) } }
+            }
+        }
         scope.launch {
             while (true) {
-                if (config.serverUrl.isNotBlank()) runCatching { sync(showProgress = false) }
+                if (config.serverUrl.isNotBlank()) {
+                    if (shouldPauseForCellular()) {
+                        pausedOnCellular = true
+                        delay(15_000)
+                        continue
+                    }
+                    pausedOnCellular = false
+                    runCatching { sync(showProgress = false) }
+                }
                 delay(if (status == "offline") 5_000 else 20_000)
             }
         }
         scope.launch {
             while (true) {
                 if (config.serverUrl.isNotBlank()) {
+                    if (shouldPauseForCellular()) {
+                        delay(15_000)
+                        continue
+                    }
                     runCatching {
                         client.events().collect { sync(showProgress = false) }
                     }
@@ -210,6 +254,75 @@ class BakiRepo(
         val updatedAt: String,
     )
 
+    private suspend fun pushPendingOutbox() {
+        if (!config.allowWrites) return
+        val pending = operationLog.pendingOutbox()
+        if (pending.isEmpty()) return
+        try {
+            val accepted = client.pushOps(pending.take(100)).toSet()
+            var acked: Long? = null
+            for (op in pending.sortedBy { it.seq }) {
+                if (op.id !in accepted) break
+                acked = op.seq
+            }
+            if (acked != null) {
+                operationLog.acknowledgeThrough(acked)
+                if (operationLog.pendingCount() == 0) pendingPush = false
+            }
+        } catch (_: UnsupportedOperationException) {
+            // Old server: fall through to the whole-store push.
+        } catch (e: Exception) {
+            lastError = e.message
+        }
+    }
+
+    /**
+     * When a saved private LAN IP stops answering on Wi-Fi (e.g. router DHCP moved the laptop),
+     * discover the Baki server once per Wi-Fi network handle, verify pull/auth against it,
+     * and silently persist the new LAN URL.
+     */
+    private suspend fun tryAutoHealLanPull(originalError: Exception): Pair<Boolean, Store?> {
+        if (originalError is SyncAuthException || originalError is SyncHttpException) return false to null
+        if (!isPrivateLanUrl(config.serverUrl)) return false to null
+        val net = networkStateProvider()
+        if (!net.isLanWifi) return false to null
+        val now = clockMs()
+        if (lastAutoDiscoverKey == net.networkKey && now - lastAutoDiscoverAt < 5 * 60_000L) {
+            return false to null
+        }
+        lastAutoDiscoverKey = net.networkKey
+        lastAutoDiscoverAt = now
+
+        val found = runCatching { discoverServer() }.getOrNull() ?: return false to null
+        if (found.url.trimEnd('/') == config.serverUrl.trimEnd('/')) return false to null
+
+        val candidate = TrackerClient(found.url, config.serverToken)
+        return try {
+            val pulled = candidate.pull()
+            val oldClient = client
+            client = candidate
+            oldClient.close()
+            config = config.copy(serverUrl = found.url)
+            persistConfig(config)
+            lastAutoDiscoverKey = null
+            lastAutoDiscoverAt = 0L
+            true to pulled
+        } catch (authErr: SyncAuthException) {
+            candidate.close()
+            if (config.serverToken.isBlank()) {
+                val oldClient = client
+                client = TrackerClient(found.url, config.serverToken)
+                oldClient.close()
+                config = config.copy(serverUrl = found.url)
+                persistConfig(config)
+            }
+            throw authErr
+        } catch (_: Exception) {
+            candidate.close()
+            false to null
+        }
+    }
+
     /**
      * Network work never runs under [mutex]. A slow server must not make a local add wait.
      * [syncMutex] only serializes sync passes; local mutations can proceed while a push is in flight.
@@ -220,37 +333,39 @@ class BakiRepo(
     }
 
     private suspend fun syncLocked(showProgress: Boolean) {
+        if (shouldPauseForCellular()) {
+            pausedOnCellular = true
+            status = if (store.entries.isEmpty() && store.shifts.isEmpty()) "offline" else "cached"
+            lastError = null
+            return
+        }
+        pausedOnCellular = false
         if (showProgress) status = "syncing"
         // Push the durable operation outbox first. This is outside the state mutex.
-        if (config.allowWrites) {
-            val pending = operationLog.pendingOutbox()
-            if (pending.isNotEmpty()) {
-                try {
-                    val accepted = client.pushOps(pending.take(100)).toSet()
-                    var acked: Long? = null
-                    for (op in pending.sortedBy { it.seq }) {
-                        if (op.id !in accepted) break
-                        acked = op.seq
-                    }
-                    if (acked != null) {
-                        operationLog.acknowledgeThrough(acked)
-                        if (operationLog.pendingCount() == 0) pendingPush = false
-                    }
-                } catch (_: UnsupportedOperationException) {
-                    // Old server: fall through to the whole-store push.
-                } catch (e: Exception) {
-                    lastError = e.message
-                }
-            }
-        }
+        pushPendingOutbox()
 
+        var healed = false
         val remote = try {
             client.pull()
         } catch (e: Exception) {
-            status = if (store.entries.isEmpty() && store.shifts.isEmpty()) "offline" else "cached"
-            lastError = e.message
-            return
+            try {
+                val (didHeal, healedRemote) = tryAutoHealLanPull(e)
+                if (didHeal) {
+                    healed = true
+                    healedRemote
+                } else {
+                    status = if (store.entries.isEmpty() && store.shifts.isEmpty()) "offline" else "cached"
+                    lastError = e.message
+                    return
+                }
+            } catch (authErr: SyncAuthException) {
+                status = if (store.entries.isEmpty() && store.shifts.isEmpty()) "offline" else "cached"
+                lastError = authErr.message
+                return
+            }
         }
+        // If DHCP auto-heal just swapped to the laptop's new IP, retry any queued ops immediately.
+        if (healed) pushPendingOutbox()
 
         var plan: PushPlan? = null
         mutex.withLock {
@@ -1276,6 +1391,11 @@ class BakiRepo(
             if (config.pendingPush == value) return
             config = config.copy(pendingPush = value)
             saveConfig(config)
+            if (value && config.allowWrites && config.serverUrl.isNotBlank()) {
+                BackgroundSync.scheduleWifiFlush()
+            } else if (!value) {
+                BackgroundSync.cancelWifiFlush()
+            }
         }
 
     init {
@@ -1284,10 +1404,14 @@ class BakiRepo(
         StoreHealth.loadError?.let { lastError = it }
         // A replayed operation or a crash before the snapshot save must still reach the server.
         if (operationLog.pendingCount() > 0) markDirty()
+        if (config.pendingPush && config.allowWrites && config.serverUrl.isNotBlank()) {
+            BackgroundSync.scheduleWifiFlush()
+        }
     }
 
     private fun markDirty() {
         if (!config.pendingPush) pendingPush = true
+        else if (config.allowWrites && config.serverUrl.isNotBlank()) BackgroundSync.scheduleWifiFlush()
     }
 
     /**
@@ -1310,11 +1434,19 @@ class BakiRepo(
     }
 
     private suspend fun pushWithTombs(ids: List<String>) {
+        if (shouldPauseForCellular()) {
+            pausedOnCellular = true
+            status = "cached"
+            lastError = null
+            pendingPush = true
+            return
+        }
         try {
             pushWithAllTombs(ids)
             persistLocal(store, markDirty = false)
             operationLog.acknowledgeAll()
             status = "synced"
+            pausedOnCellular = false
             pendingPush = false
             lastPushAt = nowMillis()
         } catch (e: Exception) {
@@ -1792,7 +1924,12 @@ class BakiRepo(
         if (clean.isEmpty()) return
         config = config.copy(serverUrl = clean, serverToken = token.trim())
         persistConfig(config)
+        val oldClient = client
         client = TrackerClient(clean, config.serverToken)
+        oldClient.close()
+        pausedOnCellular = false
+        lastAutoDiscoverKey = null
+        lastAutoDiscoverAt = 0L
         startSyncLoops()
         scope.launch { runCatching { sync() } }
     }
