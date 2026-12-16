@@ -1,6 +1,27 @@
 # Baki — current status
 
+## Release — 0.135.0 (2026-12-16)
+
+| | |
+|---|---|
+| Version | **0.135.0** |
+| versionCode | **361** |
+| APK | `dist/baki-compose-0.135.0.apk` · R8 · **8,156,745 bytes** |
+| SHA-256 | `6c892e65d663564bfeeba988ba473fcd0c18edba1de6f89d409d935f87ab95fb` |
+| Tests | **306 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.135.0 installed** |
+| Design | Seamless LAN sync, QR pairing and cellular quiet mode |
+
+### Changed
+
+- 3-channel LAN discovery, Auto-safe network checks, typed 401 errors.
+- Silent DHCP auto-heal, cellular quiet mode, JobScheduler Wi-Fi flush.
+- Zero-dependency Desktop Sync QR, Show/Copy token and Android `baki://pair` flow.
+- LAN classification, QR decode, auth and auto-heal tests.
+
 ## Release — 0.134.0 (2026-12-16)
+
 
 | | |
 |---|---|
