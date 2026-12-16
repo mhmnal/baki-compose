@@ -1969,6 +1969,39 @@ class BakiRepo(
         scope.launch { runCatching { sync() } }
     }
 
+    /** Credits the remaining unpaid balance on every unpaid shift in one atomic batch (e.g. Grab transfer cleared). */
+    suspend fun markAllUnpaidShiftsCleared(): Int {
+        val count = mutex.withLock {
+            if (blocked()) return@withLock 0
+            val now = clockMs()
+            val stamp = nowIso()
+            var cleared = 0
+            val updated = store.shifts.map { sh ->
+                val expected = sh.gross + sh.incentive
+                val paid = sh.payouts.sumOf { it.c }
+                val remaining = expected - paid
+                if (remaining > 0L) {
+                    cleared++
+                    sh.copy(
+                        payouts = sh.payouts + Payout(c = remaining, at = now),
+                        updated = stamp,
+                    )
+                } else sh
+            }
+            if (cleared == 0) return@withLock 0
+            store = store.copy(shifts = updated, updatedAt = stamp)
+            persistLocal(store)
+            cleared
+        }
+        if (count > 0) {
+            pushWithTombs(emptyList())
+            PlatformEffects.successFeedback()
+            PlatformEffects.dataChanged()
+            ActionFeedback.show(if (count == 1) "Marked 1 shift paid" else "Marked $count shifts paid")
+        }
+        return count
+    }
+
     /** Applies a confirmed Desktop-to-Phone pairing bundle (URL + token + optional route key). */
     fun applyPairing(payload: PairingPayload) {
         val cleanUrl = payload.serverUrl.trim().trimEnd('/')

@@ -266,6 +266,17 @@ fun SummaryScreen(
             }
         }
         item {
+            val rhythm = remember(store) { computeDriverRhythm(store) }
+            if (rhythm.sampleShifts > 0) {
+                InstrumentPlate(
+                    title = "Driver rhythm",
+                    trailing = "${rhythm.sampleShifts} shifts · 90d",
+                ) {
+                    DriverRhythmCardBody(rhythm = rhythm, targetRate = store.settings.profit.targetRate)
+                }
+            }
+        }
+        item {
             InstrumentPlate("Calendar", monthLabel(month)) {
                 CalendarHeat(store, month, compact = true, onOpenDay = onOpenDay)
             }
@@ -1845,5 +1856,112 @@ private fun ReserveBadge(progress: Float) {
             fontFamily = LocalBakiMono.current,
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         )
+    }
+}
+
+@Composable
+private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double) {
+    val scheme = MaterialTheme.colorScheme
+    val maxDayRate = rhythm.days.maxOfOrNull { it.avgNetPerHourCents }?.coerceAtLeast(100L) ?: 100L
+    val targetCents = (targetRate * 100.0).roundToLong()
+
+    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        val headline = rhythm.headline()
+        Text(
+            headline ?: "Log ${3 - rhythm.sampleShifts} more shift(s) to unlock your best earning window.",
+            color = if (headline != null) scheme.onSurface else scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = if (headline != null) FontWeight.SemiBold else FontWeight.Normal,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+
+        // 7-day Mon–Sun true net RM/hr pill bar strip
+        Row(
+            modifier = Modifier.fillMaxWidth().height(84.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            rhythm.days.forEach { d ->
+                val isBest = rhythm.bestDay?.dayOfWeek == d.dayOfWeek && d.shifts > 0
+                val frac = if (d.shifts > 0 && d.avgNetPerHourCents > 0L) {
+                    (d.avgNetPerHourCents.toFloat() / maxDayRate.toFloat()).coerceIn(0.14f, 1f)
+                } else 0.08f
+                val barColor = when {
+                    d.shifts == 0 -> scheme.surfaceContainerHighest
+                    isBest -> scheme.tertiary
+                    d.avgNetPerHourCents >= targetCents -> scheme.primary
+                    else -> scheme.outlineVariant
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    if (d.shifts > 0) {
+                        Text(
+                            "${(d.avgNetPerHourCents / 100L)}",
+                            color = if (isBest) scheme.tertiary else scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isBest) FontWeight.Bold else FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(18.dp)
+                            .height((6f + frac * 40f).dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(barColor),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        d.label.take(2),
+                        color = if (isBest) scheme.onSurface else scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isBest) FontWeight.Bold else FontWeight.Normal,
+                        ),
+                    )
+                }
+            }
+        }
+
+        // 4 time-of-day windows strip
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
+            rhythm.windows.forEach { w ->
+                val isBest = rhythm.bestWindow?.id == w.id && w.shifts > 0
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (isBest) scheme.tertiaryContainer else scheme.surfaceContainerHigh,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            w.label,
+                            color = if (isBest) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                        )
+                        Text(
+                            if (w.shifts > 0) "RM ${w.avgNetPerHourCents / 100L}/h" else "—",
+                            color = if (isBest) scheme.onTertiaryContainer else scheme.onSurface,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

@@ -231,7 +231,14 @@ fun TodayScreen(
                             if (diff in 0..5) b to diff else null
                         }.minByOrNull { it.second }
                     }
-                    val stripText = todayBillsStripText(pace, dueSoon?.first, dueSoon?.second)
+                    val milestone = remember(store, thisMonth) { computeBillsMilestone(store, thisMonth) }
+                    val baseStripText = todayBillsStripText(pace, dueSoon?.first, dueSoon?.second)
+                    val milestoneTag = if (pace.unpaidCents > 0L) formatBillsMilestoneTag(milestone) else null
+                    val stripText = when {
+                        baseStripText == null -> null
+                        milestoneTag != null && !baseStripText.contains("shift", ignoreCase = true) -> "$baseStripText · $milestoneTag"
+                        else -> baseStripText
+                    }
                     if (stripText != null) {
                         Spacer(Modifier.height(Space.xs))
                         val urgent = dueSoon != null && pace.unpaidCents > 0L

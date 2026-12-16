@@ -190,7 +190,8 @@ fun PlanScreen(
                     onClickUnpaid = if (allTimeCash.unpaid > 0L) onOpenUnpaidShifts else null,
                 )
                 val reassurance = unpaidPayoutReassurance(safeToSpendCents, allTimeCash.unpaid)
-                if (reassurance != null) {
+                if (allTimeCash.unpaid > 0L) {
+                    var confirmBatchClear by remember { mutableStateOf(false) }
                     Spacer(Modifier.height(Space.xs))
                     Surface(
                         onClick = {
@@ -208,7 +209,7 @@ fun PlanScreen(
                             horizontalArrangement = Arrangement.spacedBy(Space.s),
                         ) {
                             Text(
-                                reassurance,
+                                reassurance ?: "RM ${rm(allTimeCash.unpaid)} in unpaid Grab shift payouts waiting to clear.",
                                 color = scheme.onSurface,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Medium,
@@ -216,7 +217,21 @@ fun PlanScreen(
                                 ),
                                 modifier = Modifier.weight(1f),
                             )
-                            if (onOpenUnpaidShifts != null) {
+                            if (!repo.readOnly) {
+                                TextButton(
+                                    onClick = {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        confirmBatchClear = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                                ) {
+                                    Text(
+                                        "Mark paid",
+                                        color = scheme.primary,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            } else if (onOpenUnpaidShifts != null) {
                                 Text(
                                     "View shifts",
                                     color = scheme.primary,
@@ -224,6 +239,28 @@ fun PlanScreen(
                                 )
                             }
                         }
+                    }
+                    if (confirmBatchClear) {
+                        BakiAlertDialog(
+                            onDismissRequest = { confirmBatchClear = false },
+                            title = { Text("Mark all unpaid shifts paid?") },
+                            text = {
+                                Text(
+                                    "This records the remaining RM ${rm(allTimeCash.unpaid)} payout across all unpaid shifts so your Cash on hand catches up in one tap.",
+                                    color = scheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    confirmBatchClear = false
+                                    scope.launch { repo.markAllUnpaidShiftsCleared() }
+                                }) { Text("Mark all paid") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmBatchClear = false }) { Text("Cancel") }
+                            },
+                        )
                     }
                 }
             }

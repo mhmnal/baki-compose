@@ -299,6 +299,8 @@ internal fun ObligationsTimelineCard(
         }
         billsLeft + Commitments.unpaidTotal(store, month)
     }
+    val milestone = remember(store, month) { computeBillsMilestone(store, month) }
+    val milestoneTag = remember(milestone) { formatBillsMilestoneTag(milestone) }
     var showPaid by remember { mutableStateOf(false) }
 
     val trailing = when {
@@ -315,8 +317,13 @@ internal fun ObligationsTimelineCard(
     ) {
         if (totalBillsCents > 0L && unpaidThisMonthCents > 0L) {
             val perShiftBills = totalBillsCents / 22L
+            val summary = if (milestoneTag != null) {
+                "$milestoneTag to clear bills · ~RM ${rm(perShiftBills)}/shift pace"
+            } else {
+                "Set aside ~RM ${rm(perShiftBills)}/shift (22 shifts/mo) · ${items.size} upcoming"
+            }
             Text(
-                "Set aside ~RM ${rm(perShiftBills)}/shift (22 shifts/mo) · ${items.size} upcoming",
+                summary,
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             )
