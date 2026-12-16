@@ -1,5 +1,28 @@
 # Baki — current status
 
+## Release — 0.136.0 (2026-12-16)
+
+| | |
+|---|---|
+| Version | **0.136.0** |
+| versionCode | **362** |
+| APK | `dist/baki-compose-0.136.0.apk` · R8 · **8189513 bytes** |
+| SHA-256 | `c33da4c599a0123e6d6469db91d58cc42af13fad5e9ad1a971796167244f51a0` |
+| Tests | **313 tests, 0 failures** |
+| Phone | **0.136.0 R8 installed on A059** |
+| Desktop | **0.136.0 installed** |
+| Handoff | `feat/0.136-driver-intelligence-suite` |
+
+### Changed
+
+- feat(live): inline notification +Fare, back-date shift start, End-of-Shift Debrief, motion analyzer
+- feat(stats,plan): Driver Rhythm card, bills shift-milestone, 1-tap batch payout clear
+- feat(vehicle,fuel): Smart Fuel calculator and expandable Car Vault with Malaysian presets
+- feat(routes): Moving vs Waiting breakdown and 30-day RM/hr route overlay in Stats
+- Add one-word ship release pipeline
+- Merge branch 'master' into feat/0.136-driver-intelligence-suite
+- test(driver): add DriverIntelligenceTest, align Stats order, refresh live golden
+
 ## Release — 0.135.0 (2026-12-16)
 
 | | |
