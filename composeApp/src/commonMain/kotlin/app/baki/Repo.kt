@@ -1909,6 +1909,110 @@ class BakiRepo(
         if (ok) pushInBackground()
     }
 
+    suspend fun upsertVehicleTracker(tracker: VehicleTracker) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            val stamp = nowIso()
+            val clean = tracker.copy(name = tracker.name.trim().take(32), updated = stamp)
+            if (clean.name.isEmpty()) return@withLock false
+            val list = store.settings.vehicleTrackers.filterNot { it.id == clean.id } + clean
+            store = store.copy(
+                settings = store.settings.copy(vehicleTrackers = list),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            pushInBackground()
+            ActionFeedback.show("${tracker.name.trim()} saved")
+        }
+    }
+
+    suspend fun removeVehicleTracker(id: String) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            val list = store.settings.vehicleTrackers.filterNot { it.id == id }
+            if (list.size == store.settings.vehicleTrackers.size) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(vehicleTrackers = list),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            pushInBackground()
+            ActionFeedback.show("Tracker removed")
+        }
+    }
+
+    suspend fun completeVehicleTracker(id: String, currentOdoKm: Int?, today: String = todayIso()) {
+        var nextLabel: String? = null
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            val stamp = nowIso()
+            var changed = false
+            val list = store.settings.vehicleTrackers.map { t ->
+                if (t.id == id) {
+                    changed = true
+                    val next = advanceVehicleTracker(t, currentOdoKm, today, stamp)
+                    nextLabel = if (next.kind == "km") "${next.name} → ${next.targetKm} km"
+                    else "${next.name} → ${prettyDate(next.targetDate.orEmpty())}"
+                    next
+                } else t
+            }
+            if (!changed) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(vehicleTrackers = list),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            pushInBackground()
+            nextLabel?.let { ActionFeedback.show(it) }
+        }
+    }
+
+    suspend fun updateKmPerLitre(kml: Double) {
+        if (kml !in 3.0..40.0) return
+        val rounded = (kml * 10.0).roundToLong() / 10.0
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(profit = store.settings.profit.copy(kmPerLitre = rounded)),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            pushInBackground()
+            PlatformEffects.successFeedback()
+            ActionFeedback.show("Consumption updated to %.1f km/L".format(rounded))
+        }
+    }
+
+    suspend fun updateFuelPrice(rmPerLitre: Double) {
+        if (rmPerLitre !in 0.5..15.0) return
+        val rounded = (rmPerLitre * 100.0).roundToLong() / 100.0
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(profit = store.settings.profit.copy(fuelPrice = rounded)),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            pushInBackground()
+            ActionFeedback.show("Fuel price set to RM %.2f/L".format(rounded))
+        }
+    }
+
     fun setThemeMode(mode: String) {
         config = config.copy(themeMode = mode)
         persistConfig(config)

@@ -1066,11 +1066,20 @@ private fun AppContent(repo: BakiRepo) {
                     .groupBy { it.cat }
                     .mapValues { (_, list) -> list.map { it.amount }.distinct().take(3) }
             }
+            val quickLastFuelOdo = remember(repo.store) {
+                repo.store.entries
+                    .filter { isFuelCat(it.cat) }
+                    .mapNotNull { it.odo?.takeIf { o -> o > 0 } }
+                    .maxOrNull()
+            }
             QuickCaptureSheet(
                 request = request,
                 settings = repo.store.settings,
                 lastOdometerKm = quickLastOdo,
+                lastFuelOdometerKm = quickLastFuelOdo ?: quickLastOdo,
                 recentAmounts = recentAmounts,
+                onUpdateFuelPrice = if (repo.readOnly) null else { price -> scope.launch { repo.updateFuelPrice(price) } },
+                onUpdateKml = if (repo.readOnly) null else { kml -> scope.launch { repo.updateKmPerLitre(kml) } },
                 onDismiss = { QuickCaptureRequest.clear() },
                 onMoreDetails = { chosenType, chosenCat, cents, note, odoText ->
                     QuickCaptureRequest.clear()

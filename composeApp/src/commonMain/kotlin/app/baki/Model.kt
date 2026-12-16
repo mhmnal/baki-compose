@@ -235,6 +235,22 @@ data class Settings(
     val cashAnchoredOn: String? = null,
     /** Epoch ms when Grab Driver actually deducted the current 24h cover (when driver went online). */
     val coverAnchorMs: Long? = null,
+    /** User-activated vehicle maintenance & renewal trackers (Oil, CVT, Tyres, Road Tax, EVP, Puspakom). */
+    val vehicleTrackers: List<VehicleTracker> = emptyList(),
+)
+
+/** A km-interval or date-renewal vehicle tracker stored inside Settings (no schema bump). */
+@Serializable
+data class VehicleTracker(
+    val id: String,
+    val name: String,
+    /** "km" or "date" */
+    val kind: String,
+    val targetKm: Int? = null,
+    val intervalKm: Int? = null,
+    val targetDate: String? = null,
+    val intervalMonths: Int? = null,
+    val updated: String = "",
 )
 
 @Serializable

@@ -48,7 +48,10 @@ fun QuickCaptureSheet(
     request: QuickAddRequest,
     settings: Settings,
     lastOdometerKm: Int? = null,
+    lastFuelOdometerKm: Int? = lastOdometerKm,
     recentAmounts: Map<String, List<Long>> = emptyMap(),
+    onUpdateFuelPrice: ((Double) -> Unit)? = null,
+    onUpdateKml: ((Double) -> Unit)? = null,
     onDismiss: () -> Unit,
     onMoreDetails: (type: String, cat: String, cents: Long, note: String, odoText: String) -> Unit,
     onSave: (type: String, cents: Long, cat: String, note: String, odo: Int?) -> Unit,
@@ -72,7 +75,8 @@ fun QuickCaptureSheet(
     }
     var digits by remember(request) { mutableStateOf("") }
     var note by remember(request) { mutableStateOf("") }
-    var odoText by remember(request) { mutableStateOf("") }
+    var odoText by remember(request) { mutableStateOf(request.initialOdoKm?.toString().orEmpty()) }
+    var fuelPrice by remember(request, settings.profit.fuelPrice) { mutableStateOf(settings.profit.fuelPrice) }
     val cents = centsFromDigits(digits)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -205,6 +209,89 @@ fun QuickCaptureSheet(
 
         if (type == "expense" && isFuelCat(cat)) {
             val delta = parsedOdo?.let { o -> lastOdometerKm?.let { prev -> (o - prev).takeIf { it > 0 } } }
+            val fuelPreview = remember(cents, fuelPrice, parsedOdo, lastFuelOdometerKm) {
+                computeFuelFillPreview(cents, fuelPrice, parsedOdo, lastFuelOdometerKm)
+            }
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = scheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (fuelPreview != null) "≈ ${"%.1f".format(fuelPreview.litres)} L @ RM ${"%.2f".format(fuelPrice)}/L"
+                            else "Fuel price · RM ${"%.2f".format(fuelPrice)}/L",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        fuelPreview?.instantKml?.let { kml ->
+                            Text(
+                                "${"%.1f".format(kml)} km/L",
+                                color = scheme.tertiary,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("BUDI95 1.99" to 1.99, "RON95 2.05" to 2.05, "2.60" to 2.60).forEach { (label, p) ->
+                            val active = kotlin.math.abs(fuelPrice - p) < 0.005
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (active) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+                                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
+                                    PlatformEffects.haptic(Haptic.Tick)
+                                    fuelPrice = p
+                                    onUpdateFuelPrice?.invoke(p)
+                                },
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    modifier = Modifier.padding(horizontal = Space.s, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    val instantKml = fuelPreview?.instantKml
+                    if (instantKml != null && fuelPreview.distanceKm != null) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${fuelPreview.distanceKm} km since last fuel fill",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onUpdateKml != null && kotlin.math.abs(instantKml - settings.profit.kmPerLitre) > 0.4) {
+                                TextButton(
+                                    onClick = { onUpdateKml(instantKml) },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.xs, vertical = 0.dp),
+                                ) {
+                                    Text(
+                                        "Use ${"%.1f".format(instantKml)} km/L",
+                                        color = scheme.primary,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = odoText,
                 onValueChange = { odoText = it.filter { ch -> ch.isDigit() }.take(7) },

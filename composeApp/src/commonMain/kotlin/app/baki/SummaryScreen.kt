@@ -128,6 +128,7 @@ fun SummaryScreen(
     val delta = t.net - prevNet
     val dayLabel = if (days.size == 1) "1 active day" else "${days.size} active days"
     var inkRange by remember(month) { mutableStateOf(7) }
+    var carVaultOpen by remember { mutableStateOf(false) }
 
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val reduceMotion = LocalReducedMotion.current
@@ -286,11 +287,14 @@ fun SummaryScreen(
                 HoursHeatmap(store)
             }
         }
-        if (economy != null || svc.remainingKm != null || svc.targetOn != null) item {
+        item {
+            val nearestTracker = remember(store.settings.vehicleTrackers, svc.latestOdo) {
+                nearestVehicleTrackerSummary(store.settings.vehicleTrackers, svc.latestOdo)
+            }
             Surface(
                 onClick = {
                     PlatformEffects.haptic(Haptic.SegmentTick)
-                    onOpenVehicle()
+                    carVaultOpen = true
                 },
                 shape = MaterialTheme.shapes.extraLarge,
                 color = scheme.surfaceContainerLow,
@@ -308,7 +312,7 @@ fun SummaryScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            "Settings",
+                            "Car vault ›",
                             color = scheme.primary,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         )
@@ -328,19 +332,26 @@ fun SummaryScreen(
                                     fontFeatureSettings = "tnum",
                                 ),
                             )
+                        } else if (nearestTracker == null && svc.remainingKm == null && svc.targetOn == null) {
+                            Text(
+                                "Track oil, CVT, road tax, EVP & Puspakom",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
-                        val svcText = when {
+                        val secondaryText = nearestTracker?.first ?: when {
                             svc.remainingKm != null && svc.remainingKm!! <= 0 -> "Service due (${-svc.remainingKm!!} km over)"
                             svc.remainingKm != null -> "${svc.remainingKm} km to service"
                             svc.targetOn != null -> "Service ${prettyDate(svc.targetOn)}"
                             else -> null
                         }
-                        if (svcText != null) {
+                        val secondaryOverdue = nearestTracker?.second ?: svc.overdue
+                        if (secondaryText != null) {
                             Text(
-                                svcText,
-                                color = if (svc.overdue) scheme.error else scheme.onSurfaceVariant,
+                                secondaryText,
+                                color = if (secondaryOverdue) scheme.error else scheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (svc.overdue) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (secondaryOverdue) FontWeight.Bold else FontWeight.Medium,
                                     fontFeatureSettings = "tnum",
                                 ),
                             )
@@ -352,6 +363,15 @@ fun SummaryScreen(
         if (cats.isEmpty()) item {
             EmptyState("No activity yet.", "Your spending will show up here.", stamp = "no activity")
         }
+    }
+    if (carVaultOpen) {
+        CarVaultSheet(
+            repo = repo,
+            store = store,
+            month = month,
+            onOpenSettings = onOpenVehicle,
+            onDismiss = { carVaultOpen = false },
+        )
     }
     }
 }
