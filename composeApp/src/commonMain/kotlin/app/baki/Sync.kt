@@ -21,6 +21,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Thrown when the server rejects the request with HTTP 401/403 (missing or mismatched API token). */
+class SyncAuthException(message: String) : IllegalStateException(message)
+
+/** Thrown when the server answers with a non-success HTTP status other than 401/403/304. */
+class SyncHttpException(val statusCode: Int, message: String) : IllegalStateException(message)
+
 @Serializable
 private data class DataEnvelope(val ok: Boolean = true, val data: Store? = null, val version: String? = null)
 
@@ -61,6 +67,19 @@ class TrackerClient(
         if (token.isNotBlank()) header("X-Baki-Token", token)
     }
 
+    private fun checkStatus(status: HttpStatusCode, action: String) {
+        if (status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden) {
+            throw SyncAuthException("API token required — scan Desktop Pair phone QR or enter token")
+        }
+        if (status.value !in 200..299) {
+            throw SyncHttpException(status.value, "$action failed (HTTP ${status.value})")
+        }
+    }
+
+    fun close() {
+        runCatching { http.close() }
+    }
+
     companion object {
         fun defaultClient(): HttpClient = HttpClient {
             install(ContentNegotiation) { json(BakiJson) }
@@ -77,6 +96,12 @@ class TrackerClient(
     /** ETag of the last successful pull, so an unchanged store costs a header round-trip only. */
     private var etag: String? = null
 
+    /** Public unauthenticated reachability check used during discovery and health verification. */
+    suspend fun ping(): Boolean = runCatching {
+        val res = http.get("$baseUrl/api/ping")
+        res.status.value in 200..299
+    }.getOrDefault(false)
+
     /** null means "nothing changed since the last pull". */
     suspend fun pull(): Store? {
         val res = http.get("$baseUrl/api/data") {
@@ -84,6 +109,7 @@ class TrackerClient(
             etag?.let { header(HttpHeaders.IfNoneMatch, it) }
         }
         if (res.status == HttpStatusCode.NotModified) return null
+        checkStatus(res.status, "Sync pull")
         res.headers[HttpHeaders.ETag]?.let { etag = it }
         val env = BakiJson.decodeFromString<DataEnvelope>(res.bodyAsText())
         return env.data ?: throw IllegalStateException("server returned no data")
@@ -98,7 +124,7 @@ class TrackerClient(
             setBody(BakiJson.encodeToString(OpsBody.serializer(), OpsBody(ops)))
         }
         if (res.status == HttpStatusCode.NotFound) throw UnsupportedOperationException("operation endpoint not available")
-        if (res.status != HttpStatusCode.OK) throw IllegalStateException("operation push failed: ${res.status}")
+        checkStatus(res.status, "Operation push")
         return BakiJson.decodeFromString<OpsResponse>(res.bodyAsText()).accepted
     }
 
@@ -108,6 +134,7 @@ class TrackerClient(
             contentType(ContentType.Application.Json)
             setBody(BakiJson.encodeToString(PushBody.serializer(), PushBody(store, deletedIds, undeleteIds)))
         }
+        checkStatus(res.status, "Sync upload")
         val env = BakiJson.decodeFromString<DataEnvelope>(res.bodyAsText())
         return env.data ?: store
     }
@@ -120,7 +147,7 @@ class TrackerClient(
             contentType(ContentType.Application.Json)
             setBody(BakiJson.encodeToString(RoutesBody.serializer(), RoutesBody(items)))
         }
-        if (res.status != HttpStatusCode.OK) throw IllegalStateException("route upload failed: ${res.status}")
+        checkStatus(res.status, "Route upload")
         return items.size
     }
 
