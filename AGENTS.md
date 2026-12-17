@@ -7,7 +7,7 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ```text
 Version       0.138.0
 Code          364
-Tests         316 green
+Tests         320 green
 R8 APK        dist/baki-compose-0.138.0.apk (8542356 bytes, signed, published on /dl)
 Phone         Mobile install pending — no ADB devices enumerated
 Desktop       0.138.0 installed

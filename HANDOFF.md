@@ -19,7 +19,7 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 
 ## State
 
-- Tests: **316 green**
+- Tests: **320 green**
 - APK: `dist/baki-compose-0.138.0.apk`, published to `/dl`
 - Desktop: **0.135.0 installed**
 - Phone: **0.135.0 pending** — no ADB devices enumerated

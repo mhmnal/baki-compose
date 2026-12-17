@@ -109,6 +109,16 @@ for p in glob.glob('composeApp/build/test-results/desktopTest/TEST-*.xml'):
 print(n)
 PY
 )"
+SERVER_TESTS=0
+if [ -f server/server.test.mjs ] && [ -d server/node_modules ]; then
+  echo "==> server tests"
+  if ! node --test server/server.test.mjs >/tmp/baki-ship-server-tests.log 2>&1; then
+    tail -30 /tmp/baki-ship-server-tests.log >&2
+    exit 1
+  fi
+  SERVER_TESTS="$(grep -E '^ℹ tests' /tmp/baki-ship-server-tests.log | awk '{print $3}' | tail -1)"
+  TESTS=$((TESTS + SERVER_TESTS))
+fi
 
 echo "==> merging $BRANCH into master"
 git switch master >/dev/null

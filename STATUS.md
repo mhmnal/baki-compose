@@ -8,7 +8,7 @@
 | versionCode | **364** |
 | APK | `dist/baki-compose-0.138.0.apk` · R8 · **8542356 bytes** |
 | SHA-256 | `20b9ee3bf51b0362a7fbd9bce31bd64a4c7ebcb275a5140bdd408cdbc86d6424` |
-| Tests | **316 tests, 0 failures** |
+| Tests | **320 tests (316 app + 4 server), 0 failures** |
 | Phone | **Mobile install pending — no ADB devices enumerated** |
 | Desktop | **0.138.0 installed** |
 | Handoff | `feat/0.138-baki-server` |
