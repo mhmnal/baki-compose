@@ -497,18 +497,12 @@ fun BakiMorphFab(
         label = "morphFabRotation",
     )
     val containerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = when {
-            open -> scheme.surfaceContainerHighest
-            else -> scheme.tertiary
-        },
+        targetValue = scheme.tertiary,
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabBg",
     )
     val contentColor by androidx.compose.animation.animateColorAsState(
-        targetValue = when {
-            open -> scheme.onSurface
-            else -> scheme.onTertiary
-        },
+        targetValue = scheme.onTertiary,
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
     )
@@ -519,12 +513,11 @@ fun BakiMorphFab(
         shape = fabShape,
         color = containerColor,
         contentColor = contentColor,
-        shadowElevation = 0.dp,
+        shadowElevation = if (open) 6.dp else 0.dp,
         tonalElevation = 0.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             when {
-                open -> scheme.outlineVariant
                 dynamic -> scheme.outlineVariant.copy(alpha = 0.35f)
                 else -> BraunCarbon.copy(alpha = 0.24f)
             },

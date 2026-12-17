@@ -761,7 +761,7 @@ private fun AppContent(repo: BakiRepo) {
         ) {
             Box(
                 Modifier.fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f))
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.36f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -850,14 +850,18 @@ private fun AppContent(repo: BakiRepo) {
         }
     }
 
-    // M3 Expressive quick-action menu, blooming above the detached FAB.
+    // M3 Expressive FAB menu: floating tonal pills blooming directly above the morphed circle close FAB.
     val menuMotion = MaterialTheme.motionScheme
     val menuEnter = if (reduceMotion) snap<Float>() else menuMotion.defaultSpatialSpec<Float>()
     val menuSlide = if (reduceMotion) snap<IntOffset>() else menuMotion.defaultSpatialSpec<IntOffset>()
     if (!wide) {
         Box(
             modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = if (stackFab) measuredNavHeight + 76.dp else measuredNavHeight + 12.dp),
+                .navigationBarsPadding()
+                .padding(
+                    end = if (stackFab) Space.l else Space.m,
+                    bottom = if (stackFab) measuredNavHeight + 80.dp else navFloatLift + 76.dp,
+                ),
             contentAlignment = Alignment.BottomEnd,
         ) {
             AnimatedVisibility(
@@ -1433,59 +1437,24 @@ private fun QuickActionsMenu(
     onShift: () -> Unit,
     onQr: () -> Unit = {},
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dynamic = LocalBakiDynamicColor.current
-    val spendingSignal = if (dynamic) scheme.error else BraunSignalVermilion
-    val incomeSignal = if (dynamic) scheme.secondary else BraunSignalGreen
-    val shiftSignal = if (dynamic) scheme.tertiary else BraunSignalYellow
-    val qrSignal = if (dynamic) scheme.outline else BraunTitanium
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurface,
-        shadowElevation = 10.dp,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier.widthIn(max = 300.dp),
+    // Official M3 Expressive FAB Menu: right-aligned stack of individual floating tonal pills
+    // blooming bottom-to-top above the morphed close FAB (tertiaryContainer / onTertiaryContainer).
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        Column(Modifier.padding(vertical = Space.xs)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "/ QUICK ENTRY",
-                    color = scheme.onSurfaceVariant,
-                    fontFamily = LocalBakiMono.current,
-                    letterSpacing = 1.2.sp,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                )
-                Text(
-                    "01–04",
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontFamily = LocalBakiMono.current,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                )
-            }
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Add spending", BakiIcons.Receipt, index = "01", signalColor = spendingSignal, staggerMs = 70, onClick = onSpending)
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Add income", BakiIcons.Wallet, index = "02", signalColor = incomeSignal, staggerMs = 35, onClick = onIncome)
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Log shift", BakiIcons.Car, index = "03", signalColor = shiftSignal, staggerMs = 15, onClick = onShift)
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
-            SlipAction("Payment QR", BakiIcons.Phone, index = "04", signalColor = qrSignal, onClick = onQr)
-        }
+        M3eFabMenuPill("Payment QR", BakiIcons.Phone, staggerMs = 95, onClick = onQr)
+        M3eFabMenuPill("Log shift", BakiIcons.Car, staggerMs = 60, onClick = onShift)
+        M3eFabMenuPill("Add income", BakiIcons.Wallet, staggerMs = 30, onClick = onIncome)
+        M3eFabMenuPill("Add spending", BakiIcons.Receipt, staggerMs = 0, onClick = onSpending)
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SlipAction(
+private fun M3eFabMenuPill(
     label: String,
     icon: ImageVector,
-    index: String,
-    signalColor: Color,
     staggerMs: Long = 0,
     onClick: () -> Unit,
 ) {
@@ -1493,71 +1462,63 @@ private fun SlipAction(
     val reduced = LocalReducedMotion.current
     val motion = MaterialTheme.motionScheme
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val (pressShape, pressScale) = rememberM3ePressFeedback(
+        interactionSource = interaction,
+        restingCorner = 28.dp,
+        pressedCorner = 16.dp,
+    )
     var shown by remember { mutableStateOf(reduced) }
     LaunchedEffect(Unit) {
         if (!reduced && staggerMs > 0) delay(staggerMs)
         shown = true
     }
-    val enter by animateFloatAsState(
-        targetValue = if (shown) 1f else 0.75f,
+    val enterScale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.72f,
         animationSpec = if (reduced) snap() else motion.defaultSpatialSpec(),
-        label = "slipItemEnter",
+        label = "m3eFabPillEnter",
     )
-    val press by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = if (reduced) snap() else motion.fastSpatialSpec(),
-        label = "slipItemPress",
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
+        label = "m3eFabPillAlpha",
     )
-    Row(
-        Modifier
-            .fillMaxWidth()
+    val containerColor = scheme.tertiaryContainer
+    val contentColor = scheme.onTertiaryContainer
+
+    Surface(
+        onClick = {
+            PlatformEffects.haptic(Haptic.Tick)
+            onClick()
+        },
+        interactionSource = interaction,
+        shape = pressShape,
+        color = containerColor,
+        contentColor = contentColor,
+        shadowElevation = 4.dp,
+        tonalElevation = 0.dp,
+        modifier = Modifier
+            .heightIn(min = 56.dp)
             .graphicsLayer {
-                scaleX = enter * press
-                scaleY = enter * press
-                transformOrigin = TransformOrigin(1f, 1f)
-            }
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = {
-                    PlatformEffects.haptic(Haptic.Tick)
-                    onClick()
-                },
-            )
-            .heightIn(min = 52.dp)
-            .padding(horizontal = Space.m, vertical = Space.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                scaleX = enterScale * pressScale
+                scaleY = enterScale * pressScale
+                alpha = enterAlpha
+                transformOrigin = TransformOrigin(1f, 0.5f)
+            },
     ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(signalColor),
-        )
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(scheme.surfaceContainerLow)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
         ) {
-            Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+            Text(
+                label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
-        Text(
-            label,
-            color = scheme.onSurface,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            index,
-            color = scheme.onSurfaceVariant,
-            fontFamily = LocalBakiMono.current,
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-        )
     }
 }
 
