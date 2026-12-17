@@ -512,10 +512,11 @@ fun BakiMorphFab(
         animationSpec = if (reduced) snap() else motion.fastEffectsSpec(),
         label = "morphFabFg",
     )
+    val fabShape = rememberM3eFabShape(open = open)
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = CircleShape,
+        shape = fabShape,
         color = containerColor,
         contentColor = contentColor,
         shadowElevation = 0.dp,

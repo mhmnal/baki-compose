@@ -76,6 +76,14 @@ internal fun M3eContractingHeroScaffold(
     val heroCollapsed by remember(maxCollapsePx, listState) {
         derivedStateOf { collapsePx >= maxCollapsePx * 0.45f || listState.firstVisibleItemIndex > 0 }
     }
+    val collapseFraction = if (maxCollapsePx > 0f) (collapsePx / maxCollapsePx).coerceIn(0f, 1f) else 0f
+    var prevCollapsed by remember(resetKey) { mutableStateOf(false) }
+    LaunchedEffect(heroCollapsed) {
+        if (heroCollapsed != prevCollapsed) {
+            prevCollapsed = heroCollapsed
+            PlatformEffects.haptic(Haptic.SegmentTick)
+        }
+    }
     val atListTop by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
     }
@@ -145,7 +153,15 @@ internal fun M3eContractingHeroScaffold(
                 label = "m3eHeroMorph",
             ) { collapsed ->
                 if (!collapsed) {
-                    Box(Modifier.fillMaxWidth()) { expandedHero() }
+                    val scaleAnticipation = if (reduced) 1f else 1f - (collapseFraction * 0.045f)
+                    val alphaAnticipation = if (reduced) 1f else 1f - (collapseFraction * 0.22f)
+                    Box(
+                        Modifier.fillMaxWidth().graphicsLayer {
+                            scaleX = scaleAnticipation
+                            scaleY = scaleAnticipation
+                            alpha = alphaAnticipation
+                        },
+                    ) { expandedHero() }
                 } else {
                     Column(Modifier.fillMaxWidth()) {
                         CompactHeroPill(
@@ -210,8 +226,8 @@ private fun CompactHeroPill(
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                 )
-                Text(
-                    "RM ${rm(cents)}",
+                RollingMoneyText(
+                    cents = cents,
                     color = if (accentAmount) scheme.primary else scheme.onSurface,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,

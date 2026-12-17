@@ -67,13 +67,14 @@ object BakiMotion {
     fun spatialDp(): FiniteAnimationSpec<Dp> = MaterialTheme.motionScheme.defaultSpatialSpec()
 }
 
-/** Tactile 0.97× press squish for non-cover chips/buttons; automatically disabled under reduced motion. */
+/** Tactile 0.965× M3E spring press squish for non-cover chips/buttons; disabled under reduced motion. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun Modifier.bakiPressSquish(interactionSource: InteractionSource): Modifier = composed {
     val reduced = LocalReducedMotion.current
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (!reduced && pressed) 0.97f else 1f,
-        animationSpec = BakiMotion.tweenOrSnap(90),
+        targetValue = if (!reduced && pressed) 0.965f else 1f,
+        animationSpec = if (reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "bakiPressSquish",
     )
     if (reduced) this else this.graphicsLayer {

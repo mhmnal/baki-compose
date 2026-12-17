@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -42,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -70,6 +73,35 @@ fun HoursHeatmap(store: Store) {
         }
         Spacer(Modifier.height(3.dp))
         val dayNames = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(blocks) {
+                    detectDragGestures(
+                        onDragStart = { pos ->
+                            val labelW = Space.l.toPx()
+                            val gridW = (size.width - labelW).coerceAtLeast(1f)
+                            val b = (((pos.x - labelW) / gridW) * 6f).toInt().coerceIn(0, 5)
+                            val d = ((pos.y / size.height.coerceAtLeast(1)) * 7f).toInt().coerceIn(0, 6)
+                            if (selected != (d to b)) {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                selected = d to b
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val labelW = Space.l.toPx()
+                            val gridW = (size.width - labelW).coerceAtLeast(1f)
+                            val b = (((change.position.x - labelW) / gridW) * 6f).toInt().coerceIn(0, 5)
+                            val d = ((change.position.y / size.height.coerceAtLeast(1)) * 7f).toInt().coerceIn(0, 6)
+                            if (selected != (d to b)) {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                selected = d to b
+                            }
+                        },
+                    )
+                },
+        ) {
         for (d in 0..6) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 1.dp),
@@ -102,8 +134,14 @@ fun HoursHeatmap(store: Store) {
                         else -> scheme.onSurface.copy(alpha = 0.14f + fraction * 0.72f)
                     }
                     val cellShape = MaterialTheme.shapes.extraSmall
+                    val cellScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isSel) 1.08f else 1f,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "heatCellPop",
+                    )
                     Box(
                         Modifier.weight(1f).height(22.dp)
+                            .graphicsLayer { scaleX = cellScale; scaleY = cellScale }
                             .clip(cellShape)
                             .background(cellBg)
                             .border(
@@ -120,6 +158,7 @@ fun HoursHeatmap(store: Store) {
                     )
                 }
             }
+        }
         }
         Spacer(Modifier.height(Space.s))
         @OptIn(ExperimentalLayoutApi::class)

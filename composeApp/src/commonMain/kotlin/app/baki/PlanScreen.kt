@@ -103,6 +103,7 @@ fun PlanScreen(
                     modifier = Modifier.fillMaxWidth(),
                     bloom = BloomKind.VAULT,
                     mood = safeMood,
+                    sharedKey = "baki-money-hero",
                 ) {
                     val board = LocalBakiBoard.current
                     HeroAmount(

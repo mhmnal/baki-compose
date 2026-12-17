@@ -1,17 +1,25 @@
 package app.baki
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
-
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,13 +28,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,8 +95,20 @@ fun RouteMap(
     zoomScale: Float = 1f,
     panOffset: Offset = Offset.Zero,
     onZoomPanChange: ((scale: Float, pan: Offset) -> Unit)? = null,
+    hotspots: List<SpatialHotspot> = emptyList(),
+    liveBeacon: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
+    val beaconPulse = if (liveBeacon && !reduced) {
+        val infinite = rememberInfiniteTransition(label = "liveBeacon")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Restart),
+            label = "beaconRadius",
+        ).value
+    } else 0f
     // subscribe to the tile cache so newly arrived tiles redraw the canvas
     val tileVersion = TileCache.version
     val measurer = rememberTextMeasurer()
@@ -127,10 +150,20 @@ fun RouteMap(
         val interactionMod = if (interactive && onZoomPanChange != null) {
             Modifier
                 .pointerInput(zoomScale, panOffset) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        onZoomPanChange(zoomScale, panOffset + dragAmount)
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val nextScale = (zoomScale * zoom).coerceIn(1f, 6f)
+                        val nextPan = if (nextScale <= 1.01f) Offset.Zero else panOffset + pan
+                        onZoomPanChange(nextScale, nextPan)
                     }
+                }
+                .pointerInput(zoomScale, panOffset) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            if (zoomScale > 1.3f) onZoomPanChange(1f, Offset.Zero)
+                            else onZoomPanChange(2.4f, Offset.Zero)
+                        },
+                    )
                 }
                 .pointerInput(zoomScale, panOffset) {
                     awaitPointerEventScope {
@@ -275,17 +308,40 @@ fun RouteMap(
                 }
             }
 
+            // Spatial fare-yield (green) and zero-fare wait-trap (amber/red) halos
+            if (hotspots.isNotEmpty()) {
+                val yieldColor = Color(0xFF34C759)
+                val trapColor = scheme.error
+                hotspots.forEach { h ->
+                    val center = proj.project(RoutePoint(h.lat, h.lon, 0L))
+                    val c = if (h.kind == HotspotKind.FARE_YIELD) yieldColor else trapColor
+                    val outerR = (14f + 16f * h.intensity).dp.toPx()
+                    val innerR = (5f + 4f * h.intensity).dp.toPx()
+                    drawCircle(c.copy(alpha = 0.14f + 0.14f * h.intensity), radius = outerR, center = center)
+                    drawCircle(c.copy(alpha = 0.72f), radius = innerR, center = center)
+                    drawCircle(scheme.surface.copy(alpha = 0.85f), radius = innerR * 0.42f, center = center)
+                }
+            }
+
             // A (hollow ring) / B (filled dot) markers per shift (omitted on multi-shift 30d overlays)
             if (showPins) {
-                routes.forEach { mapRoute ->
+                routes.forEachIndexed { rIdx, mapRoute ->
                     val textColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
                     val rimColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
                     val markerStyle = endpointStyle.copy(color = textColor)
                     mapRoute.route.start?.let {
                         drawEndpoint(proj.project(it), mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)
                     }
-                    mapRoute.route.end?.let {
-                        drawEndpoint(proj.project(it), mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+                    mapRoute.route.end?.let { endPt ->
+                        val endCenter = proj.project(endPt)
+                        if (liveBeacon && rIdx == routes.lastIndex) {
+                            val haloR = (10f + 18f * beaconPulse).dp.toPx()
+                            drawCircle(scheme.primary.copy(alpha = (1f - beaconPulse) * 0.36f), radius = haloR, center = endCenter)
+                            drawCircle(scheme.surface, radius = 9.dp.toPx(), center = endCenter)
+                            drawCircle(scheme.primary, radius = 6.dp.toPx(), center = endCenter)
+                        } else {
+                            drawEndpoint(endCenter, mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+                        }
                     }
                 }
             }
@@ -353,51 +409,168 @@ private fun DrawScope.drawEndpoint(
 }
 
 
-/** Full-screen read-only day map. Still inert: it is a bigger card, not an interactive map. */
+/** Full-screen interactive day/overlay map with pinch-zoom, Speed Heat, Hotspots, and Timeline Replay. */
 @Composable
 fun DayMapFullScreen(
     date: String,
     routes: List<MapRoute>,
     showPins: Boolean = true,
+    hotspots: List<SpatialHotspot> = emptyList(),
+    liveBeacon: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val km = routes.sumOf { routeMetres(it.route.points) } / 1000.0
+    var speedHeat by remember { mutableStateOf(false) }
+    var showHotspots by remember(hotspots) { mutableStateOf(hotspots.isNotEmpty()) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var panOffset by remember { mutableStateOf(Offset.Zero) }
+    var scrubFraction by remember { mutableStateOf<Float?>(null) }
+    val primaryPts = remember(routes) { routes.firstOrNull()?.route?.points.orEmpty() }
+    val canReplay = showPins && primaryPts.size >= 4
+    var lastHapticBucket by remember { mutableStateOf(-1) }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        PlatformBackHandler(enabled = true) { onDismiss() }
         Box(
-            Modifier.fillMaxSize().background(scheme.surface).padding(Space.l),
+            Modifier.fillMaxSize().background(scheme.surface).systemBarsPadding().padding(Space.l),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
                         Text(prettyDate(date), color = scheme.onSurface, style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "${routes.size} shift${if (routes.size == 1) "" else "s"} · %.1f km".format(km),
+                            "${routes.size} shift${if (routes.size == 1) "" else "s"} · %.1f km".format(km) +
+                                if (zoomScale > 1.05f) " · %.1f×".format(zoomScale) else "",
                             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         )
                     }
-                    Text(
-                        "Close", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.heightIn(min = Control.primary)
-                            .clip(CircleShape).clickable { onDismiss() }
-                            .padding(horizontal = Space.m, vertical = 8.dp),
-                    )
+                    Surface(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        color = scheme.surfaceContainerHighest,
+                    ) {
+                        Text(
+                            "Close",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.padding(horizontal = Space.m, vertical = 10.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(Space.m))
-                RouteMap(routes = routes, showPins = showPins, modifier = Modifier.fillMaxWidth().weight(1f))
-                Spacer(Modifier.height(Space.m))
-                // legend: which colour is which shift (capped to 8 most recent on multi-week overlays)
-                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    routes.takeLast(8).reversed().forEach { mapRoute ->
+                Spacer(Modifier.height(Space.s))
+                // Floating M3E pill controls: Speed Heat, Hotspots, Reset View
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    FilledTonalButton(
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); speedHeat = !speedHeat },
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (speedHeat) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                            contentColor = if (speedHeat) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        ),
+                    ) {
+                        Text(if (speedHeat) "Speed heat · ON" else "Speed heat", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    }
+                    if (hotspots.isNotEmpty()) {
+                        FilledTonalButton(
+                            onClick = { PlatformEffects.haptic(Haptic.Tick); showHotspots = !showHotspots },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                containerColor = if (showHotspots) scheme.tertiaryContainer else scheme.surfaceContainerHigh,
+                                contentColor = if (showHotspots) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                            ),
+                        ) {
+                            Text(if (showHotspots) "Hotspots · ON" else "Hotspots", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                    if (zoomScale > 1.05f || panOffset != Offset.Zero) {
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                zoomScale = 1f
+                                panOffset = Offset.Zero
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text("Reset", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.s))
+                RouteMap(
+                    routes = routes,
+                    showPins = showPins,
+                    interactive = true,
+                    speedHeat = speedHeat,
+                    activeFraction = scrubFraction,
+                    zoomScale = zoomScale,
+                    panOffset = panOffset,
+                    onZoomPanChange = { s, p -> zoomScale = s; panOffset = p },
+                    hotspots = if (showHotspots) hotspots else emptyList(),
+                    liveBeacon = liveBeacon,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+                if (canReplay) {
+                    Spacer(Modifier.height(Space.s))
+                    val frac = scrubFraction ?: 1f
+                    val activeIdx = (frac.coerceIn(0f, 1f) * (primaryPts.lastIndex)).roundToInt()
+                    val activePt = primaryPts[activeIdx]
+                    val kmh = (activePt.speed * 3.6).coerceIn(0.0, 160.0)
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = scheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    "REPLAY · ${clockLabel(activePt)}",
+                                    color = scheme.primary,
+                                    fontFamily = LocalBakiMono.current,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                                Text(
+                                    "${"%.0f".format(kmh)} km/h",
+                                    color = scheme.onSurface,
+                                    fontFamily = LocalBakiMono.current,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                            Slider(
+                                value = frac,
+                                onValueChange = { next ->
+                                    scrubFraction = next
+                                    val bucket = (next * 20f).toInt()
+                                    if (bucket != lastHapticBucket) {
+                                        lastHapticBucket = bucket
+                                        PlatformEffects.haptic(Haptic.SegmentTick)
+                                    }
+                                },
+                                valueRange = 0f..1f,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.s))
+                // legend: which colour is which shift (capped to 6 most recent on multi-week overlays)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    routes.takeLast(6).reversed().forEach { mapRoute ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(10.dp).clip(CircleShape).background(mapRoute.color))
                             Spacer(Modifier.width(Space.s))
-                            Text(mapRoute.label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            Text(mapRoute.label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "${clockLabel(mapRoute.route.start)} – ${clockLabel(mapRoute.route.end)}",
-                                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             )
                         }
                     }

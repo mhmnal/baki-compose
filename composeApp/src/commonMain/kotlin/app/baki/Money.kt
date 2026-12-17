@@ -174,7 +174,8 @@ fun BakiAmountText(
     )
 }
 
-/** Mechanical per-digit counter for secondary readouts; snaps cleanly under reduced motion. */
+/** Direction-aware spring per-digit slot reel; rolls up on increases, down on decreases, snaps under reduced motion. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RollingMoneyText(
     cents: Long,
@@ -184,18 +185,23 @@ fun RollingMoneyText(
     prefix: String = "RM\u00A0",
 ) {
     val reduced = LocalReducedMotion.current
-    val text = prefix + rm(cents)
+    val sign = if (cents < 0L) "−" else ""
+    val text = sign + prefix + rm(kotlin.math.abs(cents))
     if (reduced) {
         Text(text, color = color, style = style.copy(fontFeatureSettings = "tnum"), maxLines = 1, modifier = modifier)
         return
     }
+    var prevCents by remember { mutableStateOf(cents) }
+    val direction = if (cents >= prevCents) 1 else -1
+    LaunchedEffect(cents) { prevCents = cents }
+    val motion = MaterialTheme.motionScheme
     Row(modifier) {
         text.forEachIndexed { idx, ch ->
             AnimatedContent(
                 targetState = ch,
                 transitionSpec = {
-                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(140)))
-                        .togetherWith(slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 2 } + fadeOut(tween(120)))
+                    (slideInVertically(motion.fastSpatialSpec()) { full -> direction * (full / 2) } + fadeIn(motion.fastEffectsSpec()))
+                        .togetherWith(slideOutVertically(motion.fastSpatialSpec()) { full -> -direction * (full / 2) } + fadeOut(motion.fastEffectsSpec()))
                 },
                 label = "roll-$idx",
             ) { c ->

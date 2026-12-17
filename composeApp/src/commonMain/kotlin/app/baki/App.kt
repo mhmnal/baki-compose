@@ -413,15 +413,18 @@ private fun AppContent(repo: BakiRepo) {
     }
 
     var predictiveBackProgress by remember { mutableStateOf(0f) }
+    var predictiveBackEdge by remember { mutableIntStateOf(0) }
+    // Handle quick-actions menu separately so swiping back deflates the menu without shrinking the whole screen.
+    PlatformBackHandler(enabled = addMenuOpen) { addMenuOpen = false }
     PlatformPredictiveBackHandler(
-        enabled = addMenuOpen || adding != 0 || settingsOpen || activityOpen || tab != 0,
+        enabled = !addMenuOpen && (adding != 0 || settingsOpen || activityOpen || tab != 0),
         onProgress = { predictiveBackProgress = it },
+        onEdge = { predictiveBackEdge = it },
         onCancel = { predictiveBackProgress = 0f },
         onBack = {
             predictiveBackProgress = 0f
             when {
-                addMenuOpen -> addMenuOpen = false
-                adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null }
+                adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null; presetOdo = null }
                 settingsOpen -> settingsOpen = false
                 activityOpen -> activityOpen = false
                 tab != 0 -> tab = 0
@@ -538,9 +541,7 @@ private fun AppContent(repo: BakiRepo) {
                         androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
                     } else {
                         val fade = motion.fastEffectsSpec<Float>()
-                        val sharedHeroHop =
-                            (initialState == 0 && targetState == 1) ||
-                                (initialState == 1 && targetState == 0)
+                        val sharedHeroHop = initialState in 0..2 && targetState in 0..2 && initialState != targetState
                         if (sharedHeroHop) {
                             // The shared money hero already carries the spatial movement; clear the
                             // outgoing amount in 65ms before fading in the incoming screen.
@@ -554,12 +555,18 @@ private fun AppContent(repo: BakiRepo) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val s = 1f - predictiveBackProgress * 0.08f
-                    scaleX = s
-                    scaleY = s
-                    alpha = 1f - predictiveBackProgress * 0.25f
-                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .let { m -> if (predictiveBackProgress > 0.01f) m.clip(MaterialTheme.shapes.extraLarge) else m }
+                    .graphicsLayer {
+                        val p = predictiveBackProgress
+                        val s = 1f - p * 0.08f
+                        scaleX = s
+                        scaleY = s
+                        // Shift subtly away from the gesture edge (0 = left edge -> shift right; 1 = right edge -> shift left)
+                        translationX = (if (predictiveBackEdge == 0) 1f else -1f) * p * 28.dp.toPx()
+                        alpha = 1f - p * 0.20f
+                    },
                 label = "tab",
             ) { current ->
             CompositionLocalProvider(

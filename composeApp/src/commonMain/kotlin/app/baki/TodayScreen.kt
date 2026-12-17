@@ -193,12 +193,29 @@ fun TodayScreen(
             }
         },
     ) { heroScrollMod ->
+    val refreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = repo.status == "syncing",
-        onRefresh = { scope.launch { repo.sync() } },
+        onRefresh = {
+            PlatformEffects.haptic(Haptic.ToggleOn)
+            scope.launch { repo.sync() }
+        },
+        state = refreshState,
         modifier = Modifier.weight(1f).fillMaxWidth(),
-        // the header dot already reports sync state, so no spinner over the content
-        indicator = {},
+        indicator = {
+            if (repo.status == "syncing" || refreshState.distanceFraction > 0.08f) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = Space.s),
+                ) {
+                    androidx.compose.material3.LoadingIndicator(
+                        modifier = Modifier.size(34.dp),
+                        color = scheme.primary,
+                    )
+                }
+            }
+        },
     ) {
     LazyColumn(
         state = listState,
