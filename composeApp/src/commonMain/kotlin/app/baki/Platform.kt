@@ -13,3 +13,6 @@ expect fun supportsDynamicColor(): Boolean
 /** Platform Material You dynamic color scheme, or null when unsupported. */
 @androidx.compose.runtime.Composable
 expect fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme?
+
+/** Short human-readable device name sent in X-Baki-Device for server health diagnostics. */
+expect fun platformDeviceLabel(): String

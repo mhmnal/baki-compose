@@ -2557,6 +2557,11 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
         nav.toast(text)
     }
 
+    LaunchedEffect(repo.config.serverUrl, repo.lastSyncAt) {
+        repo.refreshServerMeta()
+    }
+    var backingUpServer by remember { mutableStateOf(false) }
+
     Box(
         Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s).verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter,
@@ -2566,7 +2571,9 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
         horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.Top,
     ) {
-        val leftColCount = if (PlatformEffects.devToolsEnabled()) 3 else 2
+        val health = repo.serverHealth
+        val hasDevTools = PlatformEffects.devToolsEnabled()
+        val leftColCount = 2 + (if (health != null) 1 else 0) + (if (hasDevTools) 1 else 0)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(0, leftColCount)) {
             DeskLabel("CONNECTION")
@@ -2670,8 +2677,89 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 contentColor = scheme.onPrimaryContainer,
             )) { Text("Save route settings") }
         }
-        if (PlatformEffects.devToolsEnabled()) {
+        if (health != null) {
             DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(2, leftColCount)) {
+                DeskLabel("SERVER HEALTH")
+                Spacer(Modifier.height(Space.xs))
+                val routesMb = if (health.routesBytes >= 1_048_576L) {
+                    "%.1f MB".format(health.routesBytes / 1_048_576.0)
+                } else {
+                    "${(health.routesBytes / 1024L).coerceAtLeast(0L)} KB"
+                }
+                val upLabel = when {
+                    health.uptimeSec >= 86_400L -> "${health.uptimeSec / 86_400L}d ${(health.uptimeSec % 86_400L) / 3600L}h"
+                    health.uptimeSec >= 3600L -> "${health.uptimeSec / 3600L}h ${(health.uptimeSec % 3600L) / 60L}m"
+                    else -> "${(health.uptimeSec / 60L).coerceAtLeast(1L)}m"
+                }
+                Text(
+                    "${health.entries} entries · ${health.shifts} shifts · ${health.routes} routes ($routesMb) · up $upLabel",
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                )
+                if (health.devices.isNotEmpty()) {
+                    Spacer(Modifier.height(Space.xs))
+                    health.devices.take(4).forEach { dev ->
+                        val seenMs = runCatching { java.time.Instant.parse(dev.lastSeenAt).toEpochMilli() }.getOrNull()
+                        val seenLabel = if (seenMs != null) ago(nowMillis(), seenMs) else dev.lastSeenAt.take(16)
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                dev.name,
+                                color = scheme.onSurface,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            )
+                            Text(
+                                "${dev.ip} · $seenLabel",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.xs))
+                val backupText = health.latestBackup?.let { b ->
+                    val bMs = runCatching { java.time.Instant.parse(b.at).toEpochMilli() }.getOrNull()
+                    val age = if (bMs != null) ago(nowMillis(), bMs) else b.at.take(16)
+                    "Encrypted snapshot: ${b.name} · $age"
+                } ?: "No server encrypted snapshot yet"
+                Text(
+                    backupText,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(Space.s))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(
+                        enabled = !backingUpServer,
+                        onClick = {
+                            backingUpServer = true
+                            scope.launch {
+                                val res = repo.triggerServerBackup()
+                                backingUpServer = false
+                                note(if (res?.ok == true) "Encrypted snapshot saved: ${res.file}" else "Server backup failed")
+                            }
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = scheme.secondaryContainer,
+                            contentColor = scheme.onSecondaryContainer,
+                        ),
+                    ) { Text(if (backingUpServer) "Snapshotting…" else "Backup now") }
+                    TextButton(onClick = {
+                        scope.launch {
+                            repo.refreshServerMeta()
+                            note("Server health refreshed")
+                        }
+                    }) { Text("Refresh") }
+                }
+            }
+        }
+        if (hasDevTools) {
+            val devIdx = if (health != null) 3 else 2
+            DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(devIdx, leftColCount)) {
                 DeskLabel("PHONE PREVIEW")
                 Spacer(Modifier.height(Space.xs))
                 Text(

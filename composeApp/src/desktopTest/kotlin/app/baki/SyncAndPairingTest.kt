@@ -357,4 +357,91 @@ class SyncAndPairingTest {
             saveConfig(previousCfg)
         }
     }
+
+    @Test
+    fun semverComparisonDetectsNewerLanReleasesOnly() {
+        assertTrue(isNewerSemver("0.138.0", "0.137.0"))
+        assertTrue(isNewerSemver("0.137.1", "0.137.0"))
+        assertTrue(isNewerSemver("1.0.0", "0.999.9"))
+        assertFalse(isNewerSemver("0.137.0", "0.137.0"))
+        assertFalse(isNewerSemver("0.136.9", "0.137.0"))
+        assertFalse(isNewerSemver(null, "0.137.0"))
+        assertFalse(isNewerSemver("invalid", "0.137.0"))
+    }
+
+    @Test
+    fun trackerClientSupportsRouteDelta304DeviceHeaderLatestAndHealth(): Unit = runBlocking {
+        var lastDeviceHeader: String? = null
+        var lastRouteQuery: String? = null
+        val routeRequests = AtomicInteger(0)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/routes") { ex ->
+            lastDeviceHeader = ex.requestHeaders.getFirst("X-Baki-Device")
+            lastRouteQuery = ex.requestURI.rawQuery
+            val n = routeRequests.incrementAndGet()
+            val etag = "W/\"routes-v1\""
+            if (ex.requestHeaders.getFirst("If-None-Match") == etag) {
+                ex.responseHeaders.add("ETag", etag)
+                ex.sendResponseHeaders(304, -1)
+                ex.close()
+                return@createContext
+            }
+            val body = """{"ok":true,"items":[{"shiftId":"s1","date":"2026-12-17","blob":"sealed-blob-$n"}]}""".toByteArray()
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.responseHeaders.add("ETag", etag)
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        server.createContext("/api/latest") { ex ->
+            val body = """{"ok":true,"latest":{"name":"baki-compose-0.138.0.apk","version":"0.138.0","size":8500000,"sha256":"abc123","when":"2026-12-17 09:30","url":"/apk/baki-compose-0.138.0.apk"}}""".toByteArray()
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        server.createContext("/api/health") { ex ->
+            val body = """{"ok":true,"uptimeSec":7200,"dataDir":"/tmp/baki","entries":304,"shifts":42,"routes":18,"dataBytes":136000,"routesBytes":2700000,"sseClients":1,"devices":[{"name":"Pixel 8a","ip":"192.168.1.44","lastSeenAt":"2026-12-17T01:30:00Z","lastPath":"/api/data","requests":5}],"latestBackup":{"name":"baki-backup-2026-12-17.bakienc","bytes":180000,"at":"2026-12-17T01:00:00Z","encrypted":true}}""".toByteArray()
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        server.createContext("/api/backup/now") { ex ->
+            val body = """{"ok":true,"file":"baki-backup-2026-12-17-093500.bakienc","bytes":181234,"at":"2026-12-17T01:35:00Z","encrypted":true,"keySource":"token"}""".toByteArray()
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = TrackerClient(
+            baseUrl = "http://127.0.0.1:${server.address.port}",
+            token = "tok",
+            deviceLabel = "Pixel 8a",
+        )
+        try {
+            val first = assertNotNull(client.pullRoutesDelta("2026-11-01", updatedAfterMs = 1700000000000L))
+            assertEquals(1, first.size)
+            assertEquals("Pixel 8a", lastDeviceHeader)
+            assertEquals("since=2026-11-01&updatedAfter=1700000000000", lastRouteQuery)
+
+            // Second identical call sends If-None-Match and receives 304 -> null
+            assertNull(client.pullRoutesDelta("2026-11-01", updatedAfterMs = 1700000000000L))
+
+            val latest = assertNotNull(client.checkLatestApk())
+            assertEquals("0.138.0", latest.version)
+            assertEquals("/apk/baki-compose-0.138.0.apk", latest.url)
+
+            val health = assertNotNull(client.fetchHealth())
+            assertEquals(304, health.entries)
+            assertEquals(1, health.devices.size)
+            assertEquals("Pixel 8a", health.devices.first().name)
+            assertEquals("baki-backup-2026-12-17.bakienc", health.latestBackup?.name)
+
+            val backup = assertNotNull(client.triggerEncryptedBackup())
+            assertTrue(backup.ok)
+            assertTrue(backup.encrypted)
+            assertEquals("token", backup.keySource)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
 }

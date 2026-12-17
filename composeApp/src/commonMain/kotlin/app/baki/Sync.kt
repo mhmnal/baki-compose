@@ -53,6 +53,81 @@ private data class RoutesBody(val items: List<RouteBlob>)
 @Serializable
 private data class RoutesResponse(val ok: Boolean = true, val items: List<RouteBlob> = emptyList())
 
+/** Latest release APK published on the LAN sync server (`GET /api/latest`). */
+@Serializable
+data class LatestApkInfo(
+    val name: String = "",
+    val version: String? = null,
+    val size: Long = 0L,
+    val sha256: String = "",
+    @SerialName("when") val whenText: String = "",
+    val url: String = "",
+)
+
+@Serializable
+private data class LatestApkEnvelope(val ok: Boolean = true, val latest: LatestApkInfo? = null)
+
+/** Recently seen client device reported by `GET /api/health`. */
+@Serializable
+data class ServerDeviceInfo(
+    val name: String = "",
+    val ip: String = "",
+    val lastSeenAt: String = "",
+    val lastPath: String = "",
+    val requests: Int = 0,
+)
+
+/** Latest daily AES-256-GCM encrypted backup reported by `GET /api/health`. */
+@Serializable
+data class ServerBackupInfo(
+    val name: String = "",
+    val bytes: Long = 0L,
+    val at: String = "",
+    val encrypted: Boolean = true,
+)
+
+/** Live backend diagnostics returned by `GET /api/health`. */
+@Serializable
+data class ServerHealth(
+    val ok: Boolean = true,
+    val uptimeSec: Long = 0L,
+    val dataDir: String = "",
+    val entries: Int = 0,
+    val shifts: Int = 0,
+    val routes: Int = 0,
+    val dataBytes: Long = 0L,
+    val routesBytes: Long = 0L,
+    val sseClients: Int = 0,
+    val devices: List<ServerDeviceInfo> = emptyList(),
+    val latestBackup: ServerBackupInfo? = null,
+    val latestApk: LatestApkInfo? = null,
+)
+
+/** Result of an on-demand encrypted server backup (`POST /api/backup/now`). */
+@Serializable
+data class ServerBackupResult(
+    val ok: Boolean = false,
+    val file: String = "",
+    val bytes: Long = 0L,
+    val at: String = "",
+    val encrypted: Boolean = true,
+    val keySource: String = "",
+)
+
+/** True when [candidate] is a strictly newer `major.minor.patch` version than [current]. */
+fun isNewerSemver(candidate: String?, current: String): Boolean {
+    fun parse(v: String?): List<Int>? {
+        val m = Regex("""(\d+)\.(\d+)\.(\d+)""").find(v ?: return null) ?: return null
+        return listOf(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+    }
+    val a = parse(candidate) ?: return false
+    val b = parse(current) ?: return false
+    for (i in 0..2) {
+        if (a[i] != b[i]) return a[i] > b[i]
+    }
+    return false
+}
+
 /**
  * The same tracker server the web app talks to, so both clients share one dataset.
  * `events()` is the live channel: the server broadcasts a change after any write.
@@ -61,10 +136,12 @@ class TrackerClient(
     var baseUrl: String,
     var token: String = "",
     private val http: HttpClient = defaultClient(),
+    private val deviceLabel: String = platformDeviceLabel(),
 ) {
 
     private fun HttpRequestBuilder.auth() {
         if (token.isNotBlank()) header("X-Baki-Token", token)
+        if (deviceLabel.isNotBlank()) header("X-Baki-Device", deviceLabel)
     }
 
     private fun checkStatus(status: HttpStatusCode, action: String) {
@@ -96,11 +173,35 @@ class TrackerClient(
     /** ETag of the last successful pull, so an unchanged store costs a header round-trip only. */
     private var etag: String? = null
 
+    /** ETag of the last successful routes pull for incremental 304 short-circuiting. */
+    private var routesEtag: String? = null
+
     /** Public unauthenticated reachability check used during discovery and health verification. */
     suspend fun ping(): Boolean = runCatching {
         val res = http.get("$baseUrl/api/ping")
         res.status.value in 200..299
     }.getOrDefault(false)
+
+    /** Public check for the newest published Android APK on the LAN server (`/api/latest`). */
+    suspend fun checkLatestApk(): LatestApkInfo? = runCatching {
+        val res = http.get("$baseUrl/api/latest") { auth() }
+        if (res.status != HttpStatusCode.OK) return@runCatching null
+        BakiJson.decodeFromString<LatestApkEnvelope>(res.bodyAsText()).latest
+    }.getOrNull()
+
+    /** Authenticated server health, device presence, and backup freshness (`/api/health`). */
+    suspend fun fetchHealth(): ServerHealth? = runCatching {
+        val res = http.get("$baseUrl/api/health") { auth() }
+        if (res.status != HttpStatusCode.OK) return@runCatching null
+        BakiJson.decodeFromString<ServerHealth>(res.bodyAsText())
+    }.getOrNull()
+
+    /** Triggers an immediate AES-256-GCM encrypted backup snapshot on the server. */
+    suspend fun triggerEncryptedBackup(): ServerBackupResult? = runCatching {
+        val res = http.post("$baseUrl/api/backup/now") { auth() }
+        if (res.status != HttpStatusCode.OK) return@runCatching null
+        BakiJson.decodeFromString<ServerBackupResult>(res.bodyAsText())
+    }.getOrNull()
 
     /** null means "nothing changed since the last pull". */
     suspend fun pull(): Store? {
@@ -152,9 +253,24 @@ class TrackerClient(
     }
 
     /** Traces recorded since [since] (a yyyy-MM-dd date). */
-    suspend fun pullRoutes(since: String): List<RouteBlob> {
-        val res = http.get("$baseUrl/api/routes?since=$since") { auth() }
+    suspend fun pullRoutes(since: String): List<RouteBlob> = pullRoutesDelta(since, updatedAfterMs = 0L).orEmpty()
+
+    /**
+     * Incremental traces pull using `If-None-Match` and optional `updatedAfter` timestamp cursor.
+     * Returns `null` on `304 Not Modified` (nothing changed since last pull).
+     */
+    suspend fun pullRoutesDelta(since: String, updatedAfterMs: Long = 0L): List<RouteBlob>? {
+        val qs = buildString {
+            append("since=").append(since)
+            if (updatedAfterMs > 0L) append("&updatedAfter=").append(updatedAfterMs)
+        }
+        val res = http.get("$baseUrl/api/routes?$qs") {
+            auth()
+            routesEtag?.let { header(HttpHeaders.IfNoneMatch, it) }
+        }
+        if (res.status == HttpStatusCode.NotModified) return null
         if (res.status != HttpStatusCode.OK) return emptyList()
+        res.headers[HttpHeaders.ETag]?.let { routesEtag = it }
         return BakiJson.decodeFromString<RoutesResponse>(res.bodyAsText()).items
     }
 

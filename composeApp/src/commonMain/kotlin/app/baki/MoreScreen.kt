@@ -477,8 +477,51 @@ internal fun MoreScreen(
         }
 
         if (moreTab == MoreTab.APP) {
+        LaunchedEffect(repo.config.serverUrl, repo.lastSyncAt) {
+            repo.refreshServerMeta()
+        }
+        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
         SectionTitle("Sync")
         Spacer(Modifier.height(Space.s))
+        val lanApk = repo.latestLanApk
+        if (lanApk != null && isNewerSemver(lanApk.version, APP_VERSION) && lanApk.url.isNotBlank()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = Space.s),
+                shape = MaterialTheme.shapes.large,
+                color = scheme.primaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Baki ${lanApk.version} ready on LAN",
+                            color = scheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        )
+                        val mb = "%.1f MB".format(lanApk.size / 1_048_576.0)
+                        Text(
+                            "${lanApk.name} · $mb",
+                            color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Button(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = {
+                            val target = repo.config.serverUrl.trimEnd('/') + lanApk.url
+                            runCatching { uriHandler.openUri(target) }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = scheme.primary,
+                            contentColor = scheme.onPrimary,
+                        ),
+                    ) { Text("Update") }
+                }
+            }
+        }
         Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
             Text("Server address", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold) )
             Text("where the tracker server is running", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium )

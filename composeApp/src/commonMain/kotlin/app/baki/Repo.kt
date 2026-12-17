@@ -73,6 +73,13 @@ class BakiRepo(
     /** records that differed on both sides during the last pull; newest edit wins. */
     var lastMergeConflicts by mutableStateOf(0)
         private set
+    /** Latest release APK advertised by the LAN sync server (`/api/latest`), if reachable. */
+    var latestLanApk by mutableStateOf<LatestApkInfo?>(null)
+        private set
+    /** Live server health & device diagnostics (`/api/health`), if reachable. */
+    var serverHealth by mutableStateOf<ServerHealth?>(null)
+        private set
+    private var lastRoutePullMs: Long = 0L
 
     fun close() {
         runCatching { wifiDisposer?.invoke() }
@@ -1774,12 +1781,13 @@ class BakiRepo(
         }
     }
 
-    /** Pull and open traces since [since]; returns how many were stored. */
+    /** Pull and open traces since [since]; returns how many were stored (0 on 304 Not Modified). */
     suspend fun pullRoutes(since: String): Int = withContext(Dispatchers.Default) {
         val secret = config.routeSecret
         if (secret.isBlank()) return@withContext 0
+        val items = client.pullRoutesDelta(since, updatedAfterMs = lastRoutePullMs) ?: return@withContext 0
         var stored = 0
-        client.pullRoutes(since).forEach { item ->
+        items.forEach { item ->
             runCatching {
                 val plain = RouteCrypto.open(secret, RouteBase64.decode(item.blob))
                 val route = BakiJson.decodeFromString(ShiftRoute.serializer(), plain.decodeToString())
@@ -1788,13 +1796,33 @@ class BakiRepo(
                 stored++
             }
         }
+        lastRoutePullMs = nowMillis()
         stored
+    }
+
+    /** Quietly refreshes `/api/latest` and `/api/health` when Settings opens; never disrupts sync. */
+    suspend fun refreshServerMeta() {
+        if (pausedOnCellular || config.serverUrl.isBlank()) return
+        val latest = client.checkLatestApk()
+        if (latest != null) latestLanApk = latest
+        val health = client.fetchHealth()
+        if (health != null) serverHealth = health
+    }
+
+    /** Triggers an on-demand AES-256-GCM encrypted backup snapshot on the LAN server. */
+    suspend fun triggerServerBackup(): ServerBackupResult? {
+        val result = client.triggerEncryptedBackup()
+        if (result?.ok == true) {
+            client.fetchHealth()?.let { serverHealth = it }
+        }
+        return result
     }
 
     fun setRouteSync(enabled: Boolean, secret: String) {
         config = config.copy(syncRoutes = enabled, routeSecret = secret.trim())
         persistConfig(config)
         pushedRouteIds.clear()
+        lastRoutePullMs = 0L
         if (enabled && secret.isNotBlank()) scope.launch { runCatching { pushRoutes(force = true) } }
     }
 
@@ -2069,6 +2097,9 @@ class BakiRepo(
         pausedOnCellular = false
         lastAutoDiscoverKey = null
         lastAutoDiscoverAt = 0L
+        lastRoutePullMs = 0L
+        latestLanApk = null
+        serverHealth = null
         startSyncLoops()
         scope.launch { runCatching { sync() } }
     }
@@ -2125,6 +2156,9 @@ class BakiRepo(
         pausedOnCellular = false
         lastAutoDiscoverKey = null
         lastAutoDiscoverAt = 0L
+        lastRoutePullMs = 0L
+        latestLanApk = null
+        serverHealth = null
         startSyncLoops()
         scope.launch { runCatching { sync() } }
         PlatformEffects.successFeedback()

@@ -27,3 +27,6 @@ actual fun platformDynamicColorScheme(dark: Boolean): androidx.compose.material3
     return base
 
 }
+
+actual fun platformDeviceLabel(): String =
+    android.os.Build.MODEL?.trim()?.takeIf { it.isNotBlank() }?.take(48) ?: "Android"
