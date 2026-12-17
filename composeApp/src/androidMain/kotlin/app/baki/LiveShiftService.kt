@@ -108,6 +108,18 @@ class LiveShiftService : Service() {
         return PendingIntent.getBroadcast(this, WidgetActions.ACTION_ADD_PAYOUT.hashCode(), i, flags)
     }
 
+    private fun togglePausePendingIntent(): PendingIntent {
+        val i = Intent(this, WidgetActions::class.java).apply {
+            action = WidgetActions.ACTION_TOGGLE_PAUSE
+        }
+        return PendingIntent.getBroadcast(
+            this,
+            WidgetActions.ACTION_TOGGLE_PAUSE.hashCode(),
+            i,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     private fun action(action: String): PendingIntent {
         val i = Intent(this, MainActivity::class.java).apply {
             this.action = action
@@ -125,34 +137,48 @@ class LiveShiftService : Service() {
         val live = runCatching { loadLive() }.getOrNull()
         val paused = live?.let { isPaused(it) } ?: false
         val summary = runCatching { loadWidgetSummary() }.getOrNull()
-        val detail = live?.let { liveNotificationLineFromSummary(summary, it) }
-            ?: "since ${startClock(startMs)} — tap to open Baki"
         val now = nowMillis()
+        val metrics = live?.let { liveMetricsFromSummary(summary, it, now) }
+        val detail = live?.let { liveNotificationLineFromSummary(summary, it, now) }
+            ?: "since ${startClock(startMs)} — tap to open Baki"
         val chronoBase = live?.let { now - liveWorkedMs(it, now) } ?: startMs
-        val progressPct = live?.let { shift ->
-            runCatching {
-                val be = liveBreakEven(loadLocal(), shift, now)
-                when {
-                    be.costs <= 0.01 -> if (be.earned > 0.0) 100 else 0
-                    else -> ((be.earned / be.costs) * 100.0).toInt().coerceIn(0, 100)
-                }
-            }.getOrDefault(0)
-        } ?: 0
+        val progressPct = metrics?.combinedPct ?: 0
         val title = "RM ${rmCompact(totalCents)} · ${if (paused) "On break" else "Live shift"}"
-        val subText = if (progressPct >= 100) "Break-even covered" else "Break-even $progressPct%"
+        val subText = when {
+            metrics?.coverRemMin != null && metrics.coverRemMin <= 30 ->
+                "Cover renews in ${metrics.coverRemMin}m"
+            metrics?.targetHit == true ->
+                "Goal hit · RM ${rmCompact(metrics.netCents)} net"
+            metrics?.breakEvenCovered == true ->
+                "Break-even ✓ · Goal ${metrics.stage2Pct}%"
+            metrics != null ->
+                "Break-even ${metrics.breakEvenPct}%"
+            else -> "Live shift"
+        }
+        val shortChip = when {
+            metrics?.coverRemMin != null && metrics.coverRemMin <= 15 -> "Cover ${metrics.coverRemMin}m"
+            else -> "RM ${rmCompact(totalCents)}"
+        }
 
-        // Android 16/17 (API 36+): promoted Live Update status-bar chip + progress style.
+        // Android 16/17 (API 36+): promoted Live Update status-bar chip + 2-stage progress style
+        // (Segment 1 = Break-even [0..50], Segment 2 = Daily take-home target [50..100]).
         if (Build.VERSION.SDK_INT >= 36) {
             val promoted = runCatching {
                 val progressStyle = Notification.ProgressStyle()
                     .setProgress(progressPct)
                     .setStyledByProgress(true)
+                    .setProgressSegments(
+                        listOf(
+                            Notification.ProgressStyle.Segment(50).setColor(getColor(android.R.color.system_accent3_400)),
+                            Notification.ProgressStyle.Segment(50).setColor(getColor(android.R.color.system_accent1_400)),
+                        ),
+                    )
                 val b = Notification.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.ic_widget_play)
                     .setContentTitle(title)
                     .setContentText(detail)
                     .setSubText(subText)
-                    .setShortCriticalText("RM ${rmCompact(totalCents)}")
+                    .setShortCriticalText(shortChip)
                     .setStyle(progressStyle)
                     .setWhen(chronoBase)
                     .setUsesChronometer(!paused)
@@ -173,7 +199,7 @@ class LiveShiftService : Service() {
                             .setAllowGeneratedReplies(false)
                             .build(),
                     )
-                    .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", action("pause")).build())
+                    .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", togglePausePendingIntent()).build())
                     .addAction(Notification.Action.Builder(null, "+ Expense", action("quick_add")).build())
                 b.build()
             }.getOrNull()
@@ -204,7 +230,7 @@ class LiveShiftService : Service() {
             .setContentIntent(open)
             // Android renders at most 3 actions; tapping the notification opens the live card / wrap-up.
             .addAction(compatInlineFare)
-            .addAction(0, if (paused) "Resume" else "Pause", action("pause"))
+            .addAction(0, if (paused) "Resume" else "Pause", togglePausePendingIntent())
             .addAction(0, "+ Expense", action("quick_add"))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         if (Build.VERSION.SDK_INT >= 31) {

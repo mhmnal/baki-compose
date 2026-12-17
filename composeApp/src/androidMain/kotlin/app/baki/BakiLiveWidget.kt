@@ -112,32 +112,33 @@ class BakiLiveWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.live_clock, View.VISIBLE)
             views.setViewVisibility(R.id.live_toggle, View.VISIBLE)
 
-            val be = runCatching { liveBreakEven(loadLocal(), live, nowMillis()) }.getOrNull()
-            val progressPct = when {
-                be == null -> 0
-                be.costs <= 0.01 -> if (be.earned > 0.0) 100 else 0
-                else -> ((be.earned / be.costs) * 100.0).toInt().coerceIn(0, 100)
-            }
+            val summary = runCatching { loadWidgetSummary() }.getOrNull()
+            val metrics = liveMetricsFromSummary(summary, live, nowMillis())
+            val progressPct = metrics.combinedPct
             views.setProgressBar(R.id.live_progress, 100, progressPct, false)
 
-            val base = android.os.SystemClock.elapsedRealtime() - liveWorkedMs(live)
+            val base = android.os.SystemClock.elapsedRealtime() - metrics.workedMs
             views.setChronometer(R.id.live_clock, base, null, !isPaused(live))
             views.setTextViewText(R.id.live_label, if (isPaused(live)) "ON BREAK" else "LIVE SHIFT")
 
-            val total = liveTotalCents(live)
-            val elapsed = liveWorkedMs(live) / 3_600_000.0
-            val rate = if (elapsed > 0.05) total / 100.0 / elapsed else 0.0
+            val total = metrics.earnedCents
+            val netRate = metrics.netPerHour
 
             if (expanded) {
                 views.setTextViewText(
                     R.id.live_breakeven_pill,
-                    if (progressPct >= 100) "Covered" else "Break-even $progressPct%",
+                    when {
+                        metrics.coverRemMin != null && metrics.coverRemMin <= 30 -> "Cover ${metrics.coverRemMin}m"
+                        metrics.targetHit -> "Goal hit ✓"
+                        metrics.breakEvenCovered -> "Goal ${metrics.stage2Pct}%"
+                        else -> "Break-even ${metrics.breakEvenPct}%"
+                    },
                 )
                 views.setTextViewText(R.id.live_earned_big, "RM ${rmCompact(total)}")
                 views.setTextViewText(
                     R.id.live_money,
                     buildString {
-                        if (rate > 0) append("RM ${"%.2f".format(rate)}/hr")
+                        if (netRate != null) append("RM ${"%.2f".format(netRate)}/h net")
                         if (isNotEmpty()) append(" · ")
                         append(if (isPaused(live)) "paused" else "since ${startClock(live.start)}")
                     },
@@ -149,7 +150,7 @@ class BakiLiveWidget : AppWidgetProvider() {
                     R.id.live_money,
                     buildString {
                         append("RM ${rmCompact(total)}")
-                        if (rate > 0) append(" · RM ${"%.1f".format(rate)}/h")
+                        if (netRate != null) append(" · RM ${"%.1f".format(netRate)}/h net")
                         append(if (isPaused(live)) " · paused" else " · ${progressPct}%")
                     },
                 )

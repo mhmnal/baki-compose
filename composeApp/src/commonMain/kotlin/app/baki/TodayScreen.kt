@@ -120,6 +120,7 @@ fun TodayScreen(
     onAdd: () -> Unit,
     onPrefillEntry: (String, Long) -> Unit = { _, _ -> },
     onEndShift: () -> Unit = {},
+    onOpenQr: () -> Unit = {},
     onOpenPlan: (() -> Unit)? = null,
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
@@ -306,7 +307,7 @@ fun TodayScreen(
                             slideInVertically(motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()) { it / 12 }
                     },
                 ) {
-                    LiveCard(repo, live, onPayout, onPayouts, onQuickLog = onPreset, onEndShift = onEndShift)
+                    LiveCard(repo, live, onPayout, onPayouts, onQuickLog = onPreset, onEndShift = onEndShift, onOpenQr = onOpenQr)
                 }
             }
         }

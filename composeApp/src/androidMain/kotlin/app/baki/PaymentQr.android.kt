@@ -248,3 +248,17 @@ private fun PaymentQrViewer(meta: PaymentQrMeta, onClose: () -> Unit) {
         }
     }
 }
+
+actual fun openPaymentQrDirectly(): Boolean {
+    val ctx = AppCtx.ctx ?: return false
+    val first = runCatching { loadQrIndex().firstOrNull() }.getOrNull() ?: return false
+    return runCatching {
+        ctx.startActivity(
+            Intent(ctx, QrActivity::class.java).apply {
+                putExtra(QrActivity.EXTRA_QR_ID, first.id)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            },
+        )
+        true
+    }.getOrDefault(false)
+}

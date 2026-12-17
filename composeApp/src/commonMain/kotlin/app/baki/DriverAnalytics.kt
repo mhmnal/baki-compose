@@ -1,6 +1,7 @@
 package app.baki
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 
@@ -195,4 +196,69 @@ fun formatBillsMilestoneTag(milestone: BillsMilestone): String? = when {
     milestone.shiftsLeft != null && milestone.shiftsLeft == 1 -> "~1 shift left"
     milestone.shiftsLeft != null && milestone.shiftsLeft > 1 -> "~${milestone.shiftsLeft} shifts left"
     else -> null
+}
+
+/** Marginal stay-vs-wrap guidance when a rolling 24h Grab Cover window is about to renew. */
+data class CoverCliffAdvice(
+    val minutesRemaining: Int,
+    val nextBlockLabel: String,
+    val expectedNetHrCents: Long,
+    val coverFeeCents: Long,
+    val breakEvenExtraMinutes: Int,
+    val worthRenewing: Boolean,
+    val headline: String,
+    val detail: String,
+)
+
+/**
+ * When [coverPaidUntil] expires within 1..90 minutes, compares the RM 7.50 renewal cost against the
+ * driver's historical net RM/hr for the upcoming clock window to advise wrapping up vs. staying out.
+ */
+@OptIn(kotlin.time.ExperimentalTime::class)
+fun computeCoverCliffAdvice(
+    store: Store,
+    nowMs: Long = nowMillis(),
+    tz: kotlinx.datetime.TimeZone = kotlinx.datetime.TimeZone.currentSystemDefault(),
+): CoverCliffAdvice? {
+    val paidUntil = coverPaidUntil(store, tz) ?: return null
+    val remMin = ((paidUntil - nowMs) / 60_000L).toInt()
+    if (remMin !in 1..90) return null
+
+    val feeCents = (store.settings.profit.grabInsurance * 100.0).roundToLong().coerceAtLeast(100L)
+    val nextInstant = kotlinx.datetime.Instant.fromEpochMilliseconds(paidUntil + 15 * 60_000L)
+    val nextDt = nextInstant.toLocalDateTime(tz)
+    val nextHour = nextDt.hour
+    val nextWindowId = WINDOW_SPECS.firstOrNull { nextHour in it.hours }?.id ?: "late"
+    val rhythm = computeDriverRhythm(store, today = nextDt.date.toString())
+    val window = rhythm.windows.firstOrNull { it.id == nextWindowId }
+    val targetCents = (store.settings.profit.targetRate.coerceAtLeast(10.0) * 100.0).roundToLong()
+    val expectedCents = if (window != null && window.shifts >= 2 && window.avgNetPerHourCents > 0L) {
+        window.avgNetPerHourCents
+    } else {
+        targetCents
+    }
+    val breakEvenMins = ceil((feeCents.toDouble() / expectedCents.coerceAtLeast(500L).toDouble()) * 60.0).toInt().coerceIn(5, 180)
+    val worthRenewing = expectedCents >= (targetCents * 1.1).roundToLong()
+    val blockLabel = window?.label ?: "Next block"
+    val remText = if (remMin >= 60) "${remMin / 60}h ${remMin % 60}m" else "${remMin}m"
+    val headline = if (worthRenewing) {
+        "Cover renews in $remText · peak ahead"
+    } else {
+        "Cover renews in $remText · good moment to wrap"
+    }
+    val detail = if (worthRenewing) {
+        "$blockLabel avg RM ${rm(expectedCents / 100.0)}/h — renewing RM ${rm(feeCents / 100.0)} pays back in ~${breakEvenMins}m."
+    } else {
+        "$blockLabel avg RM ${rm(expectedCents / 100.0)}/h — crossing 24h needs ~${breakEvenMins}m just to clear RM ${rm(feeCents / 100.0)}."
+    }
+    return CoverCliffAdvice(
+        minutesRemaining = remMin,
+        nextBlockLabel = blockLabel,
+        expectedNetHrCents = expectedCents,
+        coverFeeCents = feeCents,
+        breakEvenExtraMinutes = breakEvenMins,
+        worthRenewing = worthRenewing,
+        headline = headline,
+        detail = detail,
+    )
 }

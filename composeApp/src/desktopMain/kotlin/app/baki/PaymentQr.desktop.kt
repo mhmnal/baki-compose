@@ -30,3 +30,5 @@ actual fun PaymentQrSection() {
         )
     }
 }
+
+actual fun openPaymentQrDirectly(): Boolean = false

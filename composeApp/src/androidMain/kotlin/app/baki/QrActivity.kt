@@ -81,14 +81,32 @@ class QrActivity : ComponentActivity() {
                     bars.isAppearanceLightStatusBars = true
                     bars.isAppearanceLightNavigationBars = true
                 }
-                QrCustomerScreen(initialId = selectedId, onClose = { finishAndRemoveTask() })
+                QrCustomerScreen(
+                    initialId = selectedId,
+                    hasLiveShift = runCatching { loadLive() != null }.getOrDefault(false),
+                    onLogFare = {
+                        val i = Intent(this@QrActivity, MainActivity::class.java).apply {
+                            action = "payout"
+                            putExtra("scheme.action", "payout")
+                            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        }
+                        startActivity(i)
+                        finishAndRemoveTask()
+                    },
+                    onClose = { finishAndRemoveTask() },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QrCustomerScreen(initialId: String?, onClose: () -> Unit) {
+private fun QrCustomerScreen(
+    initialId: String?,
+    hasLiveShift: Boolean,
+    onLogFare: () -> Unit,
+    onClose: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     var items by remember { mutableStateOf(loadQrIndex()) }
     var selected by remember {
@@ -163,6 +181,15 @@ private fun QrCustomerScreen(initialId: String?, onClose: () -> Unit) {
                 color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
             )
+            if (hasLiveShift) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = onLogFare,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().padding(top = Space.xs),
+                ) {
+                    Text("Paid · Log fare", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                }
+            }
         }
     }
 }

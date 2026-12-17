@@ -2,6 +2,7 @@ package app.baki
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,15 +12,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToLong
 
@@ -74,27 +80,48 @@ fun EndShiftSheet(
         note: String,
         odoEnd: Double?,
         splitGoals: Boolean,
+        endMs: Long,
+        breakMinutes: Int,
+        markSettled: Boolean,
     ) -> Unit,
     onDiscard: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val now = nowMillis()
-    val workedMs = liveWorkedMs(live, now)
+    val openNow = remember(live.id) { nowMillis() }
+    var endMs by remember(live.id) { mutableLongStateOf(openNow) }
+    val autoBreakMin = remember(live.id, endMs) {
+        ((pausedMs(live, endMs) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
+    }
+    var breakOffsetMin by remember(live.id) { mutableIntStateOf(0) }
+    val breakMin = (autoBreakMin + breakOffsetMin).coerceIn(0, 24 * 60)
+    val elapsedMs = (endMs - live.start).coerceAtLeast(0L)
+    val workedMs = (elapsedMs - breakMin * 60_000L).coerceAtLeast(3 * 60_000L)
     val workedHours = max(0.05, workedMs / 3_600_000.0)
-    val breakMin = ((pausedMs(live, now) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
     val correctedKm = live.km * store.settings.gpsCorrection
     val payoutsCents = liveTotalCents(live)
-    val coverCents = draftCoverCharge(store, startDate(live.start), startClock(live.start))
+    val coverCents = draftCoverCharge(store, startDate(live.start), startClock(live.start), workedHours, breakMin)
+
+    var trailingIdle by remember(live.id) { mutableStateOf<TrailingIdleWindow?>(null) }
+    LaunchedEffect(live.id) {
+        trailingIdle = withContext(Dispatchers.Default) {
+            val pts = RouteStore.route(live.id)?.points.orEmpty()
+            detectTrailingStationaryStartMs(pts, openNow)
+        }
+    }
 
     var grossDigits by remember(live.id) { mutableStateOf(if (payoutsCents > 0L) payoutsCents.toString() else "") }
     var incentiveDigits by remember(live.id) { mutableStateOf("") }
-    var extraDigits by remember(live.id) { mutableStateOf("") }
-    var reimbursedTolls by remember(live.id) { mutableStateOf(false) }
+    var extraDigits by remember(live.id) {
+        mutableStateOf(if (live.tollPassThroughCents > 0L) live.tollPassThroughCents.toString() else "")
+    }
+    var reimbursedTolls by remember(live.id) { mutableStateOf(live.tollPassThroughCents > 0L) }
     var note by remember(live.id) { mutableStateOf("") }
     var odoEndText by remember(live.id) { mutableStateOf("") }
     var confirmDiscard by remember { mutableStateOf(false) }
     val goalSplit = remember(store.settings.goals) { computeShiftGoalSplit(store.settings.goals) }
     var splitGoals by remember(live.id, goalSplit.totalCents > 0L) { mutableStateOf(goalSplit.totalCents > 0L) }
+    // Default ON when entering total gross directly at wrap-up so Safe to Spend isn't dragged down by phantom unpaid payouts.
+    var markSettled by remember(live.id) { mutableStateOf(payoutsCents == 0L) }
 
     val grossCents = centsFromDigits(grossDigits)
     val incentiveCents = centsFromDigits(incentiveDigits)
@@ -126,7 +153,18 @@ fun EndShiftSheet(
                     Button(
                         onClick = {
                             if (grossCents > 0L) {
-                                onConfirmEnd(grossCents, incentiveCents, extraCents, reimbursedTolls, note, odoEnd, splitGoals && goalSplit.totalCents > 0L)
+                                onConfirmEnd(
+                                    grossCents,
+                                    incentiveCents,
+                                    extraCents,
+                                    reimbursedTolls,
+                                    note,
+                                    odoEnd,
+                                    splitGoals && goalSplit.totalCents > 0L,
+                                    endMs,
+                                    breakMin,
+                                    markSettled,
+                                )
                             }
                         },
                         enabled = grossCents > 0L,
@@ -153,15 +191,80 @@ fun EndShiftSheet(
     ) {
         BakiDialogHeader(
             title = "Wrap up shift",
-            subtitle = "since ${startClock(live.start)} · review before saving",
+            subtitle = "${startClock(live.start)} – ${startClock(endMs)} · review before saving",
             symbol = "■",
             background = scheme.primaryContainer,
             ink = scheme.onPrimaryContainer,
         )
+        trailingIdle?.let { idle ->
+            val trimmed = endMs <= idle.idleStartMs + 60_000L
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = if (trimmed) scheme.secondaryContainer else scheme.tertiaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (trimmed) "Idle tail trimmed to ${startClock(idle.idleStartMs)}"
+                            else "Parked since ${startClock(idle.idleStartMs)} (${idle.idleMinutes}m idle)",
+                            color = if (trimmed) scheme.onSecondaryContainer else scheme.onTertiaryContainer,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        )
+                        Text(
+                            "GPS stopped moving — trim so RM/hr and 24h cover stay accurate",
+                            color = (if (trimmed) scheme.onSecondaryContainer else scheme.onTertiaryContainer).copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            PlatformEffects.haptic(Haptic.Tick)
+                            endMs = if (trimmed) openNow else idle.idleStartMs.coerceAtLeast(live.start + 5 * 60_000L)
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(if (trimmed) "Undo" else "Trim", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    }
+                }
+            }
+        }
         Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 WrapUpRow("Worked", "${liveClock(workedMs)} (${"%.1f".format(workedHours)}h)")
-                if (breakMin > 0) WrapUpRow("Breaks", "${breakMin}m")
+                WrapUpRow("End time", startClock(endMs))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    listOf(-15 to "-15m", -30 to "-30m", -60 to "-1h", 0 to "Now").forEach { (deltaMin, label) ->
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                endMs = if (deltaMin == 0) openNow else (endMs + deltaMin * 60_000L).coerceAtLeast(live.start + 5 * 60_000L)
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Breaks · ${breakMin}m", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(
+                        enabled = breakMin >= 15,
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); breakOffsetMin -= 15 },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) { Text("-15m", style = MaterialTheme.typography.labelMedium) }
+                    TextButton(
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); breakOffsetMin += 15 },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) { Text("+15m", style = MaterialTheme.typography.labelMedium) }
+                }
                 WrapUpRow("Corrected GPS", "${"%.1f".format(correctedKm)} km")
                 WrapUpRow("Logged payouts", "${live.payouts.size} · RM ${rm(payoutsCents)}")
                 WrapUpRow("Grab cover", if (coverCents > 0L) "RM ${rm(coverCents)}" else "already covered")
@@ -171,6 +274,7 @@ fun EndShiftSheet(
                         date = startDate(live.start),
                         start = startClock(live.start),
                         hours = workedHours,
+                        breakMinutes = breakMin,
                         km = correctedKm,
                         gross = grossCents,
                         incentive = incentiveCents,
@@ -230,6 +334,19 @@ fun EndShiftSheet(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Tolls reimbursed by Grab", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             BakiSwitch(checked = reimbursedTolls, onCheckedChange = { reimbursedTolls = it })
+        }
+        if (grossCents + incentiveCents > payoutsCents) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Mark shift cash/wallet settled", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (markSettled) "Counts into Safe to Spend immediately" else "Keeps RM ${rm((grossCents + incentiveCents - payoutsCents).coerceAtLeast(0L))} as unpaid in Plan",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                BakiSwitch(checked = markSettled, onCheckedChange = { markSettled = it })
+            }
         }
         if (goalSplit.totalCents > 0L) {
             Surface(

@@ -23,6 +23,8 @@ data class LiveShift(
     val km: Double = 0.0,
     /** breaks taken during the shift; time parked at lunch is not working time */
     val pauses: List<LivePause> = emptyList(),
+    /** Grab pass-through tolls logged mid-shift; pre-filled at wrap-up without penalising net. */
+    val tollPassThroughCents: Long = 0L,
 )
 
 private const val LIVE_FILE = "live.json"
@@ -73,7 +75,33 @@ data class WidgetSummary(
     val nextObligationName: String = "",
     val nextObligationCents: Long = 0L,
     val nextObligationDue: String = "",
+    val dailyNetTargetCents: Long = 0L,
 )
+
+/**
+ * Effective Stage-2 daily take-home net target in cents:
+ * uses the driver's explicit [Settings.dailyNetTargetCents] when set, otherwise derives a realistic
+ * target from monthly obligations pace + per-shift goal split + daily food cap (floored at 6h x targetRate).
+ */
+fun effectiveDailyNetTargetCents(store: Store, today: String = todayIso()): Long {
+    val explicit = store.settings.dailyNetTargetCents
+    if (explicit != null && explicit > 0L) return explicit
+    val month = today.take(7)
+    val dayOfMonth = today.takeLast(2).toIntOrNull()?.coerceIn(1, 31) ?: 15
+    val daysLeft = (30 - dayOfMonth + 1).coerceIn(5, 30)
+    val unpaidBills = Bills.due(store, month).sumOf { b ->
+        if (Bills.isCovered(store, b, Bills.periodOf(b, month))) 0L else b.amount
+    }
+    val unpaidCommitments = Commitments.unpaidTotal(store, month)
+    val dailyObligations = (unpaidBills + unpaidCommitments) / daysLeft
+    val goalPerShift = store.settings.goals
+        .filter { it.savedCents < it.targetCents }
+        .sumOf { it.perShiftCents }
+    val foodCap = store.settings.dailyFoodCapCents ?: 0L
+    val floorCents = (store.settings.profit.targetRate.coerceAtLeast(15.0) * 6.0 * 100.0).roundToLong()
+    val raw = maxOf(floorCents, dailyObligations + goalPerShift + foodCap, 8_000L)
+    return ((raw + 500L) / 1_000L) * 1_000L
+}
 
 fun buildWidgetSummary(store: Store, today: String = todayIso()): WidgetSummary {
     val totals = dayTotals(store, today)
@@ -104,6 +132,7 @@ fun buildWidgetSummary(store: Store, today: String = todayIso()): WidgetSummary 
         nextObligationName = nextObl?.name ?: "",
         nextObligationCents = nextObl?.amountCents ?: 0L,
         nextObligationDue = nextObl?.dueIso?.takeLast(5) ?: "",
+        dailyNetTargetCents = effectiveDailyNetTargetCents(store, today),
     )
 }
 
@@ -128,15 +157,40 @@ fun liveNotificationLine(store: Store?, live: LiveShift, now: Long = nowMillis()
     return "$worked worked · $distance km" + (rate?.let { " · RM ${rm(it)}/h net" } ?: "")
 }
 
-/** Fast notification line from [WidgetSummary] without opening SQLCipher on the Main Looper. */
-fun liveNotificationLineFromSummary(summary: WidgetSummary?, live: LiveShift, now: Long = nowMillis()): String {
+/** Fast live metrics computed from [WidgetSummary] without opening SQLCipher on the Main Looper. */
+data class LiveSummaryMetrics(
+    val workedMs: Long,
+    val km: Double,
+    val earnedCents: Long,
+    val costsCents: Long,
+    val netCents: Long,
+    val netPerHour: Double?,
+    val breakEvenPct: Int,
+    val dailyTargetCents: Long,
+    val stage2Pct: Int,
+    /** 0..50 = Stage 1 break-even, 50..100 = Stage 2 daily take-home target. */
+    val combinedPct: Int,
+    val breakEvenCovered: Boolean,
+    val targetHit: Boolean,
+    val coverRemMin: Int?,
+)
+
+fun liveMetricsFromSummary(summary: WidgetSummary?, live: LiveShift, now: Long = nowMillis()): LiveSummaryMetrics {
     val workedMs = liveWorkedMs(live, now)
-    val worked = liveClock(workedMs)
     val corr = summary?.gpsCorrection ?: 1.0
     val km = live.km * corr
-    val distance = "%.1f".format(km)
     val workedHours = workedMs / 3_600_000.0
-    if (summary == null || workedHours <= 0.01) return "$worked worked · $distance km"
+    val earnedCents = liveTotalCents(live)
+    val targetCents = (summary?.dailyNetTargetCents ?: 0L).takeIf { it > 0L } ?: 12_000L
+    if (summary == null) {
+        return LiveSummaryMetrics(
+            workedMs = workedMs, km = km, earnedCents = earnedCents, costsCents = 0L,
+            netCents = earnedCents, netPerHour = null, breakEvenPct = if (earnedCents > 0L) 100 else 0,
+            dailyTargetCents = targetCents, stage2Pct = ((earnedCents * 100L) / targetCents).toInt().coerceIn(0, 100),
+            combinedPct = if (earnedCents > 0L) 50 + ((earnedCents * 50L) / targetCents).toInt().coerceIn(0, 50) else 0,
+            breakEvenCovered = earnedCents > 0L, targetHit = earnedCents >= targetCents, coverRemMin = null,
+        )
+    }
     val rates = costRates(summary.profit)
     val running = km * (rates.fuel + rates.wear)
     val coverWindows = if (summary.paidUntilMs != null && live.start < summary.paidUntilMs) {
@@ -145,9 +199,44 @@ fun liveNotificationLineFromSummary(summary: WidgetSummary?, live: LiveShift, no
     val cover = (coverWindows * kotlin.math.round(summary.profit.grabInsurance * 100.0).toLong()) / 100.0
     val overheadPerHr = if (summary.monthHours > 0.0) monthlyOverhead(summary.profit) / summary.monthHours else 0.0
     val costs = running + cover + overheadPerHr * workedHours
-    val earned = liveTotalCents(live) / 100.0
-    val netPerHour = (earned - costs) / workedHours
-    return "$worked worked · $distance km · RM ${rm(netPerHour)}/h net"
+    val costsCents = (costs * 100.0).roundToLong()
+    val netCents = earnedCents - costsCents
+    val netPerHour = if (workedHours > 0.01) (netCents / 100.0) / workedHours else null
+    val covered = earnedCents >= costsCents
+    val bePct = when {
+        costsCents <= 0L -> if (earnedCents > 0L) 100 else 0
+        else -> ((earnedCents * 100L) / costsCents).toInt().coerceIn(0, 100)
+    }
+    val stage2Pct = if (!covered || targetCents <= 0L) 0 else ((netCents.coerceAtLeast(0L) * 100L) / targetCents).toInt().coerceIn(0, 100)
+    val combinedPct = if (!covered) (bePct / 2).coerceIn(0, 50) else (50 + stage2Pct / 2).coerceIn(50, 100)
+    val coverRemMin = summary.paidUntilMs?.let { ((it - now) / 60_000L).toInt() }?.takeIf { it in 1..180 }
+    return LiveSummaryMetrics(
+        workedMs = workedMs,
+        km = km,
+        earnedCents = earnedCents,
+        costsCents = costsCents,
+        netCents = netCents,
+        netPerHour = netPerHour,
+        breakEvenPct = bePct,
+        dailyTargetCents = targetCents,
+        stage2Pct = stage2Pct,
+        combinedPct = combinedPct,
+        breakEvenCovered = covered,
+        targetHit = covered && netCents >= targetCents,
+        coverRemMin = coverRemMin,
+    )
+}
+
+/** Fast notification line from [WidgetSummary] without opening SQLCipher on the Main Looper. */
+fun liveNotificationLineFromSummary(summary: WidgetSummary?, live: LiveShift, now: Long = nowMillis()): String {
+    val m = liveMetricsFromSummary(summary, live, now)
+    val worked = liveClock(m.workedMs)
+    val distance = "%.1f".format(m.km)
+    return if (m.netPerHour == null) {
+        "$worked worked · $distance km"
+    } else {
+        "$worked worked · $distance km · RM ${rm(m.netPerHour)}/h net"
+    }
 }
 
 fun liveTotalCents(l: LiveShift): Long = l.payouts.sumOf { it.c }
@@ -185,7 +274,7 @@ fun startClock(startMs: Long): String {
 fun startDate(startMs: Long): String =
     Instant.fromEpochMilliseconds(startMs).toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
 
-/** What a shift in progress has cost so far, and how long until the payouts cover it. */
+/** What a shift in progress has cost so far, break-even ETA, and Stage-2 daily net target progress. */
 data class LiveBreakEven(
     val costs: Double,
     val earned: Double,
@@ -195,7 +284,16 @@ data class LiveBreakEven(
     val km: Double = 0.0,
     val grossPerKm: Double? = null,
     val netPerHour: Double? = null,
-) { val covered: Boolean get() = earned >= costs }
+    val dailyTargetCents: Long = 0L,
+) {
+    val covered: Boolean get() = earned >= costs
+    val netCents: Long get() = ((earned - costs) * 100.0).roundToLong()
+    val stage1Fraction: Float get() = if (costs <= 0.01) (if (earned > 0.0) 1f else 0f) else (earned / costs).toFloat().coerceIn(0f, 1f)
+    val stage2Fraction: Float get() = if (!covered || dailyTargetCents <= 0L) 0f else (netCents.coerceAtLeast(0L).toFloat() / dailyTargetCents.toFloat()).coerceIn(0f, 1f)
+    val combinedProgressPct: Int get() = if (!covered) (stage1Fraction * 50f).toInt().coerceIn(0, 50) else (50 + (stage2Fraction * 50f).toInt()).coerceIn(50, 100)
+    val targetHit: Boolean get() = covered && dailyTargetCents > 0L && netCents >= dailyTargetCents
+    val remainingToTargetCents: Long get() = (dailyTargetCents - netCents).coerceAtLeast(0L)
+}
 
 fun liveBreakEven(store: Store, live: LiveShift, now: Long = nowMillis()): LiveBreakEven {
     val cfg = store.settings.profit
@@ -217,5 +315,6 @@ fun liveBreakEven(store: Store, live: LiveShift, now: Long = nowMillis()): LiveB
         perHour <= 0.01 -> null
         else -> (costs - earned) / perHour * 60.0
     }
-    return LiveBreakEven(costs, earned, perHour, minutes, correctedKm, grossPerKm, netPerHour)
+    val targetCents = effectiveDailyNetTargetCents(store, date)
+    return LiveBreakEven(costs, earned, perHour, minutes, correctedKm, grossPerKm, netPerHour, targetCents)
 }

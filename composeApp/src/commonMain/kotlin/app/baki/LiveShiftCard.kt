@@ -128,11 +128,14 @@ fun LiveCard(
     onPayouts: () -> Unit = {},
     onQuickLog: (String) -> Unit = {},
     onEndShift: () -> Unit = {},
+    onOpenQr: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(nowMillis()) }
     var ending by remember { mutableStateOf(false) }
     var editingStart by remember { mutableStateOf(false) }
+    var editingDailyTarget by remember { mutableStateOf(false) }
+    var loggingLiveToll by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val largeText = LocalDensity.current.fontScale >= 1.6f
 
@@ -303,7 +306,7 @@ fun LiveCard(
                         )
                     }
                     Text(
-                        "${"%.1f".format(live.km)} km",
+                        "${"%.1f".format(be.km)} km",
                         color = animLeadAccent,
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold,
@@ -339,23 +342,83 @@ fun LiveCard(
             ) {
                 if (be.costs > 0.01) {
                     val beFrac by animateFloatAsState(
-                        targetValue = (be.earned / be.costs).toFloat().coerceIn(0f, 1f),
+                        targetValue = be.stage1Fraction,
                         animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
                         label = "liveBreakEven",
                     )
+                    val goalFrac by animateFloatAsState(
+                        targetValue = be.stage2Fraction,
+                        animationSpec = BakiMotion.tweenOrSnap(BakiMotion.GaugeMs),
+                        label = "liveDailyGoal",
+                    )
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Break-even", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                         Text(
-                            if (be.covered) "Covered" else be.minutesToGo?.let { "${it.toInt()} min to go" } ?: "Add a payout",
-                            color = if (be.covered) bakiSuccessColor() else scheme.onSurfaceVariant,
+                            if (be.covered) "Daily net goal" else "Break-even",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        if (be.covered && !repo.readOnly) {
+                            Spacer(Modifier.width(Space.xs))
+                            Text(
+                                "RM ${rmCompact(be.dailyTargetCents)} · edit",
+                                color = scheme.primary,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .clickable {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        editingDailyTarget = true
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            when {
+                                !be.covered -> be.minutesToGo?.let { "${it.toInt()} min to go" } ?: "Add a payout"
+                                be.targetHit -> "Goal hit · +RM ${rmCompact((be.netCents - be.dailyTargetCents).coerceAtLeast(0L))}"
+                                else -> "RM ${rmCompact(be.remainingToTargetCents)} left"
+                            },
+                            color = when {
+                                be.targetHit -> bakiSuccessColor()
+                                be.covered -> scheme.primary
+                                else -> scheme.onSurfaceVariant
+                            },
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                         )
                     }
-                    BraunGaugeBar(
-                        progress = beFrac,
-                        color = if (be.covered) bakiSuccessColor() else scheme.primary,
-                    )
+                    // 2-stage bar: Stage 1 fills Break-even; once covered, Stage 2 tracks Daily Net Target.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            BraunGaugeBar(
+                                progress = beFrac,
+                                color = if (be.covered) bakiSuccessColor() else scheme.tertiary,
+                            )
+                        }
+                        Box(Modifier.weight(1f)) {
+                            BraunGaugeBar(
+                                progress = goalFrac,
+                                color = if (be.targetHit) bakiSuccessColor() else scheme.primary,
+                            )
+                        }
+                    }
+                    if (!be.covered && !repo.readOnly) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(
+                                "Stage 2 goal: RM ${rmCompact(be.dailyTargetCents)} · edit",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .clickable {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        editingDailyTarget = true
+                                    }
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -391,20 +454,50 @@ fun LiveCard(
                     LiveMetric(
                         "Tracked",
                         buildString {
-                            append("${"%.1f".format(live.km)} km")
+                            append("${"%.1f".format(be.km)} km")
                             if (breakMs > 0) append(" · ${liveClock(breakMs)} break")
                         },
                         scheme.onSurfaceVariant,
                     )
-                    val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
-                    if (coverUntil != null) {
-                        val coverRemMin = ((coverUntil - now) / 60_000L).toInt()
-                        if (coverRemMin in 1..180) {
-                            LiveMetric(
-                                "Cover renews",
-                                if (coverRemMin >= 60) "${coverRemMin / 60}h ${coverRemMin % 60}m" else "${coverRemMin}m",
-                                if (coverRemMin <= 30) scheme.error else scheme.onSurface,
-                            )
+                    if (live.tollPassThroughCents > 0L) {
+                        LiveMetric(
+                            "Grab tolls",
+                            "RM ${rm(live.tollPassThroughCents)} (pass-through)",
+                            scheme.onSurfaceVariant,
+                        )
+                    }
+                    val coverAdvice = remember(repo.store, now / 60_000L) { computeCoverCliffAdvice(repo.store, now) }
+                    if (coverAdvice != null) {
+                        Spacer(Modifier.height(Space.xs))
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (coverAdvice.worthRenewing) scheme.tertiaryContainer else scheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    coverAdvice.headline,
+                                    color = if (coverAdvice.worthRenewing) scheme.onTertiaryContainer else scheme.onErrorContainer,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                )
+                                Text(
+                                    coverAdvice.detail,
+                                    color = (if (coverAdvice.worthRenewing) scheme.onTertiaryContainer else scheme.onErrorContainer).copy(alpha = 0.85f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    } else {
+                        val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
+                        if (coverUntil != null) {
+                            val coverRemMin = ((coverUntil - now) / 60_000L).toInt()
+                            if (coverRemMin in 91..180) {
+                                LiveMetric(
+                                    "Cover renews",
+                                    "${coverRemMin / 60}h ${coverRemMin % 60}m",
+                                    scheme.onSurface,
+                                )
+                            }
                         }
                     }
                 }
@@ -429,7 +522,7 @@ fun LiveCard(
             Button(
                 enabled = !repo.readOnly,
                 onClick = {
-                    PlatformEffects.haptic(Haptic.Tick)
+                    PlatformEffects.haptic(if (onBreak) Haptic.ToggleOn else Haptic.ToggleOff)
                     if (onBreak) repo.resumeLive() else repo.pauseLive()
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -449,7 +542,7 @@ fun LiveCard(
             Button(
                 enabled = !repo.readOnly,
                 onClick = {
-                    PlatformEffects.haptic(Haptic.Tick)
+                    PlatformEffects.haptic(if (onBreak) Haptic.ToggleOn else Haptic.ToggleOff)
                     if (onBreak) repo.resumeLive() else repo.pauseLive()
                 },
                 modifier = Modifier.weight(1f),
@@ -464,33 +557,38 @@ fun LiveCard(
     }
     if (!repo.readOnly) {
         Spacer(Modifier.height(Space.s))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food").forEach { (catId, label) ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food", "qr" to "QR").forEach { (catId, label) ->
                 val chipInter = remember { MutableInteractionSource() }
+                val isQr = catId == "qr"
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = scheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                    color = if (isQr) scheme.secondaryContainer else scheme.surfaceContainerLow,
+                    border = if (isQr) null else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(if (isQr) 0.72f else 1f)
                         .heightIn(min = Control.primary)
                         .bakiPressSquish(chipInter)
                         .clip(MaterialTheme.shapes.small)
                         .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
                             PlatformEffects.haptic(Haptic.Tick)
-                            onQuickLog(catId)
+                            when (catId) {
+                                "qr" -> onOpenQr()
+                                "toll" -> loggingLiveToll = true
+                                else -> onQuickLog(catId)
+                            }
                         }
                         .semantics {
                             role = Role.Button
-                            contentDescription = "Quick log $catId"
+                            contentDescription = if (isQr) "Show receive QR" else "Quick log $catId"
                         },
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.s)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.xs)) {
                         Text(
                             label,
-                            color = scheme.onSurface,
+                            color = if (isQr) scheme.onSecondaryContainer else scheme.onSurface,
                             maxLines = 1,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (isQr) FontWeight.Bold else FontWeight.Medium),
                         )
                     }
                 }
@@ -511,6 +609,33 @@ fun LiveCard(
                         if (syncCover) "Start & 24h Cover set to ${startClock(newStartMs)}"
                         else "Shift start set to ${startClock(newStartMs)}",
                     )
+                }
+            },
+        )
+    }
+    if (editingDailyTarget) {
+        DailyNetTargetDialog(
+            currentCustomCents = repo.store.settings.dailyNetTargetCents,
+            autoCents = effectiveDailyNetTargetCents(repo.store.copy(settings = repo.store.settings.copy(dailyNetTargetCents = null))),
+            onDismiss = { editingDailyTarget = false },
+            onSave = { target ->
+                editingDailyTarget = false
+                scope.launch { repo.setDailyNetTarget(target) }
+            },
+        )
+    }
+    if (loggingLiveToll) {
+        LiveTollDialog(
+            onDismiss = { loggingLiveToll = false },
+            onPassThrough = { cents ->
+                loggingLiveToll = false
+                repo.addLivePassThroughToll(cents)
+            },
+            onPersonalExpense = { cents ->
+                loggingLiveToll = false
+                scope.launch {
+                    val id = repo.addExpense(cents, "toll", "Personal toll", todayIso())
+                    if (id != null) ActionFeedback.show("Logged personal toll RM ${rm(cents)}")
                 }
             },
         )
@@ -702,7 +827,7 @@ private fun AdjustLiveStartDialog(
                         Text("Also anchor 24h Grab Cover here", color = scheme.onSurface, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
                         Text("Matches when Grab Driver deducted daily insurance", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
-                    Switch(checked = syncCover, onCheckedChange = { syncCover = it })
+                    BakiSwitch(checked = syncCover, onCheckedChange = { syncCover = it })
                 }
             }
         },
@@ -714,6 +839,129 @@ private fun AdjustLiveStartDialog(
                     onSave(resolved, syncCover)
                 },
             ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun DailyNetTargetDialog(
+    currentCustomCents: Long?,
+    autoCents: Long,
+    onDismiss: () -> Unit,
+    onSave: (Long?) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var digits by remember(currentCustomCents) { mutableStateOf(currentCustomCents?.toString().orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Daily net take-home goal", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Text(
+                    "Stage 2 of your live shift & Android 17 status bar tracks progress toward this net target after break-even. Auto is RM ${rmCompact(autoCents)}.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    listOf(10_000L to "RM 100", 15_000L to "RM 150", 20_000L to "RM 200").forEach { (preset, label) ->
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                digits = preset.toString()
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+                CentsField(
+                    digits = digits,
+                    onDigitsChange = { digits = it },
+                    label = "Custom daily net target (RM)",
+                )
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                TextButton(onClick = {
+                    PlatformEffects.haptic(Haptic.Confirm)
+                    onSave(null)
+                }) { Text("Use Auto") }
+                TextButton(onClick = {
+                    val c = centsFromDigits(digits)
+                    if (c > 0L) {
+                        PlatformEffects.haptic(Haptic.Confirm)
+                        onSave(c)
+                    }
+                }) { Text("Save") }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun LiveTollDialog(
+    onDismiss: () -> Unit,
+    onPassThrough: (Long) -> Unit,
+    onPersonalExpense: (Long) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var digits by remember { mutableStateOf("") }
+    var passThrough by remember { mutableStateOf(true) }
+    val cents = centsFromDigits(digits)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Log toll", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                CentsField(
+                    digits = digits,
+                    onDigitsChange = { digits = it },
+                    label = "Toll amount (RM)",
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    listOf(250L to "2.50", 350L to "3.50", 500L to "5.00").forEach { (amt, lbl) ->
+                        FilledTonalButton(
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.Tick)
+                                digits = amt.toString()
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f),
+                        ) { Text("RM $lbl", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { passThrough = !passThrough }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Grab pass-through (reimbursed)", color = scheme.onSurface, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+                        Text("Pre-fills shift wrap-up without deducting from net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    }
+                    BakiSwitch(checked = passThrough, onCheckedChange = { passThrough = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = cents > 0L,
+                onClick = {
+                    if (cents > 0L) {
+                        if (passThrough) onPassThrough(cents) else onPersonalExpense(cents)
+                    }
+                },
+            ) { Text(if (passThrough) "Add pass-through" else "Log expense") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

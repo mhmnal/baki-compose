@@ -13,3 +13,6 @@ data class PaymentQrMeta(val id: String, val label: String)
  */
 @Composable
 expect fun PaymentQrSection()
+
+/** Opens the customer-facing Receive QR activity immediately when a QR is saved; returns false otherwise. */
+expect fun openPaymentQrDirectly(): Boolean

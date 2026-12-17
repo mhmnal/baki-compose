@@ -235,6 +235,8 @@ data class Settings(
     val cashAnchoredOn: String? = null,
     /** Epoch ms when Grab Driver actually deducted the current 24h cover (when driver went online). */
     val coverAnchorMs: Long? = null,
+    /** Optional Stage-2 daily net take-home target in cents; null auto-derives from bills & goals. */
+    val dailyNetTargetCents: Long? = null,
     /** User-activated vehicle maintenance & renewal trackers (Oil, CVT, Tyres, Road Tax, EVP, Puspakom). */
     val vehicleTrackers: List<VehicleTracker> = emptyList(),
 )

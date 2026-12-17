@@ -306,6 +306,7 @@ private fun AppContent(repo: BakiRepo) {
     var presetCat by remember { mutableStateOf<String?>(null) }
     var presetAmount by remember { mutableStateOf<String?>(null) }
     var presetNote by remember { mutableStateOf<String?>(null) }
+    var presetOdo by remember { mutableStateOf<String?>(null) }
     var editingBudgets by remember { mutableStateOf(false) }
     var payoutsTarget by remember { mutableStateOf<PayoutsTarget?>(null) }
     var allocation by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -589,12 +590,29 @@ private fun AppContent(repo: BakiRepo) {
                     onEditEntry = { editingEntry = it; entryType = it.type; adding = 2 },
                     onDeleteEntry = { entry -> deleteEntryWithUndo(entry) },
                     onPreset = { catId ->
-                        editingEntry = null
-                        entryType = "expense"
-                        presetCat = catId
-                        presetAmount = null
-                        presetNote = null
-                        adding = 2
+                        if (catId == "fuel") {
+                            QuickCaptureRequest.open(
+                                QuickAddRequest(
+                                    type = "expense",
+                                    category = "fuel",
+                                    source = "live_card",
+                                ),
+                            )
+                        } else {
+                            editingEntry = null
+                            entryType = "expense"
+                            presetCat = catId
+                            presetAmount = null
+                            presetNote = null
+                            presetOdo = null
+                            adding = 2
+                        }
+                    },
+                    onOpenQr = {
+                        if (!openPaymentQrDirectly()) {
+                            moreInitialTab = MoreTab.SHIFT
+                            settingsOpen = true
+                        }
                     },
                     onPrefillEntry = { catId, amountCents ->
                         editingEntry = null
@@ -874,8 +892,10 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onQr = {
                         addMenuOpen = false
-                        moreInitialTab = MoreTab.SHIFT
-                        settingsOpen = true
+                        if (!openPaymentQrDirectly()) {
+                            moreInitialTab = MoreTab.SHIFT
+                            settingsOpen = true
+                        }
                     },
                 )
             }
@@ -908,16 +928,19 @@ private fun AppContent(repo: BakiRepo) {
                 live = liveNow,
                 lastOdometerKm = endLastOdo,
                 onDismiss = { endingShift = false },
-                onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd, splitGoals ->
+                onConfirmEnd = { gross, inc, extra, reimb, note, odoEnd, splitGoals, endMs, breakMin, markSettled ->
                     endingShift = false
                     scope.launch {
                         val savedShift = repo.endLive(
+                            now = endMs,
                             overrideGrossCents = gross,
                             incentiveCents = inc,
                             extraCents = extra,
                             reimbursedTolls = reimb,
                             note = note,
                             odoEnd = odoEnd,
+                            overrideBreakMinutes = breakMin,
+                            markSettled = markSettled,
                         )
                         val split = if (splitGoals) computeShiftGoalSplit(repo.store.settings.goals) else null
                         if (split != null && split.totalCents > 0L) {
@@ -955,6 +978,11 @@ private fun AppContent(repo: BakiRepo) {
                         initialOdoKm = odo,
                     ),
                 )
+            },
+            onEditShift = {
+                debriefShift = null
+                editingShift = finished
+                adding = 3
             },
             onDismiss = { debriefShift = null },
         )
@@ -1102,7 +1130,8 @@ private fun AppContent(repo: BakiRepo) {
                     entryType = chosenType
                     presetCat = chosenCat
                     presetAmount = if (cents > 0) "%.2f".format(cents / 100.0) else null
-                    presetNote = note.ifBlank { odoText.takeIf { it.isNotBlank() }?.let { "odo $it" } }
+                    presetNote = note.takeIf { it.isNotBlank() }
+                    presetOdo = odoText.takeIf { it.isNotBlank() }
                 },
                 onSave = { type, cents, cat, note, odo ->
                     QuickCaptureRequest.clear()
@@ -1125,6 +1154,7 @@ private fun AppContent(repo: BakiRepo) {
             initialCat = presetCat,
             initialAmount = presetAmount,
             initialNote = presetNote,
+            initialOdo = presetOdo,
             settings = repo.store.settings,
             entries = repo.store.entries,
             day = day,
@@ -1136,11 +1166,12 @@ private fun AppContent(repo: BakiRepo) {
                 ).maxOrNull()
             },
             autoFocusAmount = editingEntry == null && presetAmount == null,
-            onDismiss = { adding = 0; editingEntry = null; presetCat = null; presetAmount = null; presetNote = null },
+            onDismiss = { adding = 0; editingEntry = null; presetCat = null; presetAmount = null; presetNote = null; presetOdo = null },
             onSave = { type, cents, cat, note, date, odoAtFill ->
                 presetCat = null
                 presetAmount = null
                 presetNote = null
+                presetOdo = null
                 val target = editingEntry
                 adding = 0; editingEntry = null
                 scope.launch {
@@ -1940,6 +1971,7 @@ private fun EntryDialog(
     initialCat: String? = null,
     initialAmount: String? = null,
     initialNote: String? = null,
+    initialOdo: String? = null,
     lastOdometerKm: Int? = null,
     autoFocusAmount: Boolean = false,
     onDismiss: () -> Unit,
@@ -1959,7 +1991,7 @@ private fun EntryDialog(
     var note by remember { mutableStateOf(existing?.note ?: initialNote ?: "") }
     var date by remember { mutableStateOf(existing?.date ?: day) }
     val dateValid = remember(date) { isValidIsoDate(date) }
-    var odo by remember { mutableStateOf(existing?.odo?.toString() ?: "") }
+    var odo by remember { mutableStateOf(existing?.odo?.toString() ?: initialOdo ?: "") }
     // Grab insurance is derived from the shift timeline; manual entry would double-charge it.
     val cats = (if (type == "income") settings.cats.catsIn else settings.cats.catsOut)
         .filterNot { isDerivedCategory(it.id) }

@@ -196,3 +196,38 @@ fun buildThirtyDayOverlay(
         avgMovingPct = if (movingPctCount > 0) (movingPctSum.toDouble() / movingPctCount).roundToInt() else null,
     )
 }
+
+/** Detected stationary tail at the end of a live shift (driver parked and forgot to tap End). */
+data class TrailingIdleWindow(
+    val idleStartMs: Long,
+    val idleMinutes: Int,
+)
+
+/**
+ * Scans backward from the final GPS fix to detect prolonged stationary time (>= [minIdleMinutes])
+ * after real movement — enabling 1-tap "Trim idle since HH:MM" in EndShiftSheet.
+ */
+fun detectTrailingStationaryStartMs(
+    points: List<RoutePoint>,
+    nowMs: Long,
+    minIdleMinutes: Int = 15,
+): TrailingIdleWindow? {
+    if (points.size < 2) return null
+    val last = points.last()
+    var anchor = last
+    for (i in points.lastIndex - 1 downTo 0) {
+        val pt = points[i]
+        val dist = haversineMeters(pt.lat, pt.lon, last.lat, last.lon)
+        if (dist <= STATIONARY_RADIUS_M && pt.speed < MOVING_SPEED_MPS) {
+            anchor = pt
+        } else {
+            break
+        }
+    }
+    // Require meaningful prior shift activity before the stationary tail so freshly started parked shifts don't trigger.
+    if (anchor.t - points.first().t < 5 * 60_000L) return null
+    val idleMs = (nowMs - anchor.t).coerceAtLeast(0L)
+    val idleMin = (idleMs / 60_000L).toInt()
+    if (idleMin < minIdleMinutes) return null
+    return TrailingIdleWindow(idleStartMs = anchor.t, idleMinutes = idleMin)
+}

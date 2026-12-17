@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ fun ShiftDebriefSheet(
     store: Store,
     shift: Shift,
     onLogFuel: () -> Unit,
+    onEditShift: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -67,31 +69,41 @@ fun ShiftDebriefSheet(
     BakiSheet(
         onDismiss = onDismiss,
         footer = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
-            ) {
-                FilledTonalButton(
-                    onClick = onLogFuel,
-                    shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                    ),
-                    modifier = Modifier.weight(1f).height(48.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
-                    Text("Log fuel", fontWeight = FontWeight.Bold)
+                    FilledTonalButton(
+                        onClick = onLogFuel,
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = scheme.secondaryContainer,
+                            contentColor = scheme.onSecondaryContainer,
+                        ),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text("Log fuel", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = scheme.primary,
+                            contentColor = scheme.onPrimary,
+                        ),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text("Done", fontWeight = FontWeight.Bold)
+                    }
                 }
-                Button(
-                    onClick = onDismiss,
-                    shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Text("Done", fontWeight = FontWeight.Bold)
+                if (onEditShift != null) {
+                    TextButton(
+                        onClick = onEditShift,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text("Edit shift details", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         },
@@ -195,6 +207,64 @@ fun ShiftDebriefSheet(
                     )
                     Spacer(Modifier.height(Space.xs))
                     MotionBreakdownBar(stats = stats)
+                }
+            }
+        }
+
+        // Next-shift & wrap-up cues: free 24h cover window, bills milestone, and due Car Vault alert.
+        val nowMs = remember { nowMillis() }
+        val paidUntilMs = remember(store) { coverPaidUntil(store) }
+        val billsTag = remember(store, shift.date) { formatBillsMilestoneTag(computeBillsMilestone(store, shift.date.take(7))) }
+        val latestOdo = remember(store) {
+            listOfNotNull(
+                store.entries.mapNotNull { it.odo?.takeIf { o -> o > 0 } }.maxOrNull(),
+                store.odometerReadings.map { it.km }.filter { it > 0 }.maxOrNull(),
+                store.shifts.mapNotNull { it.odoEnd?.toInt()?.takeIf { o -> o > 0 } }.maxOrNull(),
+            ).maxOrNull()
+        }
+        val vehicleAlert = remember(store, latestOdo) {
+            nearestVehicleTrackerSummary(store.settings.vehicleTrackers, latestOdo, shift.date)
+        }
+        val hasFreeCover = paidUntilMs != null && paidUntilMs > nowMs + 30 * 60_000L
+        if (hasFreeCover || billsTag != null || vehicleAlert != null) {
+            Spacer(Modifier.height(Space.s))
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Text(
+                        "NEXT SHIFT CUES",
+                        color = scheme.onSurfaceVariant,
+                        fontFamily = LocalBakiMono.current,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    if (hasFreeCover && paidUntilMs != null) {
+                        Text(
+                            "Free of RM ${rm(store.settings.profit.grabInsurance)} cover if you start before ${startClock(paidUntilMs)}",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        )
+                    }
+                    if (billsTag != null) {
+                        Text(
+                            "Bills pace: $billsTag",
+                            color = scheme.primary,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                    if (vehicleAlert != null) {
+                        val (label, overdue) = vehicleAlert
+                        Text(
+                            "Car Vault: $label",
+                            color = if (overdue) scheme.error else scheme.tertiary,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                 }
             }
         }

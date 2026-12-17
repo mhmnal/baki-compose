@@ -1104,6 +1104,17 @@ class BakiRepo(
         live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
     }
 
+    /** Records a Grab pass-through toll during a live shift without penalizing net profit. */
+    fun addLivePassThroughToll(cents: Long) {
+        if (cents <= 0L) return
+        val current = live ?: return
+        val next = current.copy(tollPassThroughCents = current.tollPassThroughCents + cents)
+        live = next
+        saveLive(next)
+        PlatformEffects.haptic(Haptic.Confirm)
+        ActionFeedback.show("Added RM ${rm(cents)} Grab toll (pass-through)")
+    }
+
     /** Ends the live shift and writes it as an ordinary shift, cover fee derived by the rule. */
     suspend fun endLive(
         now: Long = nowMillis(),
@@ -1113,16 +1124,22 @@ class BakiRepo(
         reimbursedTolls: Boolean = false,
         note: String = "",
         odoEnd: Double? = null,
+        overrideBreakMinutes: Int? = null,
+        markSettled: Boolean = false,
     ): Shift? {
         val finishedShift: Shift? = mutex.withLock {
             if (blocked()) return@withLock null
             val current = live ?: return@withLock null
+            val effectiveEnd = now.coerceAtLeast(current.start + 60_000L)
             val total = overrideGrossCents ?: liveTotalCents(current)
             val date = startDate(current.start)
             val start = startClock(current.start)
+            val autoBreakMin = ((pausedMs(current, effectiveEnd) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
+            val breakMinutes = (overrideBreakMinutes ?: autoBreakMin).coerceIn(0, 24 * 60)
+            val elapsedMs = (effectiveEnd - current.start).coerceAtLeast(0L)
+            val workedMs = (elapsedMs - breakMinutes * 60_000L).coerceAtLeast(3 * 60_000L)
             // breaks do not count as working time, but they do extend the wall-clock cover window
-            val hours = max(0.05, liveWorkedMs(current, now) / 3_600_000.0)
-            val breakMinutes = ((pausedMs(current, now) + 30_000L) / 60_000L).toInt().coerceIn(0, 24 * 60)
+            val hours = max(0.05, workedMs / 3_600_000.0)
             val measuredKm = current.km * store.settings.gpsCorrection
 
             if (total <= 0) {                     // nothing earned: nothing to write
@@ -1135,12 +1152,19 @@ class BakiRepo(
                 return@withLock null
             }
 
-            val charge = draftCoverCharge(store, date, start)
+            val charge = draftCoverCharge(store, date, start, hours, breakMinutes)
             val shiftId = newId("s")
             val routeKey = current.id.ifBlank { shiftId }
             runCatching { Calibration.rememberRaw(shiftId, current.km) }
             val pending = drainRouteBuffer()
             if (pending.isNotEmpty()) RouteStore.append(routeKey, date, pending)
+            val loggedPaid = liveTotalCents(current)
+            val expectedTotal = total + incentiveCents
+            val finalPayouts = if (markSettled && expectedTotal > loggedPaid) {
+                current.payouts + Payout(c = expectedTotal - loggedPaid, at = effectiveEnd)
+            } else {
+                current.payouts
+            }
             val shift = Shift(
                 id = shiftId, date = date, start = start, hours = hours, breakMinutes = breakMinutes,
                 km = if (measuredKm >= 0.3) measuredKm else 0.0,
@@ -1148,7 +1172,7 @@ class BakiRepo(
                 reimbursedTolls = reimbursedTolls, note = note.trim(),
                 odoEnd = odoEnd?.takeIf { it > 0.0 },
                 grabFee = charge, updated = nowIso(),
-                payouts = current.payouts,
+                payouts = finalPayouts,
             )
             store = recomputeCover(store.copy(shifts = store.shifts + shift, updatedAt = nowIso())).first
             clearLiveCover(current.id)
@@ -1826,6 +1850,24 @@ class BakiRepo(
         if (enabled && secret.isNotBlank()) scope.launch { runCatching { pushRoutes(force = true) } }
     }
 
+    /** Sets or clears (null = Auto) the driver's Stage-2 daily net take-home target. */
+    suspend fun setDailyNetTarget(cents: Long?) {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(dailyNetTargetCents = cents?.takeIf { it > 0L }),
+                updatedAt = nowIso(),
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
+            ActionFeedback.show(if (cents != null && cents > 0L) "Daily goal set to RM ${rmCompact(cents)}" else "Daily goal set to Auto")
+            pushInBackground()
+        }
+    }
+
     /** A device-wide daily food guardrail; null clears it. */
     suspend fun setDailyFoodCap(cents: Long?) {
         val ok = mutex.withLock {
@@ -2110,8 +2152,10 @@ class BakiRepo(
             if (blocked()) return@withLock 0
             val now = clockMs()
             val stamp = nowIso()
+            val coveredUntil = statementCoveredUntil(store)
             var cleared = 0
             val updated = store.shifts.map { sh ->
+                if (coveredUntil != null && sh.date <= coveredUntil) return@map sh
                 val expected = sh.gross + sh.incentive
                 val paid = sh.payouts.sumOf { it.c }
                 val remaining = expected - paid
