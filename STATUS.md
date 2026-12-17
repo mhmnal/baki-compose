@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.138.0 (2026-12-17)
+
+| | |
+|---|---|
+| Version | **0.138.0** |
+| versionCode | **364** |
+| APK | `dist/baki-compose-0.138.0.apk` · R8 · **8542356 bytes** |
+| SHA-256 | `20b9ee3bf51b0362a7fbd9bce31bd64a4c7ebcb275a5140bdd408cdbc86d6424` |
+| Tests | **316 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.138.0 installed** |
+| Handoff | `feat/0.138-baki-server` |
+
+### Changed
+
+- feat(server): migrate baki-server into repo with per-route chunks, ETag, guards, /latest, /health, encrypted backups
+- feat(sync): add X-Baki-Device, route ETag/delta cursor, LAN /api/latest banner, and Desktop server health card
+
 ## Release — 0.137.0 (2026-12-17)
 
 | | |

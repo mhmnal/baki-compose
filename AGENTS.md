@@ -5,12 +5,12 @@ Read [STATUS.md](STATUS.md) first for current release, data and pending installs
 ## Current handoff — 5 December 2026
 
 ```text
-Version       0.137.0
-Code          363
-Tests         314 green
-R8 APK        dist/baki-compose-0.137.0.apk (8542356 bytes, signed, published on /dl)
+Version       0.138.0
+Code          364
+Tests         316 green
+R8 APK        dist/baki-compose-0.138.0.apk (8542356 bytes, signed, published on /dl)
 Phone         Mobile install pending — no ADB devices enumerated
-Desktop       0.137.0 installed
+Desktop       0.138.0 installed
 ```
 
 Standing decisions:
@@ -247,6 +247,6 @@ If the 6 GB service still gets killed by its cap, do not raise it blindly. The s
 2. Research the envelope + reserve consolidation and migration shape.
 3. Keep JSON-engine removal deferred until clean-install restore is proven.
 4. Steering remains active unless the user returns to the split.
-5. No known release-blocking issue in 0.137.0.
+5. No known release-blocking issue in 0.138.0.
 5. Watch the post-launch frame burst; idle settles to 0.
 5. Watch Liquid Glass nav cost and post-launch frame bursts on the low-end phone.
