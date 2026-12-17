@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.137.0 (2026-12-17)
+
+| | |
+|---|---|
+| Version | **0.137.0** |
+| versionCode | **363** |
+| APK | `dist/baki-compose-0.137.0.apk` · R8 · **8542356 bytes** |
+| SHA-256 | `42605d36ee02b948ff8a3673ec2ca25eddd61a7e1455947c140b7ce5958772fa` |
+| Tests | **314 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.137.0 installed** |
+| Handoff | `feat/0.137-pixel-craft-typography` |
+
+### Changed
+
+- feat(design): Bricolage Grotesque + Plus Jakarta Sans variable typography, playful Today primaryContainer hero
+- fix(stats,routes): clean 30d route overlay, Douglas-Peucker waits, Material You Peak, <1% share
+- polish(ui): Today 1-line bills strip, calm close buttons, compact Activity, dock fade, idle widget subtitle
+
 ## Release — 0.136.0 (2026-12-16)
 
 | | |
