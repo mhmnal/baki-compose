@@ -980,9 +980,9 @@ private fun TodayCover(
             }
             HeroAmount(
                 cents = cents, reducedMotion = reducedMotion,
-                fontFamily = archivoVariableFontFamily(800, 75f),
-                currencyFontFamily = archivoVariableFontFamily(350, 112f),
-                decimalFontFamily = archivoVariableFontFamily(550, 92f),
+                fontFamily = bakiDisplayVariableFontFamily(800, heroDigitWidthFor(cents), opticalSize = 96f),
+                currencyFontFamily = bakiDisplayVariableFontFamily(400, 100f, opticalSize = 36f),
+                decimalFontFamily = bakiDisplayVariableFontFamily(550, 100f, opticalSize = 48f),
                 ink = board.ink,
                 decimalInk = board.ink.copy(alpha = 0.94f), largeText = largeText,
                 height = if (largeText) null else 156.dp,

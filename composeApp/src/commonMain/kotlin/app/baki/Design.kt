@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import baki_compose.composeapp.generated.resources.Res
-import baki_compose.composeapp.generated.resources.archivo_variable
+import baki_compose.composeapp.generated.resources.bricolage_grotesque_variable
 import org.jetbrains.compose.resources.Font
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -400,18 +400,46 @@ fun BakiDialogHeader(
     }
 }
 
-/** Archivo variable: real width/weight contrast for the hero composition. */
+/**
+ * Dynamic M3E variable width for Bricolage Grotesque hero numerals:
+ * wide & sculptural on small numbers (0.00 / 81.60), gracefully tightening on 3–4+ digit totals.
+ */
+fun heroDigitWidthFor(cents: Long): Float {
+    val wholeDigits = kotlin.math.abs(cents / 100L).toString().length
+    return when {
+        wholeDigits <= 2 -> 96f
+        wholeDigits == 3 -> 86f
+        else -> 76f
+    }
+}
+
+/** Bricolage Grotesque variable (weight + width + optical size) for expressive hero & title numerals. */
 @Composable
-fun archivoVariableFontFamily(weight: Int, width: Float): FontFamily = FontFamily(
-    Font(
-        Res.font.archivo_variable,
-        weight = FontWeight(weight),
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight),
-            FontVariation.width(width),
+fun bakiDisplayVariableFontFamily(
+    weight: Int,
+    width: Float,
+    opticalSize: Float = 72f,
+): FontFamily {
+    val w = weight.coerceIn(200, 800)
+    val wd = width.coerceIn(75f, 100f)
+    val opsz = opticalSize.coerceIn(12f, 96f)
+    return FontFamily(
+        Font(
+            Res.font.bricolage_grotesque_variable,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(w),
+                FontVariation.width(wd),
+                FontVariation.Setting("opsz", opsz),
+            ),
         ),
-    ),
-)
+    )
+}
+
+/** Backwards-compatible alias delegating to Bricolage Grotesque variable display font. */
+@Composable
+fun archivoVariableFontFamily(weight: Int, width: Float): FontFamily =
+    bakiDisplayVariableFontFamily(weight = weight, width = width, opticalSize = 72f)
 
 /** The phone's section voice: monospace, slash-prefixed, one size family. */
 @Composable

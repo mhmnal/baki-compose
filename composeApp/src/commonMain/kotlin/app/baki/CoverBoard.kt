@@ -234,8 +234,9 @@ fun BakiCoverBoard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val face = scheme.surfaceContainerHigh
-    val ink = if (bloom == BloomKind.TODAY) scheme.primary else scheme.onSurface
+    val isToday = bloom == BloomKind.TODAY || bloom == BloomKind.LIVE
+    val face = if (isToday) scheme.primaryContainer else scheme.surfaceContainerHigh
+    val ink = if (isToday) scheme.onPrimaryContainer else scheme.onSurface
     val board = boardFor(bloom, mood).copy(
         face = face,
         ink = ink,
@@ -254,6 +255,20 @@ fun BakiCoverBoard(
         }
     } else Modifier
     Box(modifier.fillMaxWidth().then(sharedModifier).clip(MaterialTheme.shapes.extraLarge).background(face).qsInnerRimLight()) {
+        if (isToday) {
+            val glowColor = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowColor.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(size.width * 0.86f, size.height * 0.16f),
+                        radius = size.maxDimension * 0.72f,
+                    ),
+                    radius = size.maxDimension * 0.72f,
+                    center = Offset(size.width * 0.86f, size.height * 0.16f),
+                )
+            }
+        }
         androidx.compose.runtime.CompositionLocalProvider(LocalBakiBoard provides board) {
             content()
         }

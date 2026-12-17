@@ -25,9 +25,10 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.TextStyle
 import org.jetbrains.compose.resources.Font
 import baki_compose.composeapp.generated.resources.Res
-import baki_compose.composeapp.generated.resources.archivo_variable
+import baki_compose.composeapp.generated.resources.bricolage_grotesque_variable
 import baki_compose.composeapp.generated.resources.ibm_plex_mono_regular
 import baki_compose.composeapp.generated.resources.ibm_plex_mono_semibold
+import baki_compose.composeapp.generated.resources.plus_jakarta_sans_variable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
@@ -109,25 +110,34 @@ private fun bakiMonoFamily(): FontFamily = FontFamily(
 )
 
 @Composable
+private fun bakiDisplayFamily(): FontFamily = FontFamily(
+    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
+    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
+    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
+    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
+    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.width(94f), FontVariation.Setting("opsz", 48f))),
+)
+
+@Composable
 private fun bakiSansFamily(): FontFamily = FontFamily(
-    Font(Res.font.archivo_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400), FontVariation.width(100f))),
-    Font(Res.font.archivo_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.width(100f))),
-    Font(Res.font.archivo_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600), FontVariation.width(100f))),
-    Font(Res.font.archivo_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.width(100f))),
-    Font(Res.font.archivo_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.width(100f))),
+    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800))),
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-private fun bakiTypography(sans: FontFamily): Typography {
+private fun bakiTypography(display: FontFamily, sans: FontFamily): Typography {
     val b = Typography()
     return b.copy(
-        displayLarge = b.displayLarge.copy(fontFamily = sans, letterSpacing = (-0.025).em, fontFeatureSettings = "tnum"),
-        displayMedium = b.displayMedium.copy(fontFamily = sans, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum"),
-        displaySmall = b.displaySmall.copy(fontFamily = sans, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
-        headlineLarge = b.headlineLarge.copy(fontFamily = sans, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
-        headlineMedium = b.headlineMedium.copy(fontFamily = sans, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
-        headlineSmall = b.headlineSmall.copy(fontFamily = sans, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
-        titleLarge = b.titleLarge.copy(fontFamily = sans, letterSpacing = (-0.005).em, fontFeatureSettings = "tnum"),
+        displayLarge = b.displayLarge.copy(fontFamily = display, letterSpacing = (-0.025).em, fontFeatureSettings = "tnum"),
+        displayMedium = b.displayMedium.copy(fontFamily = display, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum"),
+        displaySmall = b.displaySmall.copy(fontFamily = display, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineLarge = b.headlineLarge.copy(fontFamily = display, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineMedium = b.headlineMedium.copy(fontFamily = display, letterSpacing = (-0.012).em, fontFeatureSettings = "tnum"),
+        headlineSmall = b.headlineSmall.copy(fontFamily = display, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+        titleLarge = b.titleLarge.copy(fontFamily = display, letterSpacing = (-0.008).em, fontFeatureSettings = "tnum"),
         titleMedium = b.titleMedium.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         titleSmall = b.titleSmall.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         bodyLarge = b.bodyLarge.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
@@ -136,14 +146,14 @@ private fun bakiTypography(sans: FontFamily): Typography {
         labelLarge = b.labelLarge.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         labelMedium = b.labelMedium.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
         labelSmall = b.labelSmall.copy(fontFamily = sans, fontFeatureSettings = "tnum"),
-        displayLargeEmphasized = b.displayLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em, fontFeatureSettings = "tnum"),
-        displayMediumEmphasized = b.displayMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum"),
-        displaySmallEmphasized = b.displaySmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
-        headlineLargeEmphasized = b.headlineLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
-        headlineMediumEmphasized = b.headlineMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
-        headlineSmallEmphasized = b.headlineSmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
-        titleLargeEmphasized = b.titleLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Bold, letterSpacing = (-0.005).em, fontFeatureSettings = "tnum"),
-        titleMediumEmphasized = b.titleMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        displayLargeEmphasized = b.displayLargeEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em, fontFeatureSettings = "tnum"),
+        displayMediumEmphasized = b.displayMediumEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum"),
+        displaySmallEmphasized = b.displaySmallEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineLargeEmphasized = b.headlineLargeEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.015).em, fontFeatureSettings = "tnum"),
+        headlineMediumEmphasized = b.headlineMediumEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.012).em, fontFeatureSettings = "tnum"),
+        headlineSmallEmphasized = b.headlineSmallEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+        titleLargeEmphasized = b.titleLargeEmphasized.copy(fontFamily = display, fontWeight = FontWeight.Bold, letterSpacing = (-0.008).em, fontFeatureSettings = "tnum"),
+        titleMediumEmphasized = b.titleMediumEmphasized.copy(fontFamily = display, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
         titleSmallEmphasized = b.titleSmallEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
         bodyLargeEmphasized = b.bodyLargeEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
         bodyMediumEmphasized = b.bodyMediumEmphasized.copy(fontFamily = sans, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
@@ -317,9 +327,10 @@ fun BakiTheme(
     val effectiveReducedMotion = reducedMotion || platformReducedMotion()
     PlatformSystemBars(dark)
     val board = boardFor(BloomKind.TODAY)
+    val display = bakiDisplayFamily()
     val sans = bakiSansFamily()
     val mono = sans
-    val type = remember(sans) { bakiTypography(sans) }
+    val type = remember(display, sans) { bakiTypography(display, sans) }
     CompositionLocalProvider(
         LocalReducedMotion provides effectiveReducedMotion,
         LocalBakiMono provides mono,
