@@ -35,8 +35,11 @@ class BakiTile : TileService() {
                 LiveShiftService.update(this, live.start, liveTotalCents(live))
             }
         }
+        ActiveRepoHolder.current?.refreshLiveFromDisk()
         BakiLiveWidget.refresh(this)
         BakiWidget.refresh(this)
+        BakiPebbleWidget.refresh(this)
+        BakiPulseWidget.refresh(this)
         refresh()
     }
 

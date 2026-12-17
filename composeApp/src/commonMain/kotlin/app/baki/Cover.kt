@@ -43,14 +43,27 @@ fun shiftEndMs(sh: Shift, tz: TimeZone = TimeZone.currentSystemDefault()): Long 
  * renewal belongs to the shift that is happening, not to the next shift. The end is wall-clock:
  * worked hours plus any saved break time.
  */
-fun coverWindows(shifts: List<Shift>, tz: TimeZone = TimeZone.currentSystemDefault()): Map<String, Int> {
+fun coverWindows(
+    shifts: List<Shift>,
+    tz: TimeZone = TimeZone.currentSystemDefault(),
+    anchorMs: Long? = null,
+): Map<String, Int> {
     val sorted = shifts.sortedBy { shiftStartMs(it, tz) }
     val windows = mutableMapOf<String, Int>()
     var paidUntil = Long.MIN_VALUE
+    var anchorApplied = anchorMs == null
     for (sh in sorted) {
         val start = shiftStartMs(sh, tz)
         val end = shiftEndMs(sh, tz)
         var count = 0
+        if (!anchorApplied && anchorMs != null && start >= anchorMs) {
+            if (paidUntil == Long.MIN_VALUE || anchorMs >= paidUntil) {
+                // Driver went online in Grab Driver at anchorMs before starting this shift.
+                count++
+                paidUntil = anchorMs + DAY_MS
+            }
+            anchorApplied = true
+        }
         if (paidUntil == Long.MIN_VALUE || start >= paidUntil) {
             count++
             paidUntil = start + DAY_MS
@@ -66,8 +79,11 @@ fun coverWindows(shifts: List<Shift>, tz: TimeZone = TimeZone.currentSystemDefau
 }
 
 /** Ids of shifts that pay at least one window. */
-fun coverChargedIds(shifts: List<Shift>, tz: TimeZone = TimeZone.currentSystemDefault()): Set<String> =
-    coverWindows(shifts, tz).filterValues { it > 0 }.keys
+fun coverChargedIds(
+    shifts: List<Shift>,
+    tz: TimeZone = TimeZone.currentSystemDefault(),
+    anchorMs: Long? = null,
+): Set<String> = coverWindows(shifts, tz, anchorMs).filterValues { it > 0 }.keys
 
 /** Windows the live shift has consumed by [now], including the one it will be charged at its start. */
 fun liveCoverWindows(
@@ -92,12 +108,19 @@ fun liveRenewedWindows(store: Store, startMs: Long, nowMs: Long): Int {
     return (liveCoverWindows(store, startMs, nowMs) - atStart).coerceAtLeast(0)
 }
 
-/** Would this (unsaved) shift be charged? Used by the shift form. */
-fun draftCoverCharge(store: Store, date: String, start: String): Long {
+/** How much cover this (unsaved) shift would be charged, honouring duration, breaks, and coverAnchorMs. */
+fun draftCoverCharge(
+    store: Store,
+    date: String,
+    start: String,
+    hours: Double = 0.0,
+    breakMinutes: Int = 0,
+): Long {
     val fee = (store.settings.profit.grabInsurance * 100).roundToLong()
-    val pseudo = Shift(id = "__draft", date = date, start = start)
+    val pseudo = Shift(id = "__draft", date = date, start = start, hours = hours, breakMinutes = breakMinutes)
     val others = store.shifts.filter { it.id != pseudo.id }
-    return if (coverChargedIds(others + pseudo).contains(pseudo.id)) fee else 0L
+    val count = coverWindows(others + pseudo, anchorMs = store.settings.coverAnchorMs)[pseudo.id] ?: 0
+    return count * fee
 }
 
 /**
@@ -106,7 +129,7 @@ fun draftCoverCharge(store: Store, date: String, start: String): Long {
  */
 fun recomputeCover(store: Store, now: String = nowIso()): Pair<Store, Boolean> {
     val fee = (store.settings.profit.grabInsurance * 100).roundToLong()
-    val windows = coverWindows(store.shifts)
+    val windows = coverWindows(store.shifts, anchorMs = store.settings.coverAnchorMs)
     var changed = false
 
     val shifts = store.shifts.map { sh ->

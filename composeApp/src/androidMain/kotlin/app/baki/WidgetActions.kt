@@ -43,10 +43,12 @@ class WidgetActions : BroadcastReceiver() {
         saveLive(next)
         ActiveRepoHolder.current?.refreshLiveFromDisk()
         PlatformEffects.haptic(Haptic.Tick)
-        // the notification and both widgets must agree with the new state
+        // the notification and all widgets must agree with the new state
         PlatformEffects.liveChanged(next.start, liveTotalCents(next))
         BakiLiveWidget.refresh(ctx)
         BakiWidget.refresh(ctx)
+        BakiPebbleWidget.refresh(ctx)
+        BakiPulseWidget.refresh(ctx)
     }
 
     private fun addInlinePayout(ctx: Context, intent: Intent) {
@@ -64,6 +66,8 @@ class WidgetActions : BroadcastReceiver() {
             PlatformEffects.liveChanged(next.start, liveTotalCents(next))
             BakiLiveWidget.refresh(ctx)
             BakiWidget.refresh(ctx)
+            BakiPebbleWidget.refresh(ctx)
+            BakiPulseWidget.refresh(ctx)
         } else {
             // Re-post current notification so Android clears the RemoteInput spinner cleanly.
             PlatformEffects.liveChanged(live.start, liveTotalCents(live))

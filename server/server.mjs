@@ -48,6 +48,7 @@ export function emptyData() {
       cashOffsetCents: 0,
       cashAnchoredOn: null,
       coverAnchorMs: null,
+      dailyNetTargetCents: null,
       vehicleTrackers: [],
     },
     tomb: { ids: [], cats: [] },
@@ -80,6 +81,7 @@ function cleanShift(s) {
     gross: Math.round(Number(s.gross)),
     incentive: Math.max(0, Math.round(Number(s.incentive) || 0)),
     extra: Math.max(0, Math.round(Number(s.extra) || 0)),
+    ...(s.reimbursedTolls === true ? { reimbursedTolls: true } : {}),
     kmPerLitre: Number(s.kmPerLitre) > 0 ? Number(s.kmPerLitre) : null,
     grabFee: s.grabFee == null ? null : Math.max(0, Math.round(Number(s.grabFee) || 0)),
     note: String(s.note || '').slice(0, 200),
@@ -543,6 +545,9 @@ export function mergeData(current, incoming, tombstones = {}) {
         ? (typeof incSettings.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incSettings.cashAnchoredOn) ? incSettings.cashAnchoredOn : null)
         : (typeof base.settings?.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(base.settings.cashAnchoredOn) ? base.settings.cashAnchoredOn : null),
       coverAnchorMs: has('coverAnchorMs') ? cleanCoverAnchor(incSettings.coverAnchorMs) : cleanCoverAnchor(base.settings?.coverAnchorMs),
+      dailyNetTargetCents: has('dailyNetTargetCents')
+        ? (Number.isFinite(Number(incSettings.dailyNetTargetCents)) && Number(incSettings.dailyNetTargetCents) > 0 ? Math.round(Number(incSettings.dailyNetTargetCents)) : null)
+        : (Number.isFinite(Number(base.settings?.dailyNetTargetCents)) && Number(base.settings?.dailyNetTargetCents) > 0 ? Math.round(Number(base.settings?.dailyNetTargetCents)) : null),
       vehicleTrackers: has('vehicleTrackers') ? cleanVehicleTrackers(incSettings.vehicleTrackers) : cleanVehicleTrackers(base.settings?.vehicleTrackers),
     },
     tomb: {
@@ -1343,7 +1348,8 @@ export function createBakiServer(opts = {}) {
               amount: Math.round(Number(e.amount)),
               note: String(e.note || '').slice(0, 200),
               updated: String(e.updated || new Date().toISOString()),
-              ...(e.cat === 'fuel' && Number.isFinite(Number(e.odo)) && Number(e.odo) > 0 ? { odo: Math.round(Number(e.odo)) } : {}),
+              ...(typeof e.loggedAt === 'string' && e.loggedAt ? { loggedAt: e.loggedAt.slice(0, 40) } : {}),
+              ...(['fuel', 'petrol', 'maintenance'].includes(e.cat) && Number.isFinite(Number(e.odo)) && Number(e.odo) > 0 ? { odo: Math.round(Number(e.odo)) } : {}),
               ...(typeof e.receipt === 'string' && e.receipt.length <= 180_000 ? { receipt: e.receipt } : {}),
               ...(e.sample ? { sample: true } : {}),
             }));
@@ -1386,6 +1392,8 @@ export function createBakiServer(opts = {}) {
                 cashAnchoredOn: typeof incoming.settings?.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incoming.settings.cashAnchoredOn)
                   ? incoming.settings.cashAnchoredOn : null,
                 coverAnchorMs: cleanCoverAnchor(incoming.settings?.coverAnchorMs),
+                dailyNetTargetCents: Number.isFinite(Number(incoming.settings?.dailyNetTargetCents)) && Number(incoming.settings.dailyNetTargetCents) > 0
+                  ? Math.round(Number(incoming.settings.dailyNetTargetCents)) : null,
                 vehicleTrackers: cleanVehicleTrackers(incoming.settings?.vehicleTrackers),
               },
               tomb: {

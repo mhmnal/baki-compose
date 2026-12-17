@@ -114,10 +114,12 @@ test('write integrity guard blocks >50% entry drops unless ?force=1, and preserv
       id: `e-${i}`,
       date: '2026-12-16',
       type: 'expense',
-      cat: 'food',
+      cat: i === 0 ? 'maintenance' : 'food',
       amount: 1000 + i,
       note: `meal ${i}`,
       updated: '2026-12-16T10:00:00.000Z',
+      loggedAt: '2026-12-16T09:45:00.000Z',
+      ...(i === 0 ? { odo: 81200 } : {}),
     }));
 
     const seedRes = await fetch(`${baseUrl}/api/data`, {
@@ -126,9 +128,12 @@ test('write integrity guard blocks >50% entry drops unless ?force=1, and preserv
       body: JSON.stringify({
         data: {
           entries,
-          shifts: [],
+          shifts: [
+            { id: 'sh-1', date: '2026-12-16', start: '08:00', hours: 5, km: 90, gross: 15000, extra: 1250, reimbursedTolls: true, updated: '2026-12-16T14:00:00Z' },
+          ],
           settings: {
             coverAnchorMs: 1797400000000,
+            dailyNetTargetCents: 15000,
             vehicleTrackers: [
               { id: 'oil', name: 'Engine oil', kind: 'km', targetKm: 85000, intervalKm: 5000, updated: '2026-12-16T10:00:00Z' },
             ],
@@ -139,7 +144,11 @@ test('write integrity guard blocks >50% entry drops unless ?force=1, and preserv
     assert.equal(seedRes.status, 200);
     const seeded = await seedRes.json();
     assert.equal(seeded.entries, 12);
+    assert.equal(seeded.data.entries.find(e => e.id === 'e-0').odo, 81200);
+    assert.equal(seeded.data.entries.find(e => e.id === 'e-0').loggedAt, '2026-12-16T09:45:00.000Z');
+    assert.equal(seeded.data.shifts[0].reimbursedTolls, true);
     assert.equal(seeded.data.settings.coverAnchorMs, 1797400000000);
+    assert.equal(seeded.data.settings.dailyNetTargetCents, 15000);
     assert.equal(seeded.data.settings.vehicleTrackers.length, 1);
     assert.equal(seeded.data.settings.vehicleTrackers[0].targetKm, 85000);
 
