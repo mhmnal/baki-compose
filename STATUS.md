@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.139.0 (2026-12-17)
+
+| | |
+|---|---|
+| Version | **0.139.0** |
+| versionCode | **365** |
+| APK | `dist/baki-compose-0.139.0.apk` · R8 · **8575124 bytes** |
+| SHA-256 | `0f2744fc5f03eb9f1832c20e1fddfed4f596ba61a09bef93c4fceb5c1c9867aa` |
+| Tests | **325 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.139.0 installed** |
+| Handoff | `feat/0.139-cockpit-copilot` |
+
+### Changed
+
+- fix(sync,cover,widgets): preserve reimbursedTolls/loggedAt/odo on server, honor coverAnchorMs, refresh all widgets
+- feat(cockpit): 2-stage shift goal, Cover-Cliff advisor, live QR & pass-through tolls, GPS idle-trim wrap-up
+
 ## Release — 0.138.0 (2026-12-17)
 
 | | |
