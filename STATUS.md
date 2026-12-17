@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.140.0 (2026-12-17)
+
+| | |
+|---|---|
+| Version | **0.140.0** |
+| versionCode | **366** |
+| APK | `dist/baki-compose-0.140.0.apk` · R8 · **8607892 bytes** |
+| SHA-256 | `7e7375a1aca428cc98299b001c07c63c7112577497cacb7975d422da5a8ecb3c` |
+| Tests | **329 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.140.0 installed** |
+| Handoff | `feat/0.140-flagship-craft-copilot` |
+
+### Changed
+
+- feat(craft,map): interactive phone route map, crosshair/Bezier charts, 10-lobe M3E FAB, spring odometer, A17 predictive back
+- feat(copilot,server): spatial fare hotspots, deadhead & fatigue curve, cover spillover audit, real-pace car runway, /api/insights
+
 ## Release — 0.139.0 (2026-12-17)
 
 | | |
