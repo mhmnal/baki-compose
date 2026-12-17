@@ -236,6 +236,8 @@ fun TodayScreen(
                     val milestoneTag = if (pace.unpaidCents > 0L) formatBillsMilestoneTag(milestone) else null
                     val stripText = when {
                         baseStripText == null -> null
+                        dueSoon == null && pace.unpaidCents > 0L && milestoneTag != null ->
+                            "RM ${rmCompact(pace.unpaidCents)} bills · $milestoneTag · RM ${rmCompact(pace.perDayCents)}/d"
                         milestoneTag != null && !baseStripText.contains("shift", ignoreCase = true) -> "$baseStripText · $milestoneTag"
                         else -> baseStripText
                     }
@@ -262,10 +264,13 @@ fun TodayScreen(
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.s),
                             ) {
                                 Text(
                                     stripText,
                                     color = stripInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (urgent || pace.unpaidCents == 0L) FontWeight.SemiBold else FontWeight.Medium,
                                         fontFeatureSettings = "tnum",
@@ -541,6 +546,7 @@ fun TodayScreen(
                 title = "A clean page.",
                 hint = "Tap +. Your wallet isn't going to log itself.",
                 stamp = "NO ACTIVITY",
+                compact = true,
             )
         }
     }

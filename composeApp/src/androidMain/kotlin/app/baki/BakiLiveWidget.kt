@@ -91,7 +91,15 @@ class BakiLiveWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.live_payout_btn, "+ Log")
                     views.setOnClickPendingIntent(R.id.live_payout_btn, quickAction(ctx, "quick_add", 3))
                 } else {
-                    views.setViewVisibility(R.id.live_money, View.GONE)
+                    val summary = runCatching { loadWidgetSummary() }.getOrNull()
+                    val idleHint = if (summary != null && summary.date == todayIso() && summary.todayNetCents != 0L) {
+                        val sign = if (summary.todayNetCents < 0L) "−" else ""
+                        "Today ${sign}RM ${rmCompact(kotlin.math.abs(summary.todayNetCents))} · tap play"
+                    } else {
+                        "Tap play to track time & GPS"
+                    }
+                    views.setViewVisibility(R.id.live_money, View.VISIBLE)
+                    views.setTextViewText(R.id.live_money, idleHint)
                 }
                 val startIntent = quickAction(ctx, "start_shift", 4)
                 views.setOnClickPendingIntent(R.id.live_root, openApp(ctx))

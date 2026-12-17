@@ -254,7 +254,7 @@ internal fun ActivityScreen(
         contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -263,7 +263,7 @@ internal fun ActivityScreen(
                     Text(
                         "Activity",
                         color = scheme.onSurface,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.weight(1f),
                     )
                     Surface(
@@ -278,7 +278,7 @@ internal fun ActivityScreen(
                             if (allTime) "All time" else "This month",
                             color = if (allTime) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            modifier = Modifier.padding(horizontal = Space.m, vertical = Space.xs),
+                            modifier = Modifier.padding(horizontal = Space.m, vertical = 4.dp),
                         )
                     }
                 }

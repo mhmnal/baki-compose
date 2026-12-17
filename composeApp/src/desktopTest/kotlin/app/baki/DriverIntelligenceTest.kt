@@ -185,14 +185,25 @@ class DriverIntelligenceTest {
         for (i in 1..12) { // 12 segments = 120s waiting
             pts += RoutePoint(lat = stopLat, lon = 101.6869, t = t0 + 180_000L + i * 10_000L, speed = 0.0)
         }
-        // Large 10-min GPS dropout should be ignored
-        pts += RoutePoint(lat = stopLat, lon = 101.6869, t = t0 + 900_000L, speed = 0.0)
+        // Large 10-min GPS dropout with a 500 m jump should still be ignored
+        pts += RoutePoint(lat = stopLat + 0.005, lon = 101.6869, t = t0 + 900_000L, speed = 0.0)
 
         val route = ShiftRoute(shiftId = "sh-1", date = "2026-12-15", points = pts)
         val stats = assertNotNull(analyzeRouteMotion(route))
         assertEquals(60, stats.movingPct)
         assertEquals(40, stats.waitingPct)
         assertTrue(stats.avgMovingKmh > 25.0)
+
+        // Stationary gap collapsed by Douglas-Peucker (<60m, 10 min) MUST count as waiting time
+        val simplifiedPts = listOf(
+            RoutePoint(3.1390, 101.6869, t0, 10.0),
+            RoutePoint(3.1400, 101.6869, t0 + 30_000L, 10.0),
+            RoutePoint(3.1410, 101.6869, t0 + 60_000L, 0.0),
+            RoutePoint(3.14105, 101.6869, t0 + 660_000L, 0.0), // 10 min wait within ~5m
+        )
+        val simplifiedStats = assertNotNull(analyzeRouteMotion(ShiftRoute("sh-2", "2026-12-15", simplifiedPts)))
+        assertTrue(simplifiedStats.waitingMs >= 600_000L, "Douglas-Peucker stationary wait should count as waiting")
+        assertTrue(simplifiedStats.movingPct <= 15)
 
         val store = Store(
             shifts = listOf(
@@ -210,5 +221,17 @@ class DriverIntelligenceTest {
         assertEquals(1, overlay.shiftCount)
         assertEquals(Color.Green, overlay.routes.first().color)
         assertEquals(60, overlay.avgMovingPct)
+    }
+
+    @Test
+    fun expressiveHeroWidthAndSubOnePercentCategoryShare() {
+        assertEquals(96f, heroDigitWidthFor(0L))
+        assertEquals(96f, heroDigitWidthFor(-8160L))
+        assertEquals(86f, heroDigitWidthFor(44273L))
+        assertEquals(76f, heroDigitWidthFor(124050L))
+
+        assertEquals("<1%", formatCategorySharePct(2018L, 211485L))
+        assertEquals("0%", formatCategorySharePct(0L, 211485L))
+        assertEquals("29%", formatCategorySharePct(61330L, 211485L))
     }
 }

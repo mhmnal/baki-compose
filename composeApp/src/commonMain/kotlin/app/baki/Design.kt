@@ -225,13 +225,14 @@ fun EmptyState(
     title: String,
     hint: String? = null,
     stamp: String = "no activity",
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     BlankLedger(
         stamp = stamp,
         title = title,
         hint = hint.orEmpty(),
-        modifier = modifier.padding(vertical = Space.l),
+        modifier = modifier.padding(vertical = if (compact) Space.xs else Space.l),
     )
 }
 

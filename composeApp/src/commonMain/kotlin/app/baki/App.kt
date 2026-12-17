@@ -751,6 +751,21 @@ private fun AppContent(repo: BakiRepo) {
     if (!wide && !sheetOpen) {
         val showFab = !repo.readOnly && repo.live == null
         val fabLabel = "Log"
+        // Soft bottom edge scrim behind the floating Liquid Glass dock so scrolled text softens cleanly.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(measuredNavHeight + 28.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            scheme.surface.copy(alpha = 0.58f),
+                        ),
+                    ),
+                ),
+        )
         if (!stackFab) {
             Row(
                 modifier = Modifier
@@ -1328,8 +1343,8 @@ fun Header(
         Surface(
             onClick = onToggleActivity,
             shape = CircleShape,
-            color = if (activityOpen) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (activityOpen) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (activityOpen) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (activityOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(40.dp)
                 .testTag("header-activity")
@@ -1351,8 +1366,8 @@ fun Header(
         Surface(
             onClick = onToggleSettings,
             shape = CircleShape,
-            color = if (settingsOpen) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (settingsOpen) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (settingsOpen) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (settingsOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(40.dp)
                 .testTag("header-settings")
