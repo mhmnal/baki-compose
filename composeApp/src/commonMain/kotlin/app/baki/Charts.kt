@@ -98,7 +98,7 @@ fun HoursHeatmap(store: Store) {
                     val isPeak = has && rate >= peak * 0.999
                     val cellBg = when {
                         !has -> scheme.surfaceContainerHigh
-                        isPeak -> BraunSignalYellow
+                        isPeak -> scheme.tertiary
                         else -> scheme.onSurface.copy(alpha = 0.14f + fraction * 0.72f)
                     }
                     val cellShape = MaterialTheme.shapes.extraSmall
@@ -145,7 +145,7 @@ fun HoursHeatmap(store: Store) {
                 Modifier
                     .size(width = 14.dp, height = 10.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
-                    .background(BraunSignalYellow),
+                    .background(scheme.tertiary),
             )
             Text("Peak", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }

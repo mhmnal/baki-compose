@@ -77,6 +77,7 @@ fun RouteMap(
     routes: List<MapRoute>,
     modifier: Modifier = Modifier,
     showAttribution: Boolean = true,
+    showPins: Boolean = true,
     interactive: Boolean = false,
     speedHeat: Boolean = false,
     activeFraction: Float? = null,
@@ -223,10 +224,12 @@ fun RouteMap(
                 val bright = mapRoute.color.luminance() > 0.45f
                 val casing = if (bright) boardFace.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.72f)
                 val chevronColor = if (bright) boardFace else Color.White
-                drawPath(
-                    path, casing,
-                    style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
+                if (showPins) {
+                    drawPath(
+                        path, casing,
+                        style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
                 if (speedHeat) {
                     val strokeW = 4.5.dp.toPx()
                     for (i in 1 until projected.size) {
@@ -238,47 +241,52 @@ fun RouteMap(
                         drawLine(segColor, projected[i - 1], projected[i], strokeWidth = strokeW, cap = StrokeCap.Round)
                     }
                 } else {
+                    val strokeW = if (showPins) 4.5.dp.toPx() else 2.8.dp.toPx()
                     drawPath(
                         path, mapRoute.color,
-                        style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
-                // Subtle directional chevrons along the route so round-trips show travel direction.
-                var sinceChevron = chevronSpacing * 0.5f
-                for (i in 1 until projected.size) {
-                    val p0 = projected[i - 1]
-                    val p1 = projected[i]
-                    val dx = p1.x - p0.x
-                    val dy = p1.y - p0.y
-                    val segLen = kotlin.math.hypot(dx, dy)
-                    if (segLen < 1f) continue
-                    sinceChevron += segLen
-                    if (sinceChevron >= chevronSpacing) {
-                        sinceChevron = 0f
-                        val ux = dx / segLen
-                        val uy = dy / segLen
-                        val mid = Offset((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f)
-                        val wing = 3.6.dp.toPx()
-                        val chev = Path().apply {
-                            moveTo(mid.x - ux * wing - uy * wing * 0.8f, mid.y - uy * wing + ux * wing * 0.8f)
-                            lineTo(mid.x + ux * wing * 0.6f, mid.y + uy * wing * 0.6f)
-                            lineTo(mid.x - ux * wing + uy * wing * 0.8f, mid.y - uy * wing - ux * wing * 0.8f)
+                // Subtle directional chevrons along single-day routes; omitted on multi-shift overlays.
+                if (showPins) {
+                    var sinceChevron = chevronSpacing * 0.5f
+                    for (i in 1 until projected.size) {
+                        val p0 = projected[i - 1]
+                        val p1 = projected[i]
+                        val dx = p1.x - p0.x
+                        val dy = p1.y - p0.y
+                        val segLen = kotlin.math.hypot(dx, dy)
+                        if (segLen < 1f) continue
+                        sinceChevron += segLen
+                        if (sinceChevron >= chevronSpacing) {
+                            sinceChevron = 0f
+                            val ux = dx / segLen
+                            val uy = dy / segLen
+                            val mid = Offset((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f)
+                            val wing = 3.6.dp.toPx()
+                            val chev = Path().apply {
+                                moveTo(mid.x - ux * wing - uy * wing * 0.8f, mid.y - uy * wing + ux * wing * 0.8f)
+                                lineTo(mid.x + ux * wing * 0.6f, mid.y + uy * wing * 0.6f)
+                                lineTo(mid.x - ux * wing + uy * wing * 0.8f, mid.y - uy * wing - ux * wing * 0.8f)
+                            }
+                            drawPath(chev, chevronColor, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
-                        drawPath(chev, chevronColor, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
             }
 
-            // A (hollow ring) / B (filled dot) markers per shift with luminance-safe ink
-            routes.forEach { mapRoute ->
-                val textColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
-                val rimColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
-                val markerStyle = endpointStyle.copy(color = textColor)
-                mapRoute.route.start?.let {
-                    drawEndpoint(proj.project(it), mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)
-                }
-                mapRoute.route.end?.let {
-                    drawEndpoint(proj.project(it), mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+            // A (hollow ring) / B (filled dot) markers per shift (omitted on multi-shift 30d overlays)
+            if (showPins) {
+                routes.forEach { mapRoute ->
+                    val textColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
+                    val rimColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
+                    val markerStyle = endpointStyle.copy(color = textColor)
+                    mapRoute.route.start?.let {
+                        drawEndpoint(proj.project(it), mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)
+                    }
+                    mapRoute.route.end?.let {
+                        drawEndpoint(proj.project(it), mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+                    }
                 }
             }
 
@@ -347,7 +355,12 @@ private fun DrawScope.drawEndpoint(
 
 /** Full-screen read-only day map. Still inert: it is a bigger card, not an interactive map. */
 @Composable
-fun DayMapFullScreen(date: String, routes: List<MapRoute>, onDismiss: () -> Unit) {
+fun DayMapFullScreen(
+    date: String,
+    routes: List<MapRoute>,
+    showPins: Boolean = true,
+    onDismiss: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val km = routes.sumOf { routeMetres(it.route.points) } / 1000.0
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -372,11 +385,11 @@ fun DayMapFullScreen(date: String, routes: List<MapRoute>, onDismiss: () -> Unit
                     )
                 }
                 Spacer(Modifier.height(Space.m))
-                RouteMap(routes = routes, modifier = Modifier.fillMaxWidth().weight(1f))
+                RouteMap(routes = routes, showPins = showPins, modifier = Modifier.fillMaxWidth().weight(1f))
                 Spacer(Modifier.height(Space.m))
-                // legend: which colour is which shift
+                // legend: which colour is which shift (capped to 8 most recent on multi-week overlays)
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    routes.forEach { mapRoute ->
+                    routes.takeLast(8).reversed().forEach { mapRoute ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(10.dp).clip(CircleShape).background(mapRoute.color))
                             Spacer(Modifier.width(Space.s))

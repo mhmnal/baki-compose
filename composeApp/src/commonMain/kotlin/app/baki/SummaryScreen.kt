@@ -1081,34 +1081,19 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(heroLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                Text(
-                    "${if (heroAmount < 0) "-" else ""}RM ${rm(abs(heroAmount))}",
-                    color = if (heroAmount < 0) scheme.error else scheme.onSurface,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-                if (range == 7 && activeDays > 0) {
-                    Text(
-                        if (selectedDay != null) "Tap another bar or tap again to reset"
-                        else "$activeDays active ${if (activeDays == 1) "day" else "days"} · avg RM ${rm(avgActiveDay)}/day",
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
+            Text(heroLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             if (!largeText) {
                 val pillBg = when {
                     range == 30 -> scheme.primaryContainer
                     onPace -> bakiSuccessColor().copy(alpha = 0.18f)
-                    else -> scheme.tertiaryContainer
+                    else -> scheme.surfaceContainerHigh
                 }
                 val pillInk = when {
                     range == 30 -> scheme.onPrimaryContainer
                     onPace -> bakiSuccessColor()
-                    else -> scheme.onTertiaryContainer
+                    else -> scheme.primary
                 }
                 val pillText = when {
                     range == 30 -> "30-day curve"
@@ -1119,11 +1104,30 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                     Text(
                         pillText,
                         color = pillInk,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs),
                     )
                 }
             }
+        }
+        Text(
+            "${if (heroAmount < 0) "-" else ""}RM ${rm(abs(heroAmount))}",
+            color = if (heroAmount < 0) scheme.error else scheme.onSurface,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        )
+        if (range == 7 && activeDays > 0) {
+            Text(
+                if (selectedDay != null) "Tap another bar or tap again to reset"
+                else "$activeDays active ${if (activeDays == 1) "day" else "days"} · avg RM ${rm(avgActiveDay)}/day",
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Spacer(Modifier.height(Space.s))
         Box(Modifier.fillMaxWidth()) {
@@ -1329,6 +1333,12 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
         }
     }
 }
+internal fun formatCategorySharePct(amountCents: Long, totalCents: Long): String {
+    if (totalCents <= 0L || amountCents <= 0L) return "0%"
+    val pct = ((amountCents * 100.0) / totalCents.toDouble()).toInt()
+    return if (pct == 0) "<1%" else "$pct%"
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WhereItWent(
@@ -1341,6 +1351,7 @@ private fun WhereItWent(
     Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
         cats.forEachIndexed { index, (cat, cents) ->
             val share = if (total > 0) cents.toDouble() / total else 0.0
+            val shareLabel = formatCategorySharePct(cents, total)
             val stack = LocalDensity.current.fontScale >= 1.3f
             Column(
                 Modifier
@@ -1361,7 +1372,7 @@ private fun WhereItWent(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("RM ${rm(cents)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                    Text(shareLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1370,7 +1381,7 @@ private fun WhereItWent(
                     Text(categoryLabel(store, cat), color = scheme.onSurface, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     Text("RM ${rm(cents)}", color = scheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                     Spacer(Modifier.width(Space.s))
-                    Text("${(share * 100).toInt()}%", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
+                    Text(shareLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
                 }
             }
             Spacer(Modifier.height(Space.xs))

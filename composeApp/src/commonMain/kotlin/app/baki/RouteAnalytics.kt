@@ -54,7 +54,9 @@ data class OverlaySummary(
 )
 
 private const val MOVING_SPEED_MPS = 1.4          // ~5 km/h
-private const val MAX_SEGMENT_GAP_MS = 180_000L   // ignore >3 min GPS dropouts
+private const val MAX_MOVING_GAP_MS = 180_000L    // ignore >3 min GPS dropouts while moving
+private const val MAX_STATIONARY_WAIT_MS = 2_700_000L // up to 45 min parked wait collapsed by Douglas-Peucker
+private const val STATIONARY_RADIUS_M = 60.0      // <= 60 m displacement across a gap = parked/waiting
 private const val MIN_CLASSIFIED_MS = 60_000L     // need >=1 min of classified trace
 
 private fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -90,10 +92,19 @@ fun analyzeRouteMotion(route: ShiftRoute, pauses: List<LivePause> = emptyList())
         val prev = pts[i - 1]
         val curr = pts[i]
         val dt = curr.t - prev.t
-        if (dt <= 0L || dt > MAX_SEGMENT_GAP_MS) continue
+        if (dt <= 0L) continue
         if (isDuringPause(prev.t, curr.t, pauses)) continue
 
         val dist = haversineMeters(prev.lat, prev.lon, curr.lat, curr.lon)
+        if (dt > MAX_MOVING_GAP_MS) {
+            // Finalized routes run Douglas-Peucker simplification which collapses parked waiting
+            // bursts into two nearby points separated by several minutes. Count nearby waits up to
+            // 45 min as waiting time; only ignore long gaps where the vehicle jumped >= 60 m.
+            if (dist < STATIONARY_RADIUS_M && dt <= MAX_STATIONARY_WAIT_MS) {
+                waitingMs += dt
+            }
+            continue
+        }
         // Filter single-fix GPS teleport glitches (> 55 m/s ≈ 200 km/h)
         val derivedMps = dist / (dt / 1000.0)
         if (derivedMps > 55.0) continue

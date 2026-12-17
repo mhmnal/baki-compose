@@ -298,6 +298,7 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
         }
         RouteMap(
             routes = summary.routes,
+            showPins = false,
             modifier = Modifier.fillMaxWidth().height(168.dp),
             showAttribution = true,
         )
@@ -313,7 +314,7 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
     }
 
     if (expanded) {
-        DayMapFullScreen(date = "Last 30 days", routes = summary.routes) { expanded = false }
+        DayMapFullScreen(date = "Last 30 days", routes = summary.routes, showPins = false) { expanded = false }
     }
 }
 

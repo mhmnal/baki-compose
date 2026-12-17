@@ -145,18 +145,33 @@ internal fun M3eContractingHeroScaffold(
                 if (!collapsed) {
                     Box(Modifier.fillMaxWidth()) { expandedHero() }
                 } else {
-                    CompactHeroPill(
-                        label = compactLabel,
-                        cents = compactCents,
-                        accentAmount = accentAmount,
-                        onClick = {
-                            PlatformEffects.haptic(Haptic.ToggleOn)
-                            scope.launch {
-                                collapsePx = 0f
-                                listState.animateScrollToItem(0)
-                            }
-                        },
-                    )
+                    Column(Modifier.fillMaxWidth()) {
+                        CompactHeroPill(
+                            label = compactLabel,
+                            cents = compactCents,
+                            accentAmount = accentAmount,
+                            onClick = {
+                                PlatformEffects.haptic(Haptic.ToggleOn)
+                                scope.launch {
+                                    collapsePx = 0f
+                                    listState.animateScrollToItem(0)
+                                }
+                            },
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.28f),
+                                            androidx.compose.ui.graphics.Color.Transparent,
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
                 }
             }
         }
