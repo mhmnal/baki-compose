@@ -1335,8 +1335,8 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
 }
 internal fun formatCategorySharePct(amountCents: Long, totalCents: Long): String {
     if (totalCents <= 0L || amountCents <= 0L) return "0%"
-    val pct = ((amountCents * 100.0) / totalCents.toDouble()).toInt()
-    return if (pct == 0) "<1%" else "$pct%"
+    val rawPct = (amountCents * 100.0) / totalCents.toDouble()
+    return if (rawPct < 1.0) "<1%" else "${kotlin.math.round(rawPct).toInt()}%"
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

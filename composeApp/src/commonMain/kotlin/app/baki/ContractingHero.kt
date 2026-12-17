@@ -1,5 +1,7 @@
 package app.baki
 
+import androidx.compose.foundation.background
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition

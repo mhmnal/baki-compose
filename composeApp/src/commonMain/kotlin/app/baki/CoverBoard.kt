@@ -259,7 +259,7 @@ fun BakiCoverBoard(
             val glowColor = if (mood == BloomMood.NEGATIVE) scheme.error else scheme.primary
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                 drawCircle(
-                    brush = Brush.radialGradient(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
                         colors = listOf(glowColor.copy(alpha = 0.16f), Color.Transparent),
                         center = Offset(size.width * 0.86f, size.height * 0.16f),
                         radius = size.maxDimension * 0.72f,
