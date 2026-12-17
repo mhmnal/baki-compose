@@ -29,3 +29,17 @@ reports/
 design-reference/
 
 import-samples/
+
+# baki-server local dependencies and runtime artifacts (live data lives in ~/.local/share/baki-server)
+server/node_modules/
+server/data.json
+server/routes.json
+server/routes/
+server/ops.json
+server/backups/
+server/encrypted-backups/
+server/tls/
+*.bakienc
+*.key
+*.crt
+*.srl

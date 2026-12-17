@@ -7,10 +7,21 @@ echo "== git =="
 git status --short
 echo
 echo "== server data file =="
-stat -c '%y  %s bytes  %n' ../grab-tracker/data.json 2>/dev/null || echo "data.json not found"
+DATA_PATH="${BAKI_DATA_DIR:-$HOME/.local/share/baki-server}/data.json"
+if [ ! -f "$DATA_PATH" ] && [ -f ../grab-tracker/data.json ]; then
+  DATA_PATH="../grab-tracker/data.json"
+fi
+stat -c '%y  %s bytes  %n' "$DATA_PATH" 2>/dev/null || echo "data.json not found"
 echo
 echo "== live API =="
-if curl -fsS --max-time 3 http://127.0.0.1:8787/api/data -o /tmp/baki-preflight.json; then
+AUTH_ARGS=()
+if [ -f "$HOME/.config/baki-sync.env" ]; then
+  TOKEN_VAL="$(grep -E '^BAKI_TOKEN=' "$HOME/.config/baki-sync.env" | head -n1 | cut -d= -f2- | tr -d '"'\''\r')"
+  if [ -n "$TOKEN_VAL" ]; then
+    AUTH_ARGS=(-H "X-Baki-Token: $TOKEN_VAL")
+  fi
+fi
+if curl -fsS --max-time 3 "${AUTH_ARGS[@]}" http://127.0.0.1:8787/api/data -o /tmp/baki-preflight.json; then
   python3 - <<'PY'
 import json
 raw=json.load(open('/tmp/baki-preflight.json'))
