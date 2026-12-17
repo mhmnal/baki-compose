@@ -1796,7 +1796,18 @@ class BakiRepo(
             if (route.points.size < 2) return@forEach
             val plain = BakiJson.encodeToString(ShiftRoute.serializer(), route).encodeToByteArray()
             val sealed = RouteCrypto.seal(secret, plain)
-            items += RouteBlob(shift.id, shift.date, RouteBase64.encode(sealed))
+            val motion = analyzeRouteMotion(route)
+            val deadhead = analyzeShiftDeadhead(shift, route)
+            val summary = motion?.let { m ->
+                RouteBlobSummary(
+                    movingPct = m.movingPct,
+                    avgMovingKmh = m.avgMovingKmh,
+                    waitMs = m.waitingMs,
+                    fareCount = deadhead?.fareCount ?: shift.payouts.size,
+                    deadheadKm = deadhead?.totalEmptyKm ?: 0.0,
+                )
+            }
+            items += RouteBlob(shift.id, shift.date, RouteBase64.encode(sealed), summary = summary)
         }
         if (items.isNotEmpty()) {
             client.pushRoutes(items)

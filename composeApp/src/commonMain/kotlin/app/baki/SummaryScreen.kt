@@ -273,12 +273,13 @@ fun SummaryScreen(
         }
         item {
             val rhythm = remember(store) { computeDriverRhythm(store) }
+            val fatigue = remember(store) { computeFatigueCurve(store) }
             if (rhythm.sampleShifts > 0) {
                 InstrumentPlate(
                     title = "Driver rhythm",
                     trailing = "${rhythm.sampleShifts} shifts · 90d",
                 ) {
-                    DriverRhythmCardBody(rhythm = rhythm, targetRate = store.settings.profit.targetRate)
+                    DriverRhythmCardBody(rhythm = rhythm, fatigue = fatigue, targetRate = store.settings.profit.targetRate)
                 }
             }
         }
@@ -291,8 +292,16 @@ fun SummaryScreen(
             ThirtyDayRoutesCard(store = store)
         }
         item {
-            val nearestTracker = remember(store.settings.vehicleTrackers, svc.latestOdo) {
-                nearestVehicleTrackerSummary(store.settings.vehicleTrackers, svc.latestOdo)
+            val coverAudit = remember(store) { auditCoverSpillover(store) }
+            val statementTrends = remember(store) { computeStatementTrends(store) }
+            if (coverAudit != null || statementTrends != null) {
+                CoPilotInsightsCard(coverAudit = coverAudit, statementTrends = statementTrends)
+            }
+        }
+        item {
+            val runway = remember(store) { computeVehicleRunway(store) }
+            val nearestTracker = remember(store.settings.vehicleTrackers, svc.latestOdo, runway.trailingKmPerDay) {
+                nearestVehicleTrackerSummary(store.settings.vehicleTrackers, svc.latestOdo, kmPerDay = runway.trailingKmPerDay)
             }
             Surface(
                 onClick = {
@@ -1114,14 +1123,29 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                 }
             }
         }
-        Text(
-            "${if (heroAmount < 0) "-" else ""}RM ${rm(abs(heroAmount))}",
-            color = if (heroAmount < 0) scheme.error else scheme.onSurface,
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RollingMoneyText(
+                cents = heroAmount,
+                color = if (heroAmount < 0) scheme.error else scheme.onSurface,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.weight(1f),
+            )
+            if (selectedDay != null && onOpenDay != null) {
+                TextButton(
+                    onClick = { onOpenDay(selectedDay.iso) },
+                    contentPadding = PaddingValues(horizontal = Space.s, vertical = 0.dp),
+                ) {
+                    Text(
+                        "Open ${selectedDay.iso.takeLast(5)} →",
+                        color = scheme.primary,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        }
         if (range == 7 && activeDays > 0) {
             Text(
-                if (selectedDay != null) "Tap another bar or tap again to reset"
+                if (selectedDay != null) "Scrub bars to inspect · tap again to reset"
                 else "$activeDays active ${if (activeDays == 1) "day" else "days"} · avg RM ${rm(avgActiveDay)}/day",
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
@@ -1137,8 +1161,13 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
             fontFamily = monoFont,
             color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
         )
+        val tooltipStyle = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = monoFont,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+        )
         Canvas(
-            Modifier.fillMaxWidth().height(142.dp).clipToBounds()
+            Modifier.fillMaxWidth().height(150.dp).clipToBounds()
                 .pointerInput(shown) {
                     detectTapGestures { point ->
                         if (shown.isNotEmpty()) {
@@ -1174,9 +1203,9 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                     }
                 },
         ) {
-            val topPad = 8.dp.toPx()
-            val zeroY = size.height * 0.58f
-            val usable = minOf(size.height * 0.40f, zeroY - topPad, size.height - zeroY - topPad)
+            val topPad = 24.dp.toPx()
+            val zeroY = size.height * 0.62f
+            val usable = minOf(size.height * 0.36f, zeroY - topPad, size.height - zeroY - 8.dp.toPx())
             val dataMax = if (range == 7) {
                 shown.maxOfOrNull { abs(it.net) / 100.0 } ?: 1.0
             } else {
@@ -1186,7 +1215,7 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                 if (targetPerDay > 0.01) maxOf(1.0, targetPerDay * 2.0) else maxOf(1.0, dataMax)
             } else maxOf(1.0, dataMax * 1.06)
             val targetY = (zeroY - (targetPerDay / scaleMax * usable).toFloat())
-                .coerceIn(topPad, size.height - topPad)
+                .coerceIn(topPad, size.height - 8.dp.toPx())
             val step = size.width / shown.size.coerceAtLeast(1)
 
             // Subtle zero-baseline
@@ -1200,13 +1229,26 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                 )
             }
 
+            // Vertical crosshair guideline when scrubbing
+            val selIdx = selected?.takeIf { it in shown.indices }
+            if (selIdx != null) {
+                val cx = (selIdx + 0.5f) * step
+                drawLine(
+                    color = scheme.primary.copy(alpha = 0.55f),
+                    start = Offset(cx, topPad - 4.dp.toPx()),
+                    end = Offset(cx, size.height - 4.dp.toPx()),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+                )
+            }
+
             if (range == 7) {
                 val barW = minOf(step * 0.52f, 22.dp.toPx())
                 val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
                 shown.forEachIndexed { i, day ->
                     val value = day.net / 100.0
                     val x = (i + 0.5f) * step
-                    val y = (zeroY - (value / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad)
+                    val y = (zeroY - (value / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - 8.dp.toPx())
                     val isSelected = selected == i
                     if (day.active) {
                         val baseColor = if (value < 0) scheme.error else scheme.primary
@@ -1230,32 +1272,42 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                 }
             } else {
                 val points = runningPoints.mapIndexed { i, total ->
-                    Offset((i + 0.5f) * step, (zeroY - (total / 100.0 / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - topPad))
+                    Offset((i + 0.5f) * step, (zeroY - (total / 100.0 / scaleMax * usable).toFloat()).coerceIn(topPad, size.height - 8.dp.toPx()))
                 }
                 if (points.isNotEmpty()) {
                     val lineColor = if (runningTotal < 0L) scheme.error else scheme.primary
+                    // Smooth horizontal-tangent cubic Bezier curve (avoids sharp polyline kinks & overshoot)
                     val path = Path().apply {
-                        moveTo(0f, zeroY)
-                        points.forEach { lineTo(it.x, it.y) }
+                        moveTo(points.first().x, points.first().y)
+                        for (i in 1 until points.size) {
+                            val p0 = points[i - 1]
+                            val p1 = points[i]
+                            val midX = (p0.x + p1.x) * 0.5f
+                            cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                        }
                     }
                     val fillPath = Path().apply {
                         addPath(path)
                         lineTo(points.last().x, zeroY)
-                        lineTo(0f, zeroY)
+                        lineTo(points.first().x, zeroY)
                         close()
                     }
                     drawPath(
                         fillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(lineColor.copy(alpha = 0.22f), lineColor.copy(alpha = 0.0f)),
+                            colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
                             startY = topPad,
                             endY = zeroY,
                         ),
                     )
                     drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-                    val focusPt = selected?.takeIf { it in points.indices }?.let { points[it] } ?: points.last()
-                    val focusNeg = selected?.takeIf { it in runningPoints.indices }?.let { runningPoints[it] < 0 } ?: (runningTotal < 0)
+                    val focusPt = selIdx?.takeIf { it in points.indices }?.let { points[it] } ?: points.last()
+                    val focusNeg = selIdx?.takeIf { it in runningPoints.indices }?.let { runningPoints[it] < 0 } ?: (runningTotal < 0)
+                    drawCircle(
+                        color = (if (focusNeg) scheme.error else scheme.primary).copy(alpha = 0.22f),
+                        radius = 10.dp.toPx(), center = focusPt,
+                    )
                     drawCircle(
                         color = if (focusNeg) scheme.error else scheme.primary,
                         radius = 5.dp.toPx(), center = focusPt,
@@ -1265,11 +1317,42 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
                     )
                 }
             }
-            if (anyActive) {
+            if (anyActive && selIdx == null) {
                 val topLayout = axisMeasurer.measure(AnnotatedString("+RM ${rm((scaleMax * 100.0).roundToLong())}"), axisStyle)
                 drawText(topLayout, topLeft = Offset(size.width - topLayout.size.width - 2.dp.toPx(), topPad))
                 val zeroLayout = axisMeasurer.measure(AnnotatedString("0"), axisStyle)
                 drawText(zeroLayout, topLeft = Offset(size.width - zeroLayout.size.width - 2.dp.toPx(), zeroY - zeroLayout.size.height - 2.dp.toPx()))
+            }
+            // Floating Canvas callout pill anchored above the scrubbed crosshair (zero layout jump)
+            if (selIdx != null) {
+                val d = shown[selIdx]
+                val valCents = if (range == 7) d.net else runningPoints.getOrElse(selIdx) { d.net }
+                val label = if (d.active || range != 7) {
+                    "${d.iso.takeLast(5)} · ${if (valCents < 0) "−" else ""}RM ${rm(abs(valCents))}"
+                } else {
+                    "${d.iso.takeLast(5)} · none"
+                }
+                val lay = axisMeasurer.measure(AnnotatedString(label), tooltipStyle)
+                val padX = 8.dp.toPx()
+                val padY = 3.dp.toPx()
+                val pillW = lay.size.width + padX * 2f
+                val pillH = lay.size.height + padY * 2f
+                val cx = (selIdx + 0.5f) * step
+                val left = (cx - pillW * 0.5f).coerceIn(2.dp.toPx(), (size.width - pillW - 2.dp.toPx()).coerceAtLeast(2.dp.toPx()))
+                drawRoundRect(
+                    color = scheme.surfaceContainerHighest,
+                    topLeft = Offset(left, 1.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(pillW, pillH),
+                    cornerRadius = CornerRadius(pillH * 0.5f, pillH * 0.5f),
+                )
+                drawRoundRect(
+                    color = scheme.outlineVariant.copy(alpha = 0.65f),
+                    topLeft = Offset(left, 1.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(pillW, pillH),
+                    cornerRadius = CornerRadius(pillH * 0.5f, pillH * 0.5f),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                drawText(lay, topLeft = Offset(left + padX, 1.dp.toPx() + padY))
             }
         }
         if (!anyActive) {
@@ -1282,38 +1365,6 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
         }
         }
         Spacer(Modifier.height(Space.s))
-        val reduced = LocalReducedMotion.current
-        AnimatedVisibility(
-            visible = selectedDay != null,
-            enter = if (reduced) EnterTransition.None else fadeIn(tween(BakiMotion.TabFadeMs)) + expandVertically(tween(180)),
-            exit = if (reduced) ExitTransition.None else fadeOut(tween(120)) + shrinkVertically(tween(150)),
-        ) {
-        selectedDay?.let { day ->
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = scheme.surfaceContainerHighest,
-                modifier = Modifier.fillMaxWidth().padding(bottom = Space.s),
-            ) {
-                Row(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(day.iso, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(
-                            if (day.active) "Net RM ${rm(day.net)}" else "No entries",
-                            color = if (day.net < 0) scheme.error else scheme.onSurface,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                    if (onOpenDay != null) {
-                        TextButton(onClick = { onOpenDay(day.iso) }) {
-                            Text("Open day →", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                        }
-                    } else {
-                        Text("tap again to close", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-        }
-        }
         if (range == 7) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 shown.forEach { day ->
@@ -1894,13 +1945,33 @@ private fun ReserveBadge(progress: Float) {
 }
 
 @Composable
-private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double) {
+private fun DriverRhythmCardBody(
+    rhythm: DriverRhythmReport,
+    fatigue: FatigueCurveReport? = null,
+    targetRate: Double,
+) {
     val scheme = MaterialTheme.colorScheme
     val maxDayRate = rhythm.days.maxOfOrNull { it.avgNetPerHourCents }?.coerceAtLeast(100L) ?: 100L
     val targetCents = (targetRate * 100.0).roundToLong()
+    var inspectedDay by remember(rhythm) { mutableStateOf<Int?>(null) }
+    var inspectedWindow by remember(rhythm) { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        val headline = rhythm.headline()
+        val selectedDayObj = inspectedDay?.let { dow -> rhythm.days.firstOrNull { it.dayOfWeek == dow } }
+        val selectedWinObj = inspectedWindow?.let { wid -> rhythm.windows.firstOrNull { it.id == wid } }
+        val headline = when {
+            selectedDayObj != null -> if (selectedDayObj.shifts > 0) {
+                "${selectedDayObj.label}: RM ${rm(selectedDayObj.avgNetPerHourCents)}/hr avg · ${selectedDayObj.shifts} ${if (selectedDayObj.shifts == 1) "shift" else "shifts"} · RM ${rm(selectedDayObj.avgNetCents)}/shift"
+            } else {
+                "${selectedDayObj.label}: no shifts logged in last 90d"
+            }
+            selectedWinObj != null -> if (selectedWinObj.shifts > 0) {
+                "${selectedWinObj.label} (${selectedWinObj.range}): RM ${rm(selectedWinObj.avgNetPerHourCents)}/hr avg · ${selectedWinObj.shifts} ${if (selectedWinObj.shifts == 1) "shift" else "shifts"}"
+            } else {
+                "${selectedWinObj.label} (${selectedWinObj.range}): no shifts logged"
+            }
+            else -> rhythm.headline()
+        }
         Text(
             headline ?: "Log ${3 - rhythm.sampleShifts} more shift(s) to unlock your best earning window.",
             color = if (headline != null) scheme.onSurface else scheme.onSurfaceVariant,
@@ -1910,7 +1981,7 @@ private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double)
             ),
         )
 
-        // 7-day Mon–Sun true net RM/hr pill bar strip
+        // 7-day Mon–Sun true net RM/hr pill bar strip (tappable to inspect)
         Row(
             modifier = Modifier.fillMaxWidth().height(84.dp),
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
@@ -1918,26 +1989,35 @@ private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double)
         ) {
             rhythm.days.forEach { d ->
                 val isBest = rhythm.bestDay?.dayOfWeek == d.dayOfWeek && d.shifts > 0
+                val isSel = inspectedDay == d.dayOfWeek
                 val frac = if (d.shifts > 0 && d.avgNetPerHourCents > 0L) {
                     (d.avgNetPerHourCents.toFloat() / maxDayRate.toFloat()).coerceIn(0.14f, 1f)
                 } else 0.08f
                 val barColor = when {
                     d.shifts == 0 -> scheme.surfaceContainerHighest
+                    isSel -> scheme.secondary
                     isBest -> scheme.tertiary
                     d.avgNetPerHourCents >= targetCents -> scheme.primary
                     else -> scheme.outlineVariant
                 }
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable {
+                            PlatformEffects.haptic(Haptic.SegmentTick)
+                            inspectedWindow = null
+                            inspectedDay = if (isSel) null else d.dayOfWeek
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
                 ) {
                     if (d.shifts > 0) {
                         Text(
                             "${(d.avgNetPerHourCents / 100L)}",
-                            color = if (isBest) scheme.tertiary else scheme.onSurfaceVariant,
+                            color = if (isSel) scheme.secondary else if (isBest) scheme.tertiary else scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isBest) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isBest || isSel) FontWeight.Bold else FontWeight.Medium,
                                 fontFeatureSettings = "tnum",
                             ),
                         )
@@ -1947,31 +2027,41 @@ private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double)
                         modifier = Modifier
                             .width(18.dp)
                             .height((6f + frac * 40f).dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(CircleShape)
                             .background(barColor),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         d.label.take(2),
-                        color = if (isBest) scheme.onSurface else scheme.onSurfaceVariant,
+                        color = if (isBest || isSel) scheme.onSurface else scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isBest) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (isBest || isSel) FontWeight.Bold else FontWeight.Normal,
                         ),
                     )
                 }
             }
         }
 
-        // 4 time-of-day windows strip
+        // 4 time-of-day windows strip (tappable to inspect)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             rhythm.windows.forEach { w ->
                 val isBest = rhythm.bestWindow?.id == w.id && w.shifts > 0
+                val isSel = inspectedWindow == w.id
                 Surface(
+                    onClick = {
+                        PlatformEffects.haptic(Haptic.SegmentTick)
+                        inspectedDay = null
+                        inspectedWindow = if (isSel) null else w.id
+                    },
                     shape = MaterialTheme.shapes.medium,
-                    color = if (isBest) scheme.tertiaryContainer else scheme.surfaceContainerHigh,
+                    color = when {
+                        isSel -> scheme.secondaryContainer
+                        isBest -> scheme.tertiaryContainer
+                        else -> scheme.surfaceContainerHigh
+                    },
                     modifier = Modifier.weight(1f),
                 ) {
                     Column(
@@ -1980,13 +2070,21 @@ private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double)
                     ) {
                         Text(
                             w.label,
-                            color = if (isBest) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                            color = when {
+                                isSel -> scheme.onSecondaryContainer
+                                isBest -> scheme.onTertiaryContainer
+                                else -> scheme.onSurfaceVariant
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                         )
                         Text(
                             if (w.shifts > 0) "RM ${w.avgNetPerHourCents / 100L}/h" else "—",
-                            color = if (isBest) scheme.onTertiaryContainer else scheme.onSurface,
+                            color = when {
+                                isSel -> scheme.onSecondaryContainer
+                                isBest -> scheme.onTertiaryContainer
+                                else -> scheme.onSurface
+                            },
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum",
@@ -1994,6 +2092,108 @@ private fun DriverRhythmCardBody(rhythm: DriverRhythmReport, targetRate: Double)
                             maxLines = 1,
                         )
                     }
+                }
+            }
+        }
+
+        // Intra-shift fatigue curve when live payout timestamps exist
+        if (fatigue != null) {
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "SHIFT STAMINA",
+                        color = scheme.onSurfaceVariant,
+                        fontFamily = LocalBakiMono.current,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    fatigue.fatigueDropPct?.let { drop ->
+                        if (drop >= 20) {
+                            Text(
+                                "−$drop% after Hr 4",
+                                color = scheme.error,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    fatigue.bands.forEach { band ->
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                Modifier.padding(horizontal = Space.s, vertical = Space.xs),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(band.label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    "RM ${band.avgNetPerHourCents / 100L}/h",
+                                    color = if (band.avgNetPerHourCents >= targetCents) scheme.primary else scheme.onSurface,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoPilotInsightsCard(
+    coverAudit: CoverSpilloverAudit?,
+    statementTrends: StatementTrendReport?,
+) {
+    val scheme = MaterialTheme.colorScheme
+    InstrumentPlate(title = "Co-pilot audit", trailing = "60d") {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            if (coverAudit != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "24h Grab cover efficiency",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(
+                            buildString {
+                                append("${"%.1f".format(coverAudit.hoursPerWindow)}h avg per cover window")
+                                if (coverAudit.spillovers.isNotEmpty()) {
+                                    append(" · ${coverAudit.spillovers.size} short spillover${if (coverAudit.spillovers.size == 1) "" else "s"} (RM ${rm(coverAudit.wastedCoverCents)})")
+                                }
+                            },
+                            color = if (coverAudit.spillovers.isNotEmpty()) scheme.error else scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+            }
+            if (coverAudit != null && statementTrends != null) {
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+            }
+            if (statementTrends != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Grab take-rate & promos (${statementTrends.weeks.size}w)",
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Text(
+                        buildString {
+                            append("GSF ${"%.1f".format(statementTrends.latestGsfRatePct)}% (avg ${"%.1f".format(statementTrends.avgGsfRatePct)}%)")
+                            append(" · Promos/tips ${"%.0f".format(statementTrends.latestPromoSharePct)}%")
+                            statementTrends.latestAllInHr?.let { append(" · RM ${"%.1f".format(it)}/h all-in") }
+                        },
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
                 }
             }
         }

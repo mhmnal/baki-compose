@@ -945,6 +945,24 @@ export function createBakiServer(opts = {}) {
     }
   }
 
+  function cleanRouteSummary(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+    const movingPct = num(raw.movingPct);
+    const avgMovingKmh = num(raw.avgMovingKmh);
+    const waitMs = num(raw.waitMs);
+    const fareCount = num(raw.fareCount);
+    const deadheadKm = num(raw.deadheadKm);
+    if (movingPct == null && avgMovingKmh == null && waitMs == null && fareCount == null && deadheadKm == null) return null;
+    return {
+      ...(movingPct != null ? { movingPct: Math.max(0, Math.min(100, Math.round(movingPct))) } : {}),
+      ...(avgMovingKmh != null ? { avgMovingKmh: Math.max(0, Math.round(avgMovingKmh * 10) / 10) } : {}),
+      ...(waitMs != null ? { waitMs: Math.max(0, Math.round(waitMs)) } : {}),
+      ...(fareCount != null ? { fareCount: Math.max(0, Math.round(fareCount)) } : {}),
+      ...(deadheadKm != null ? { deadheadKm: Math.max(0, Math.round(deadheadKm * 10) / 10) } : {}),
+    };
+  }
+
   async function upsertRoutes(validItems) {
     const index = await loadRouteIndex();
     const nowIso = new Date().toISOString();
@@ -955,12 +973,15 @@ export function createBakiServer(opts = {}) {
       const serialized = JSON.stringify(record);
       writes.push({ file, record, serialized });
       routeBlobCache.set(it.shiftId, record);
+      const prevMeta = index.items[it.shiftId];
+      const summary = cleanRouteSummary(it.summary) || prevMeta?.summary || null;
       index.items[it.shiftId] = {
         shiftId: it.shiftId,
         date: it.date,
         at: nowIso,
         file,
         bytes: Buffer.byteLength(serialized),
+        ...(summary ? { summary } : {}),
       };
     }
     index.version = String(Date.now());
@@ -1231,6 +1252,52 @@ export function createBakiServer(opts = {}) {
         });
       }
 
+      if (path === '/api/insights') {
+        if (req.method !== 'GET') return json(req, res, 405, { ok: false, error: 'Use GET' });
+        const { data } = await load();
+        const rIdx = await loadRouteIndex();
+        const now = new Date();
+        const isoDay = (offset) => {
+          const d = new Date(now.getTime() + offset * 86_400_000);
+          return d.toISOString().slice(0, 10);
+        };
+        const cut28 = isoDay(-28);
+        const cut56 = isoDay(-56);
+        const shifts = data?.shifts || [];
+        const entries = data?.entries || [];
+        const curShifts = shifts.filter(s => s.date >= cut28);
+        const prevShifts = shifts.filter(s => s.date >= cut56 && s.date < cut28);
+        const curGross = curShifts.reduce((a, s) => a + (Number(s.gross) || 0) + (Number(s.incentive) || 0), 0);
+        const prevGross = prevShifts.reduce((a, s) => a + (Number(s.gross) || 0) + (Number(s.incentive) || 0), 0);
+        const curHours = curShifts.reduce((a, s) => a + (Number(s.hours) || 0), 0);
+        const curCoverCents = entries.filter(e => e.date >= cut28 && e.cat === 'grabfee').reduce((a, e) => a + (Number(e.amount) || 0), 0);
+        const feeCents = Math.max(100, Math.round((Number(data?.settings?.profit?.grabInsurance) || 7.5) * 100));
+        const estWindows = curCoverCents > 0 ? curCoverCents / feeCents : 0;
+        const stList = Object.values(data?.statements || {}).filter(s => Number(s.income) > 1).sort((a, b) => a.week_start.localeCompare(b.week_start));
+        const latestSt = stList[stList.length - 1] || null;
+        const latestGsfPct = latestSt
+          ? (latestSt.net_gsf_rate > 0 ? (latestSt.net_gsf_rate <= 1 ? latestSt.net_gsf_rate * 100 : latestSt.net_gsf_rate) : (Math.abs(latestSt.deductions) / latestSt.income) * 100)
+          : null;
+        const routeSummaries = Object.values(rIdx.items).map(it => it.summary).filter(Boolean);
+        const avgMovingPct = routeSummaries.length
+          ? Math.round(routeSummaries.reduce((a, s) => a + (Number(s.movingPct) || 0), 0) / routeSummaries.length)
+          : null;
+        return json(req, res, 200, {
+          ok: true,
+          generatedAt: now.toISOString(),
+          windowDays: 28,
+          shifts28d: curShifts.length,
+          hours28d: Math.round(curHours * 10) / 10,
+          gross28dCents: curGross,
+          grossDeltaPct: prevGross > 0 ? Math.round(((curGross - prevGross) / prevGross) * 100) : null,
+          hoursPerCoverWindow: estWindows > 0 ? Math.round((curHours / estWindows) * 10) / 10 : null,
+          latestStatementGsfPct: latestGsfPct != null ? Math.round(latestGsfPct * 10) / 10 : null,
+          routesStored: Object.keys(rIdx.items).length,
+          routeTelemetryCount: routeSummaries.length,
+          avgRouteMovingPct: avgMovingPct,
+        });
+      }
+
       if (path === '/api/backup/now') {
         if (req.method !== 'POST') return json(req, res, 405, { ok: false, error: 'Use POST' });
         try {
@@ -1278,7 +1345,7 @@ export function createBakiServer(opts = {}) {
             if (!it || typeof it.shiftId !== 'string' || !it.shiftId) continue;
             if (typeof it.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(it.date)) continue;
             if (typeof it.blob !== 'string' || it.blob.length < 16 || it.blob.length > 400_000) continue;
-            valid.push({ shiftId: it.shiftId, date: it.date, blob: it.blob });
+            valid.push({ shiftId: it.shiftId, date: it.date, blob: it.blob, summary: it.summary });
           }
           if (valid.length === 0) return json(req, res, 400, { ok: false, error: 'No valid route items' });
           const index = await upsertRoutes(valid);

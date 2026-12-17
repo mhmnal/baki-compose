@@ -43,9 +43,24 @@ private data class PushBody(
     @SerialName("undeleteIds") val undeleteIds: List<String> = emptyList(),
 )
 
+/** Optional non-PII motion & fare summary stored in the server route index (zero coordinates). */
+@Serializable
+data class RouteBlobSummary(
+    val movingPct: Int,
+    val avgMovingKmh: Double,
+    val waitMs: Long,
+    val fareCount: Int = 0,
+    val deadheadKm: Double = 0.0,
+)
+
 /** One sealed trace on its way to the desk. The server treats [blob] as opaque text. */
 @Serializable
-data class RouteBlob(val shiftId: String, val date: String, val blob: String)
+data class RouteBlob(
+    val shiftId: String,
+    val date: String,
+    val blob: String,
+    val summary: RouteBlobSummary? = null,
+)
 
 @Serializable
 private data class RoutesBody(val items: List<RouteBlob>)

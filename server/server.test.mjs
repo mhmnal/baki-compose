@@ -88,12 +88,25 @@ test('auto-migrates legacy routes.json to per-route chunks and supports ETag 304
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
-        items: [{ shiftId: 'shift-today', date: '2026-12-17', blob: 'c'.repeat(40) }],
+        items: [{
+          shiftId: 'shift-today',
+          date: '2026-12-17',
+          blob: 'c'.repeat(40),
+          summary: { movingPct: 74, avgMovingKmh: 34.6, waitMs: 900000, fareCount: 9, deadheadKm: 18.4 },
+        }],
       }),
     });
     assert.equal(up.status, 200);
     const jUp = await up.json();
     assert.equal(jUp.stored, 3);
+
+    // /api/insights exposes non-PII route summary stats & rolling 28d summary
+    const ins = await fetch(`${baseUrl}/api/insights`, { headers });
+    assert.equal(ins.status, 200);
+    const jIns = await ins.json();
+    assert.equal(jIns.routesStored, 3);
+    assert.equal(jIns.routeTelemetryCount, 1);
+    assert.equal(jIns.avgRouteMovingPct, 74);
 
     // Incremental updatedAfter only returns the newly uploaded route
     const delta = await fetch(`${baseUrl}/api/routes?since=2026-11-01&updatedAfter=${beforeUploadMs}`, { headers });

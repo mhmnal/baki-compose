@@ -113,14 +113,22 @@ fun advanceVehicleTracker(
     }
 }
 
-/** Compact status string + overdue flag for one [VehicleTracker]. */
-fun vehicleTrackerStatus(tracker: VehicleTracker, latestOdo: Int?, today: String): Pair<String, Boolean> {
+/** Compact status string + overdue flag for one [VehicleTracker], forecasting km dates via real driving pace. */
+fun vehicleTrackerStatus(
+    tracker: VehicleTracker,
+    latestOdo: Int?,
+    today: String,
+    kmPerDay: Double = 100.0,
+): Pair<String, Boolean> {
     if (tracker.kind == "km") {
         val target = tracker.targetKm ?: return "Set target km" to false
         if (latestOdo == null) return "Due at $target km" to false
         val rem = target - latestOdo
-        return if (rem <= 0) "${-rem} km overdue" to true
-        else "$rem km left (at $target km)" to false
+        if (rem <= 0) return "${-rem} km overdue" to true
+        val pace = kmPerDay.coerceIn(20.0, 350.0)
+        val estDays = (rem / pace).toInt().coerceAtLeast(1)
+        val estDate = addDays(today, estDays)
+        return "$rem km left (~${prettyDate(estDate)})" to false
     }
     val target = tracker.targetDate?.takeIf { isValidIsoDate(it) } ?: return "Set renewal date" to false
     val diff = runCatching { LocalDate.parse(today).daysUntil(LocalDate.parse(target)) }.getOrNull()
@@ -138,16 +146,17 @@ fun nearestVehicleTrackerSummary(
     trackers: List<VehicleTracker>,
     latestOdo: Int?,
     today: String = todayIso(),
+    kmPerDay: Double = 100.0,
 ): Pair<String, Boolean>? {
     if (trackers.isEmpty()) return null
+    val pace = kmPerDay.coerceIn(20.0, 350.0)
     data class Ranked(val urgencyDays: Int, val label: String, val overdue: Boolean)
     val ranked = trackers.mapNotNull { t ->
         if (t.kind == "km") {
             val target = t.targetKm ?: return@mapNotNull null
             val rem = latestOdo?.let { target - it } ?: return@mapNotNull null
-            // Approx 120 km/day driving pace to compare km vs date urgency cleanly
-            val equivDays = rem / 120
-            val label = if (rem <= 0) "${t.name} due" else "${t.name} · $rem km"
+            val equivDays = (rem / pace).toInt()
+            val label = if (rem <= 0) "${t.name} due" else "${t.name} · $rem km (~${equivDays.coerceAtLeast(1)}d)"
             Ranked(equivDays, label, rem <= 0)
         } else {
             val target = t.targetDate?.takeIf { isValidIsoDate(it) } ?: return@mapNotNull null
@@ -178,6 +187,7 @@ fun CarVaultSheet(
     val scope = rememberCoroutineScope()
     val today = remember { todayIso() }
     val svc = remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
+    val runway = remember(store, today) { computeVehicleRunway(store, today) }
     val trackers = store.settings.vehicleTrackers
     val history = remember(store) { serviceHistory(store, limit = 8) }
     val activeIds = remember(trackers) { trackers.map { it.id }.toSet() }
@@ -212,10 +222,42 @@ fun CarVaultSheet(
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         )
         Text(
-            svc.latestOdo?.let { "Latest odometer: $it km" } ?: "Track oil, CVT, tyres, road tax, EVP & Puspakom",
+            buildString {
+                append(svc.latestOdo?.let { "Latest odometer: $it km" } ?: "Track oil, CVT, tyres, road tax, EVP & Puspakom")
+                if (!runway.isEstimatedPace) append(" · ~${"%.0f".format(runway.trailingKmPerDay)} km/day")
+            },
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
         )
+        if (runway.rolling5FillKml != null || runway.actualWearPerKm != null) {
+            Spacer(Modifier.height(Space.s))
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    runway.rolling5FillKml?.let { recentKml ->
+                        val driftText = runway.kmlDriftPct?.let { pct ->
+                            if (kotlin.math.abs(pct) >= 5) " (${if (pct > 0) "+" else ""}$pct% vs all-time)" else " (steady)"
+                        }.orEmpty()
+                        Text(
+                            "Recent fuel economy: ${"%.1f".format(recentKml)} km/L$driftText",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    runway.actualWearPerKm?.let { actual ->
+                        val drift = runway.wearDriftPct ?: 0
+                        Text(
+                            "Actual maintenance: RM ${"%.2f".format(actual)}/km vs est. RM ${"%.2f".format(runway.configuredWearPerKm)}/km",
+                            color = if (kotlin.math.abs(drift) >= 20) scheme.tertiary else scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(Modifier.height(Space.m))
 
@@ -236,7 +278,7 @@ fun CarVaultSheet(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 trackers.forEach { tracker ->
-                    val (statusText, overdue) = vehicleTrackerStatus(tracker, svc.latestOdo, today)
+                    val (statusText, overdue) = vehicleTrackerStatus(tracker, svc.latestOdo, today, runway.trailingKmPerDay)
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = if (overdue) scheme.errorContainer.copy(alpha = 0.45f) else scheme.surfaceContainerLow,

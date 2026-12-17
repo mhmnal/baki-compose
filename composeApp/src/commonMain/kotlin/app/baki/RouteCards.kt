@@ -138,8 +138,7 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
-            .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.extraLarge),
+            .background(scheme.surfaceContainerLow),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 12.dp),
@@ -180,6 +179,7 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
             routes = routes,
             modifier = Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 0.dp),
             showAttribution = true,
+            liveBeacon = liveHere,
         )
         val combinedMotion = remember(routes, live?.pauses) {
             val stats = routes.mapNotNull { mr ->
@@ -209,7 +209,7 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
     }
 
     if (expanded) {
-        DayMapFullScreen(date = day, routes = routes) { expanded = false }
+        DayMapFullScreen(date = day, routes = routes, liveBeacon = liveHere) { expanded = false }
     }
 }
 
@@ -225,6 +225,8 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
     val midColor = scheme.primary.copy(alpha = 0.72f)
     val highColor = scheme.tertiary
     var overlay by remember { mutableStateOf<OverlaySummary?>(null) }
+    var hotspots by remember { mutableStateOf<List<SpatialHotspot>>(emptyList()) }
+    var showHotspots by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(store.shifts.size, today) {
@@ -237,7 +239,7 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
                 .forEach { sh ->
                     RouteStore.route(sh.id)?.takeIf { it.points.size >= 2 }?.let { map[sh.id] = it }
                 }
-            buildThirtyDayOverlay(
+            val ov = buildThirtyDayOverlay(
                 store = store,
                 routesByShiftId = map,
                 today = today,
@@ -245,20 +247,24 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
                 midColor = midColor,
                 highColor = highColor,
             )
+            val hs = buildSpatialHotspots(store, map, today = today, days = 30)
+            ov to hs
         }
-        overlay = loaded
+        overlay = loaded.first
+        hotspots = loaded.second
     }
 
     val summary = overlay ?: return
     if (summary.routes.isEmpty()) return
 
     val target = store.settings.profit.targetRate
+    val fareZones = hotspots.count { it.kind == HotspotKind.FARE_YIELD }
+    val waitTraps = hotspots.count { it.kind == HotspotKind.WAIT_TRAP }
     Column(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
-            .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.extraLarge),
+            .background(scheme.surfaceContainerLow),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 12.dp),
@@ -299,6 +305,7 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
         RouteMap(
             routes = summary.routes,
             showPins = false,
+            hotspots = if (showHotspots) hotspots else emptyList(),
             modifier = Modifier.fillMaxWidth().height(168.dp),
             showAttribution = true,
         )
@@ -310,11 +317,40 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
             OverlayLegendDot(highColor, "≥ RM ${"%.0f".format(target * 1.25)}/hr")
             OverlayLegendDot(midColor, "≥ RM ${"%.0f".format(target)}/hr")
             OverlayLegendDot(lowColor, "Below floor")
+            if (hotspots.isNotEmpty()) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (showHotspots) "Zones ✓" else "Zones",
+                    color = if (showHotspots) scheme.primary else scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .clickable { PlatformEffects.haptic(Haptic.Tick); showHotspots = !showHotspots }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        if (showHotspots && (fareZones > 0 || waitTraps > 0)) {
+            Text(
+                buildString {
+                    if (fareZones > 0) append("$fareZones fare hotspot${if (fareZones == 1) "" else "s"}")
+                    if (fareZones > 0 && waitTraps > 0) append(" · ")
+                    if (waitTraps > 0) append("$waitTraps wait trap${if (waitTraps == 1) "" else "s"} (≥15m idle, 0 fares)")
+                },
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
+            )
         }
     }
 
     if (expanded) {
-        DayMapFullScreen(date = "Last 30 days", routes = summary.routes, showPins = false) { expanded = false }
+        DayMapFullScreen(
+            date = "Last 30 days",
+            routes = summary.routes,
+            showPins = false,
+            hotspots = hotspots,
+        ) { expanded = false }
     }
 }
 

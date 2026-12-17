@@ -60,10 +60,14 @@ fun ShiftDebriefSheet(
     val rmPerKm = if (metrics.km > 0.1) metrics.net / metrics.km else null
 
     var motion by remember(shift.id) { mutableStateOf<RouteMotionStats?>(null) }
+    var deadhead by remember(shift.id) { mutableStateOf<ShiftDeadheadStats?>(null) }
     LaunchedEffect(shift.id) {
-        motion = withContext(Dispatchers.Default) {
-            RouteStore.route(shift.id)?.let { analyzeRouteMotion(it) }
+        val loaded = withContext(Dispatchers.Default) {
+            val route = RouteStore.route(shift.id)
+            (route?.let { analyzeRouteMotion(it) }) to analyzeShiftDeadhead(shift, route)
         }
+        motion = loaded.first
+        deadhead = loaded.second
     }
 
     BakiSheet(
@@ -191,22 +195,34 @@ fun ShiftDebriefSheet(
             }
         }
 
-        motion?.let { stats ->
+        if (motion != null || deadhead != null) {
             Spacer(Modifier.height(Space.s))
             Surface(
                 shape = MaterialTheme.shapes.large,
                 color = scheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
                     Text(
-                        "ROAD TIME",
+                        "ROAD TIME & FARE PACE",
                         color = scheme.onSurfaceVariant,
                         fontFamily = LocalBakiMono.current,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     )
-                    Spacer(Modifier.height(Space.xs))
-                    MotionBreakdownBar(stats = stats)
+                    motion?.let { stats ->
+                        MotionBreakdownBar(stats = stats)
+                    }
+                    deadhead?.let { dh ->
+                        val kmText = if (dh.avgEmptyKmPerFare >= 0.1) " · ${"%.1f".format(dh.avgEmptyKmPerFare)} km" else ""
+                        Text(
+                            "Avg ${dh.avgGapMinutes}m$kmText between fares · longest drought ${dh.longestDroughtMinutes}m (${dh.fareCount} fares)",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
                 }
             }
         }

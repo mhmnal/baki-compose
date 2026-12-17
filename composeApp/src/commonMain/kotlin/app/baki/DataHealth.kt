@@ -44,6 +44,7 @@ data class DataHealthReport(
     val backupFileMissing: Boolean = false,
     val openWeek: WeekOption?,
     val weekVariances: List<WeekCloseView>,
+    val coverMismatches: List<StatementCheck> = emptyList(),
 ) {
     val payoutGapTotal: Long get() = payoutGaps.sumOf { it.gapCents }
     val needsOdometer: Boolean get() = fuelFills > 0 && odometerFills < 2
@@ -51,7 +52,7 @@ data class DataHealthReport(
     val issueCount: Int get() = payoutGaps.size + missingDueBills.size + inactiveBills.size +
         overdueCommitments.size + staleCommitments.size +
         (if (needsOdometer) 1 else 0) + (if (backupStale) 1 else 0) +
-        (if (openWeek != null) 1 else 0) + weekVariances.size
+        (if (openWeek != null) 1 else 0) + weekVariances.size + coverMismatches.size
 
     val hasIssues: Boolean get() = issueCount > 0
 }
@@ -117,6 +118,11 @@ fun dataHealth(
             if ((view.cashVariance ?: 0L) != 0L) view else null
         }
 
+    val coverMismatches = store.statements.values
+        .sortedByDescending { it.weekStart }
+        .map { statementCheck(store, it) }
+        .filter { !it.insuranceMatches }
+
     return DataHealthReport(
         payoutGaps = gaps,
         missingDueBills = missingDue,
@@ -131,6 +137,7 @@ fun dataHealth(
         backupFileMissing = backupFileMissing,
         openWeek = open,
         weekVariances = variances,
+        coverMismatches = coverMismatches,
     )
 }
 
