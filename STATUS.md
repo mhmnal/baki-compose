@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.141.0 (2026-12-18)
+
+| | |
+|---|---|
+| Version | **0.141.0** |
+| versionCode | **367** |
+| APK | `dist/baki-compose-0.141.0.apk` · R8 · **8607892 bytes** |
+| SHA-256 | `742759325a071fc37542bb796cdf9178c459e16f11300bc5c2fbab1744545db6` |
+| Tests | **329 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.141.0 installed** |
+| Handoff | `feat/0.141-m3e-fab-menu` |
+
+### Changed
+
+- feat(fab): redesign QuickActionsMenu as M3 Expressive floating pill FAB menu
+
 ## Release — 0.140.0 (2026-12-17)
 
 | | |
