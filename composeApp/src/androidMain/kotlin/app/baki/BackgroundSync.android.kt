@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private const val WIFI_FLUSH_JOB_ID = 4387
@@ -80,19 +81,32 @@ class BakiSyncJobService : JobService() {
                 if (!reschedule) {
                     runCatching { PlatformEffects.dataChanged() }
                 }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 Log.w(TAG, "Background Wi-Fi sync failed: ${e.message}")
                 reschedule = true
             } finally {
-                jobFinished(params, reschedule)
+                if (stoppedJobId != params.jobId) {
+                    jobFinished(params, reschedule)
+                }
             }
         }
         return true
     }
 
+    @Volatile
+    private var stoppedJobId: Int = -1
+
     override fun onStopJob(params: JobParameters): Boolean {
+        stoppedJobId = params.jobId
         activeJob?.cancel()
         activeJob = null
         return true
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
     }
 }

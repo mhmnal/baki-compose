@@ -121,7 +121,7 @@ fun dataHealth(
     val coverMismatches = store.statements.values
         .sortedByDescending { it.weekStart }
         .map { statementCheck(store, it) }
-        .filter { !it.insuranceMatches }
+        .filter { it.insuranceKnown && !it.insuranceMatches }
 
     return DataHealthReport(
         payoutGaps = gaps,
@@ -184,6 +184,8 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
                     )
                     if (report.openWeek != null) add("week ${report.openWeek.weekStart} is open")
                     if (report.weekVariances.isNotEmpty()) add("week close differs from statement")
+                    if (report.inactiveBills.isNotEmpty()) add("${report.inactiveBills.size} inactive bill link${if (report.inactiveBills.size == 1) "" else "s"}")
+                    if (report.coverMismatches.isNotEmpty()) add("${report.coverMismatches.size} Grab cover mismatch${if (report.coverMismatches.size == 1) "" else "es"}")
                 }
                 if (detail.isNotEmpty()) {
                     Text(detail.joinToString(" · "), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -291,6 +293,32 @@ fun DataHealthSheet(
         if (report.openWeek != null) {
             HealthSection("OPEN WEEK", report.openWeek.weekStart)
             HealthRow("This week is still open", "Close it with the payout actually received", "Open week", onOpenWeek)
+        }
+
+        if (report.overdueCommitments.isNotEmpty()) {
+            HealthSection("OVERDUE COMMITMENTS", "${report.overdueCommitments.size} due")
+            report.overdueCommitments.take(5).forEach { c ->
+                HealthRow(c.name, "Due ${c.dueDate} · RM ${rm(c.amount)}", "Open", onOpenWeek)
+            }
+        }
+
+        if (report.staleCommitments.isNotEmpty()) {
+            HealthSection("STALE COMMITMENT LINKS", "${report.staleCommitments.size} missing expense")
+            report.staleCommitments.take(5).forEach { c ->
+                HealthRow(c.name, "Marked paid but linked expense is gone", "Review", onOpenWeek)
+            }
+        }
+
+        if (report.coverMismatches.isNotEmpty()) {
+            HealthSection("GRAB COVER MISMATCH", "${report.coverMismatches.size} week${if (report.coverMismatches.size == 1) "" else "s"}")
+            report.coverMismatches.take(3).forEach { chk ->
+                HealthRow(
+                    "App ${chk.appInsurance} vs statement ${chk.statementInsurance}",
+                    "Check shift start times or cover clock anchor",
+                    "Open week",
+                    onOpenWeek,
+                )
+            }
         }
 
         report.weekVariances.take(3).forEach { view ->

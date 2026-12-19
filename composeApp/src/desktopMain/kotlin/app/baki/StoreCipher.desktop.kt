@@ -1,6 +1,8 @@
 package app.baki
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -21,13 +23,26 @@ actual object StoreCipher {
         File(dir, ".key").also { f ->
             if (!f.exists()) {
                 val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+                val createdPosix = runCatching {
+                    val perms = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+                    Files.createFile(f.toPath(), perms)
+                    true
+                }.getOrDefault(false)
+                if (!createdPosix) {
+                    f.createNewFile()
+                    runCatching {
+                        f.setReadable(false, false); f.setReadable(true, true)
+                        f.setWritable(false, false); f.setWritable(true, true)
+                    }
+                }
                 f.writeBytes(bytes)
-                runCatching { f.setReadable(false, false); f.setReadable(true, true) }
             }
         }
     }
 
-    private fun key(): SecretKey = SecretKeySpec(keyFile.readBytes(), "AES")
+    private val cachedKey: SecretKey by lazy { SecretKeySpec(keyFile.readBytes(), "AES") }
+
+    private fun key(): SecretKey = cachedKey
 
     actual fun encrypt(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORM)

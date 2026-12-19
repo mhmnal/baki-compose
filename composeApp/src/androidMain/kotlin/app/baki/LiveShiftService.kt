@@ -47,8 +47,13 @@ class LiveShiftService : Service() {
     private val refreshHandler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
-            val live = runCatching { loadLive() }.getOrNull() ?: return
-            runCatching { startForeground(NOTIF_ID, build(live.start, liveTotalCents(live))) }
+            val live = runCatching { loadLive() }.getOrNull()
+            if (live == null) {
+                stopSelf()
+                return
+            }
+            val nm = getSystemService(NotificationManager::class.java)
+            runCatching { nm?.notify(NOTIF_ID, build(live.start, liveTotalCents(live))) }
             refreshHandler.postDelayed(this, 15_000L)
         }
     }
@@ -159,8 +164,9 @@ class LiveShiftService : Service() {
             else -> "Live shift"
         }
         val shortChip = when {
-            metrics?.coverRemMin != null && metrics.coverRemMin <= 15 -> "Cover ${metrics.coverRemMin}m"
-            else -> "RM ${rmCompact(totalCents)}"
+            metrics?.coverRemMin != null && metrics.coverRemMin <= 15 -> "Cov ${metrics.coverRemMin}m"
+            totalCents >= 100_000L -> "RM${totalCents / 100}"
+            else -> "RM ${totalCents / 100}"
         }
 
         // Android 16/17 (API 36+): promoted Live Update status-bar chip + 2-stage progress style
@@ -184,6 +190,7 @@ class LiveShiftService : Service() {
                     .setShortCriticalText(shortChip)
                     .setStyle(progressStyle)
                     .setWhen(chronoBase)
+                    .setShowWhen(!paused)
                     .setUsesChronometer(!paused)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)

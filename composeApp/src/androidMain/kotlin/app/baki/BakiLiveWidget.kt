@@ -50,12 +50,12 @@ class BakiLiveWidget : AppWidgetProvider() {
                 return RemoteViews(
                     mapOf(
                         SizeF(220f, 56f) to compact,
-                        SizeF(220f, 118f) to expanded,
+                        SizeF(220f, 140f) to expanded,
                     ),
                 )
             }
             val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
-            return if (minH >= 110) buildSingle(ctx, R.layout.baki_live_widget_expanded, expanded = true) else compact
+            return if (minH >= 132) buildSingle(ctx, R.layout.baki_live_widget_expanded, expanded = true) else compact
         }
 
         private fun fallback(ctx: Context): RemoteViews {

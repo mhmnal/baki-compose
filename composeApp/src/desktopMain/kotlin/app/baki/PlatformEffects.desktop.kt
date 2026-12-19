@@ -29,17 +29,8 @@ actual object PlatformEffects {
                 ?: error("No Baki launcher path available")
             val log = java.io.File(System.getProperty("user.home") ?: ".", ".local/share/baki/preview-launch.log")
             log.parentFile?.mkdirs()
-            // A tiny script avoids argv/quoting differences between the running app and a terminal.
-            val script = java.io.File(log.parentFile, "open-phone-preview.sh").apply {
-                writeText(
-                    "#!/bin/bash\n" +
-                        "unset JAVA_HOME _JPACKAGE_LAUNCHER LD_LIBRARY_PATH\n" +
-                        "exec env BAKI_SHELL=phone ${launcher.replace(" ", "\\ ")}\n",
-                )
-                setExecutable(true)
-            }
-            log.appendText("${java.time.Instant.now()} launching script: ${script.absolutePath}\n")
-            val child = ProcessBuilder(script.absolutePath)
+            log.appendText("${java.time.Instant.now()} launching: $launcher\n")
+            val child = ProcessBuilder(launcher)
                 .also {
                     it.environment()["BAKI_SHELL"] = "phone"
                     it.environment().remove("JAVA_HOME")
@@ -79,9 +70,10 @@ actual object PlatformEffects {
         return runCatching {
             val home = java.io.File(System.getProperty("user.home"))
             val dir = java.io.File(home, "Downloads").takeIf { it.isDirectory } ?: home
-            val f = java.io.File(dir, name)
+            val safeName = java.io.File(name).name.ifBlank { "export.txt" }
+            val f = java.io.File(dir, safeName)
             f.writeText(content)
-            f.length() > 0L
+            true
         }.getOrDefault(false).also { ok ->
             println(if (ok) "exported $name to Downloads" else "export failed for $name")
         }

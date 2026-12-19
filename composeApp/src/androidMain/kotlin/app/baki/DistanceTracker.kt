@@ -77,6 +77,7 @@ object DistanceTracker {
 
     private var providerName: String = "—"
     private var lastPersistedKm: Double = -1.0
+    private var trackedLiveId: String? = null
 
     fun fixCountPublic() = fixCount
     fun rejectedPublic() = rejectedCount
@@ -88,15 +89,28 @@ object DistanceTracker {
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 
+    @Synchronized
     fun start(ctx: Context, unused: DistanceCallback? = null) {
         if (!hasPermission(ctx)) return
+        val live = loadLive()
+        if (gpsThread?.isAlive == true && trackedLiveId != null && trackedLiveId == live?.id) {
+            // Already tracking this shift: don't tear down fused GPS or drop sub-25m distance.
+            return
+        }
         stop()
 
         // resume after a service restart instead of starting from zero
-        metres = (loadLive()?.km ?: 0.0) * 1000.0
+        trackedLiveId = live?.id
+        metres = (live?.km ?: 0.0) * 1000.0
         last = null
         startedAtMs = System.currentTimeMillis()
         lastFixAt = 0L
+        lastPersistMs = 0L
+        lastPersistedKm = live?.km ?: -1.0
+        fixCount = 0
+        rejectedCount = 0
+        rejectsInARow = 0
+        lastFlushAt = 0L
 
         val thread = android.os.HandlerThread("baki-gps").apply { start() }
         gpsThread = thread
@@ -178,7 +192,9 @@ object DistanceTracker {
         watchdog = null
     }
 
+    @Synchronized
     fun stop() {
+        trackedLiveId = null
         stopWatchdog()
         // A service restart or process teardown can happen between the 20-point / 30-second
         // batches. Flush those fixes onto the current live route before dropping the provider.
@@ -224,7 +240,8 @@ object DistanceTracker {
 
         val step = distanceMetres(prev, loc)
         val seconds = (loc.time - prev.time) / 1000.0
-        if (seconds > 0 && step / seconds > MAX_SPEED_MPS) {
+        if (seconds <= 0.0) return
+        if (step / seconds > MAX_SPEED_MPS) {
             rejectedCount++
             // a tunnel or a dead zone leaves the anchor far behind; re-anchor instead of rejecting
             // every subsequent fix for the rest of the shift
@@ -242,7 +259,7 @@ object DistanceTracker {
             speedMps = loc.speed.toDouble(),
             hasSpeed = loc.hasSpeed(),
             // API 26+: how good the Doppler speed is; NaN when the fix has no estimate
-            speedAccuracyMps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            speedAccuracyMps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && loc.hasSpeedAccuracy()) {
                 loc.speedAccuracyMetersPerSecond.toDouble()
             } else {
                 Double.NaN
@@ -253,7 +270,7 @@ object DistanceTracker {
 
         // capture the path for this shift (2 s cadence is a deliberate choice: the phone is charging)
         if (live.id.isNotBlank()) {
-            synchronized(routeBuffer) {
+            val shouldFlush = synchronized(routeBuffer) {
                 routeBuffer.add(
                     RoutePoint(
                         lat = loc.latitude,
@@ -262,10 +279,13 @@ object DistanceTracker {
                         speed = loc.speed.toDouble(),
                     ),
                 )
+                val nowMs = System.currentTimeMillis()
+                if (routeBuffer.size >= BATCH_POINTS || nowMs - lastFlushAt >= BATCH_MS) {
+                    lastFlushAt = nowMs
+                    true
+                } else false
             }
-            val nowMs = System.currentTimeMillis()
-            if (routeBuffer.size >= BATCH_POINTS || nowMs - lastFlushAt >= BATCH_MS) {
-                lastFlushAt = nowMs
+            if (shouldFlush) {
                 val batch = drainBuffer()
                 if (batch.isNotEmpty()) {
                     writeScope.launch { RouteStore.append(live.id, startDate(live.start), batch) }
@@ -292,7 +312,7 @@ object DistanceTracker {
         val dLon = Math.toRadians(b.longitude - a.longitude)
         val la1 = Math.toRadians(a.latitude)
         val la2 = Math.toRadians(b.latitude)
-        val h = sin(dLat / 2) * sin(dLat / 2) + cos(la1) * cos(la2) * sin(dLon / 2) * sin(dLon / 2)
+        val h = (sin(dLat / 2) * sin(dLat / 2) + cos(la1) * cos(la2) * sin(dLon / 2) * sin(dLon / 2)).coerceIn(0.0, 1.0)
         return 2 * r * atan2(sqrt(h), sqrt(1 - h))
     }
 }

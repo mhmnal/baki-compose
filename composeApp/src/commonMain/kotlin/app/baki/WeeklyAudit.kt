@@ -58,7 +58,7 @@ fun WeeklyAuditPage(
     val km = rows.sumOf { it.second.km }
     val net = rows.sumOf { it.second.net * 100 }.roundToLong()
     val netHr = if (hours > 0) net / 100.0 / hours else 0.0
-    val floorBreaches = rows.count { (it.second.netHr ?: 0.0) < cfg.targetRate }
+    val floorBreaches = rows.count { it.second.netHr?.let { hr -> hr < cfg.targetRate } == true }
     val payoutRows = shifts.map(::payoutTruth)
     val payoutRecorded = payoutRows.sumOf { it.recorded }
     val payoutReceived = payoutRows.sumOf { it.received }
@@ -134,7 +134,7 @@ fun WeeklyAuditPage(
                     }
                 }
                 item {
-                    val breaching = rows.filter { (it.second.netHr ?: 0.0) < cfg.targetRate }
+                    val breaching = rows.filter { it.second.netHr?.let { hr -> hr < cfg.targetRate } == true }
                     AuditPlate("Shifts", "${rows.size} ${if (rows.size == 1) "shift" else "shifts"}") {
                         AuditLine("Hours", "${"%.1f".format(hours)}h")
                         AuditLine("Distance", "${"%.0f".format(km)} km")
@@ -177,8 +177,8 @@ fun WeeklyAuditPage(
                     AuditPlate("Running cost", if (km > 0.01) "RM ${rm(runPerKmCents)}/km" else "—") {
                         AuditLine("Measured km/L", measuredKml?.let { "%.1f".format(it) } ?: "not measured")
                         AuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
-                        AuditLine("Grab cover", "RM ${rm(shifts.sumOf { it.grabFee ?: 0L })}")
-                        AuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
+                        AuditLine("Grab cover", "RM ${rm(rows.sumOf { cents(it.second.grabFee) })}")
+                        AuditLine("Statement variance", if (view.received == 0L && !view.isClosed) "—" else view.cashVariance?.let(::signedMoney) ?: "—")
                     }
                 }
                 item {

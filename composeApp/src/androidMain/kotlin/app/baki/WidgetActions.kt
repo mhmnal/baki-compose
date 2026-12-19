@@ -44,12 +44,8 @@ class WidgetActions : BroadcastReceiver() {
         } ?: return
         ActiveRepoHolder.current?.refreshLiveFromDisk()
         PlatformEffects.haptic(Haptic.Tick)
-        // the notification and all widgets must agree with the new state
+        // the notification and all widgets must agree with the new state (liveChanged refreshes all 4 widgets)
         PlatformEffects.liveChanged(next.start, liveTotalCents(next))
-        BakiLiveWidget.refresh(ctx)
-        BakiWidget.refresh(ctx)
-        BakiPebbleWidget.refresh(ctx)
-        BakiPulseWidget.refresh(ctx)
     }
 
     private fun addInlinePayout(ctx: Context, intent: Intent) {

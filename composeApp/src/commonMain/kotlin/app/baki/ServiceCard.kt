@@ -236,7 +236,7 @@ fun ServiceBaselineDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = (km.toIntOrNull() ?: 0) > 0 && date.length == 10,
+                enabled = (km.toIntOrNull() ?: 0) > 0 && isValidIsoDate(date),
                 onClick = { onSave(km.toIntOrNull(), date) },
             ) { Text("Save baseline", color = scheme.primary, fontWeight = FontWeight.Bold) }
         },

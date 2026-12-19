@@ -61,7 +61,10 @@ class MainActivity : ComponentActivity() {
         LocalStore.attach(filesDir)
         seedVerifyStatements()
         installShortcuts()
-        drainIntent(intent)
+        if (savedInstanceState == null) {
+            drainIntent(intent)
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
         if (isFinishing) return
         askLocationPermission()
 
@@ -101,12 +104,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestAtmospherePermission() {
-        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
-        else Manifest.permission.READ_EXTERNAL_STORAGE
-        val legacy = Manifest.permission.READ_EXTERNAL_STORAGE
-        val missing = buildList {
-            if (ContextCompat.checkSelfPermission(this@MainActivity, permission) != PackageManager.PERMISSION_GRANTED) add(permission)
-            if (ContextCompat.checkSelfPermission(this@MainActivity, legacy) != PackageManager.PERMISSION_GRANTED) add(legacy)
+        val missing = if (Build.VERSION.SDK_INT >= 33) {
+            // Android 14+ blocks WallpaperManager.getDrawable() for regular apps; avoid requesting
+            // READ_EXTERNAL_STORAGE (always denied on API 33+) so Atmosphere degrades cleanly.
+            if (Build.VERSION.SDK_INT >= 34) {
+                app.baki.AtmosphereRefresh.version++
+                return
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                listOf(Manifest.permission.READ_MEDIA_IMAGES)
+            } else emptyList()
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+            } else emptyList()
         }
         if (missing.isEmpty()) app.baki.AtmosphereRefresh.version++
         else askAtmosphere.launch(missing.toTypedArray())

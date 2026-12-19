@@ -516,7 +516,9 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
         }
         item {
             val allTimeCash = remember(store) { cashTruth(store, null) }
-            val unpaidCents = remember(store, month) { Bills.unpaid(store, month).sumOf { it.amount } }
+            val unpaidBills = remember(store, month) { Bills.unpaid(store, month).sumOf { it.amount } }
+            val unpaidCommitments = remember(store, month) { Commitments.unpaidTotal(store, month) }
+            val unpaidCents = unpaidBills + unpaidCommitments
             val goals = store.settings.goals
             val goalsSaved = remember(goals) { goals.sumOf { it.savedCents } }
             val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
@@ -526,7 +528,8 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     DeskLabel("SAFE TO SPEND & GOALS")
                     Spacer(Modifier.weight(1f))
                     Text(
-                        "cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidCents)} − goals RM ${rm(goalsSaved)}",
+                        if (unpaidCommitments > 0L) "cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidBills)} − commitments RM ${rm(unpaidCommitments)} − goals RM ${rm(goalsSaved)}"
+                        else "cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidBills)} − goals RM ${rm(goalsSaved)}",
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     )
@@ -545,7 +548,11 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(g.name, color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
                             Text(
-                                "RM ${rm(g.savedCents)} / ${rm(g.targetCents)}" + if (shiftsLeft > 0) " · ~$shiftsLeft shifts left" else " · reached",
+                                "RM ${rm(g.savedCents)} / ${rm(g.targetCents)}" + when {
+                                    rem <= 0L -> " · reached"
+                                    shiftsLeft > 0 -> " · ~$shiftsLeft shifts left"
+                                    else -> " · RM ${rm(rem)} left"
+                                },
                                 color = scheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             )
@@ -1429,6 +1436,17 @@ internal fun DeskRoutes(
         }
     }
 
+    LaunchedEffect(month, shifts, reload) {
+        val found = mutableMapOf<String, ShiftRoute>()
+        shifts.forEach { sh ->
+            RouteStore.route(sh.id)?.takeIf { it.points.size >= 2 }?.let { found[sh.id] = it }
+        }
+        routes = found
+        if (selectedId == null || (selectedId !in found && shifts.none { it.id == selectedId })) {
+            selectedId = found.keys.firstOrNull() ?: shifts.firstOrNull()?.id
+        }
+    }
+
     LaunchedEffect(month, reload) {
         loading = true
         runCatching { repo.pullRoutes("$month-01") }
@@ -1675,8 +1693,8 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
         (mapA.keys + mapB.keys).distinct().map { id ->
             val ca = mapA[id] ?: 0L
             val cb = mapB[id] ?: 0L
-            Triple(categoryLabel(store, id), ca, cb)
-        }.sortedByDescending { kotlin.math.max(it.second, it.third) }.take(6)
+            listOf(id, categoryLabel(store, id), ca, cb)
+        }.sortedByDescending { kotlin.math.max(it[2] as Long, it[3] as Long) }.take(6)
     }
     Box(
         Modifier.fillMaxSize().padding(horizontal = if (embedded) 0.dp else Space.xl, vertical = if (embedded) 0.dp else Space.s),
@@ -1774,8 +1792,11 @@ internal fun DeskCompare(repo: BakiRepo, month: String, embedded: Boolean = fals
                         Spacer(Modifier.height(Space.xs))
                         DeskTableHead("CATEGORY" to 1.2f, colA to 1f, colB to 1f, "DELTA" to 0.8f, rightAlignedCols = setOf(colA, colB, "DELTA"))
                     }
-                    val maxCat = catDeltas.maxOfOrNull { kotlin.math.max(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
-                    items(catDeltas, key = { "cat-${it.first}" }) { (label, ca, cb) ->
+                    val maxCat = catDeltas.maxOfOrNull { kotlin.math.max(it[2] as Long, it[3] as Long) }?.coerceAtLeast(1L) ?: 1L
+                    items(catDeltas, key = { "cat-${it[0]}" }) { row ->
+                        val label = row[1] as String
+                        val ca = row[2] as Long
+                        val cb = row[3] as Long
                         val diff = ca - cb
                         val deltaStr = when {
                             diff == 0L -> "—"
@@ -1839,7 +1860,7 @@ internal fun DeskAudit(
     val km = rows.sumOf { it.second.km }
     val net = rows.sumOf { cents(it.second.net) }
     val netHr = if (hours > 0) net / 100.0 / hours else 0.0
-    val floor = rows.count { (it.second.netHr ?: 0.0) < cfg.targetRate }
+    val floor = rows.count { it.second.netHr?.let { hr -> hr < cfg.targetRate } == true }
     val payouts = shifts.map(::payoutTruth)
     val outstanding = payouts.sumOf { it.outstanding }
     val measuredKml = rows.mapNotNull { it.first.kmPerLitre?.takeIf { v -> v > 0 } }.takeIf { it.isNotEmpty() }?.average()
@@ -1897,7 +1918,7 @@ internal fun DeskAudit(
                         ReceiptRule()
                         Spacer(Modifier.height(Space.m))
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-                            DeskMetric("RECEIVED", "RM ${rm(view.received)}")
+                            DeskMetric("RECEIVED", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}")
                             DeskMetric("GROSS VAR", if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross))
                             DeskMetric("NET/HR", "RM ${"%.2f".format(netHr)}")
                         }
@@ -1967,7 +1988,7 @@ internal fun DeskAudit(
                     ) {
                         DeskAuditLine("Default km/L", "%.1f".format(cfg.kmPerLitre))
                         DeskAuditLine("Cover", "RM ${rm(rows.sumOf { cents(it.second.grabFee) })}")
-                        DeskAuditLine("Statement variance", view.cashVariance?.let(::signedMoney) ?: "—")
+                        DeskAuditLine("Statement variance", if (view.received == 0L && !view.isClosed) "—" else view.cashVariance?.let(::signedMoney) ?: "—")
                     }
                     val statements = remember(store) { store.statements.values.sortedByDescending { it.weekStart } }
                     DeskAuditPlate("Statements archive", "${statements.size} weeks", shape = m3eGroupShape(4, 6)) {
@@ -1993,7 +2014,7 @@ internal fun DeskAudit(
                             }
                         }
                     }
-                    val svc = remember(store) { serviceInfo(store) }
+                    val svc = remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
                     val health = remember(store, repo.config.lastBackupAt) {
                         dataHealth(
                             store = store,
@@ -2606,10 +2627,12 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             Spacer(Modifier.height(Space.s))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton(onClick = {
-                    repo.setServer(url, token)
-                    scope.launch {
-                        runCatching { repo.sync() }
-                        note("Connection saved and synced")
+                    val cleanUrl = url.trim().trimEnd('/')
+                    if (cleanUrl.isBlank()) {
+                        note("Enter a server address first")
+                    } else {
+                        repo.setServer(cleanUrl, token)
+                        note("Connection saved — syncing")
                     }
                 }, shape = MaterialTheme.shapes.small, colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.primaryContainer,
@@ -2985,7 +3008,7 @@ private fun DeskPairPhoneDialog(
         PairingPayload(
             serverUrl = pairUrl,
             serverToken = token.trim(),
-            routeSecret = routeSecret.trim(),
+            routeSecret = if (syncRoutes) routeSecret.trim() else "",
             syncRoutes = syncRoutes,
         )
     }

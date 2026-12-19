@@ -17,19 +17,25 @@ expect object TileSource {
 object TileCache {
 
     private const val MAX_TILES = 96
-    private val tiles = HashMap<String, ImageBitmap>()
+    private val lock = Any()
+    private val tiles = LinkedHashMap<String, ImageBitmap>()
 
     var version by mutableStateOf(0)
         private set
 
-    fun peek(z: Int, x: Int, y: Int): ImageBitmap? = tiles["$z/$x/$y"]
+    fun peek(z: Int, x: Int, y: Int): ImageBitmap? = synchronized(lock) { tiles["$z/$x/$y"] }
 
     suspend fun load(z: Int, x: Int, y: Int) {
         val key = "$z/$x/$y"
-        if (tiles.containsKey(key)) return
+        if (synchronized(lock) { tiles.containsKey(key) }) return
         val bitmap = TileSource.fetch(z, x, y) ?: return
-        if (tiles.size >= MAX_TILES) tiles.clear()
-        tiles[key] = bitmap
+        synchronized(lock) {
+            if (tiles.size >= MAX_TILES) {
+                val oldest = tiles.keys.firstOrNull()
+                if (oldest != null) tiles.remove(oldest)
+            }
+            tiles[key] = bitmap
+        }
         version++
     }
 }

@@ -18,29 +18,31 @@ class BakiTile : TileService() {
 
     override fun onClick() {
         super.onClick()
-        AppCtx.attach(this)
-        val live = loadLive()
-        when {
-            live == null -> {
-                val started = LiveShift(id = newId("r"), start = nowMillis())
-                saveLive(started)
-                LiveShiftService.update(this, started.start, 0)
+        val action = Runnable {
+            AppCtx.attach(this)
+            val now = nowMillis()
+            val updated = updateLive { cur ->
+                when {
+                    cur == null -> LiveShift(id = newId("r"), start = now)
+                    isPaused(cur) -> cur.copy(
+                        pauses = cur.pauses.mapIndexed { i, p ->
+                            if (i == cur.pauses.lastIndex && p.to == null) p.copy(to = now) else p
+                        },
+                    )
+                    else -> cur.copy(pauses = cur.pauses + LivePause(from = now))
+                }
             }
-            isPaused(live) -> {
-                saveLive(live.copy(pauses = closeOpen(live)))
-                LiveShiftService.update(this, live.start, liveTotalCents(live))
+            if (updated != null && DistanceTracker.hasPermission(this)) {
+                LiveShiftService.update(this, updated.start, liveTotalCents(updated))
             }
-            else -> {
-                saveLive(live.copy(pauses = live.pauses + LivePause(from = nowMillis())))
-                LiveShiftService.update(this, live.start, liveTotalCents(live))
-            }
+            ActiveRepoHolder.current?.refreshLiveFromDisk()
+            BakiLiveWidget.refresh(this)
+            BakiWidget.refresh(this)
+            BakiPebbleWidget.refresh(this)
+            BakiPulseWidget.refresh(this)
+            refresh()
         }
-        ActiveRepoHolder.current?.refreshLiveFromDisk()
-        BakiLiveWidget.refresh(this)
-        BakiWidget.refresh(this)
-        BakiPebbleWidget.refresh(this)
-        BakiPulseWidget.refresh(this)
-        refresh()
+        if (isLocked) unlockAndRun(action) else action.run()
     }
 
     private fun closeOpen(l: LiveShift): List<LivePause> {

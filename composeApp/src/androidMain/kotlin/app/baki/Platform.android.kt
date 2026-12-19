@@ -1,9 +1,9 @@
 package app.baki
 
-import java.time.Instant
+import kotlinx.datetime.Instant
 
 actual fun nowMillis(): Long = System.currentTimeMillis()
-actual fun nowIso(): String = Instant.now().toString()
+actual fun nowIso(): String = Instant.fromEpochMilliseconds(System.currentTimeMillis()).toString()
 
 actual fun secureRandomHex(bytes: Int): String {
     val data = ByteArray(bytes)
