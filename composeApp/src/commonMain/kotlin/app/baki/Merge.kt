@@ -34,10 +34,15 @@ fun mergeStores(
         val cur = statements[week]
         if (cur == null || st.importedAt > cur.importedAt) statements[week] = st
     }
+    val remoteNewer = b.updatedAt >= a.updatedAt
     val catsIn = LinkedHashMap<String, Cat>()
-    for (c in a.settings.cats.catsIn + b.settings.cats.catsIn) if (c.id !in deadCategories) catsIn[c.id] = c
+    for (c in if (remoteNewer) a.settings.cats.catsIn + b.settings.cats.catsIn else b.settings.cats.catsIn + a.settings.cats.catsIn) {
+        if (c.id !in deadCategories) catsIn[c.id] = c
+    }
     val catsOut = LinkedHashMap<String, Cat>()
-    for (c in a.settings.cats.catsOut + b.settings.cats.catsOut) if (c.id !in deadCategories) catsOut[c.id] = c
+    for (c in if (remoteNewer) a.settings.cats.catsOut + b.settings.cats.catsOut else b.settings.cats.catsOut + a.settings.cats.catsOut) {
+        if (c.id !in deadCategories) catsOut[c.id] = c
+    }
 
     val dayNotes = LinkedHashMap<String, DayNote>()
     for ((date, note) in a.dayNotes + b.dayNotes) {
@@ -76,7 +81,7 @@ fun mergeStores(
         if (cur == null || c.updated >= cur.updated) commitments[c.id] = c
     }
     val envelopeMoves = LinkedHashMap<String, Map<String, Double>>()
-    for (source in listOf(a.envelopeMoves, b.envelopeMoves)) {
+    for (source in if (remoteNewer) listOf(a.envelopeMoves, b.envelopeMoves) else listOf(b.envelopeMoves, a.envelopeMoves)) {
         for ((month, moves) in source) {
             envelopeMoves[month] = (envelopeMoves[month].orEmpty() + moves)
         }
@@ -84,7 +89,7 @@ fun mergeStores(
 
     return Store(
         v = 1,
-        updatedAt = b.updatedAt.ifEmpty { a.updatedAt },
+        updatedAt = maxOf(a.updatedAt, b.updatedAt),
         entries = entries.values.toList(),
         shifts = shifts.values.toList(),
         statements = statements,
@@ -93,23 +98,26 @@ fun mergeStores(
             // remote overwrite it before the push reaches the server.
             a.settings
         } else {
+            val pickRemote = b.updatedAt >= a.updatedAt
             val remoteIsNewer = b.updatedAt.isNotEmpty() && b.updatedAt >= a.updatedAt
+            val newer = if (pickRemote) b.settings else a.settings
+            val older = if (pickRemote) a.settings else b.settings
             Settings(
-                name = b.settings.name.ifEmpty { a.settings.name },
+                name = newer.name.ifEmpty { older.name },
                 cats = Cats(catsIn.values.toList(), catsOut.values.toList()),
-                profit = b.settings.profit,
-                gpsCorrection = b.settings.gpsCorrection,
-                budgets = if (remoteIsNewer) b.settings.budgets else b.settings.budgets.ifEmpty { a.settings.budgets },
-                dailyFoodCapCents = b.settings.dailyFoodCapCents,
-                nextServiceKm = b.settings.nextServiceKm,
-                nextServiceOn = b.settings.nextServiceOn,
+                profit = newer.profit,
+                gpsCorrection = newer.gpsCorrection,
+                budgets = if (remoteIsNewer) b.settings.budgets else a.settings.budgets.ifEmpty { b.settings.budgets },
+                dailyFoodCapCents = newer.dailyFoodCapCents,
+                nextServiceKm = newer.nextServiceKm,
+                nextServiceOn = newer.nextServiceOn,
                 // Newer timestamped stores win cleanly (allowing settings to be disabled/cleared);
                 // legacy servers without updatedAt preserve local Phase 3 fields.
                 envelopeCarry = if (remoteIsNewer) b.settings.envelopeCarry else (b.settings.envelopeCarry || a.settings.envelopeCarry),
-                reserveTargets = if (remoteIsNewer) b.settings.reserveTargets else (a.settings.reserveTargets + b.settings.reserveTargets),
-                serviceOdoBase = if (remoteIsNewer) b.settings.serviceOdoBase else (b.settings.serviceOdoBase ?: a.settings.serviceOdoBase),
-                serviceOdoBaseOn = if (remoteIsNewer) b.settings.serviceOdoBaseOn else (b.settings.serviceOdoBaseOn ?: a.settings.serviceOdoBaseOn),
-                setAsidePercent = if (remoteIsNewer) b.settings.setAsidePercent else if (b.settings.setAsidePercent > 0) b.settings.setAsidePercent else a.settings.setAsidePercent,
+                reserveTargets = if (remoteIsNewer) b.settings.reserveTargets else (b.settings.reserveTargets + a.settings.reserveTargets),
+                serviceOdoBase = if (remoteIsNewer) b.settings.serviceOdoBase else (a.settings.serviceOdoBase ?: b.settings.serviceOdoBase),
+                serviceOdoBaseOn = if (remoteIsNewer) b.settings.serviceOdoBaseOn else (a.settings.serviceOdoBaseOn ?: b.settings.serviceOdoBaseOn),
+                setAsidePercent = if (remoteIsNewer) b.settings.setAsidePercent else if (a.settings.setAsidePercent > 0) a.settings.setAsidePercent else b.settings.setAsidePercent,
                 goals = if (remoteIsNewer) b.settings.goals.ifEmpty { a.settings.goals } else a.settings.goals.ifEmpty { b.settings.goals },
                 reserveBaseOn = if (remoteIsNewer) (b.settings.reserveBaseOn ?: a.settings.reserveBaseOn) else (a.settings.reserveBaseOn ?: b.settings.reserveBaseOn),
                 cashOffsetCents = if (remoteIsNewer) {

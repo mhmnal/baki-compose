@@ -35,6 +35,8 @@ class OperationLog(
     private val fileName: String = "operations.log",
     private val metaName: String = "operations.meta",
 ) {
+    private val lock = Any()
+
     private fun meta(): OperationMeta =
         runCatching {
             LocalStore.readText(metaName)?.let {
@@ -47,69 +49,70 @@ class OperationLog(
     }
 
     /** Append one encrypted record and return its assigned sequence, or null on I/O failure. */
-    fun append(entity: String, entityId: String, kind: String, payload: String = "", updated: String = ""): Long? {
-        return runCatching {
-            val metaText = LocalStore.readText(metaName)
-            val currentMeta = metaText?.let {
-                BakiJson.decodeFromString<OperationMeta>(it)
-            } ?: OperationMeta()
-            // If the metadata vanished but records remain, recover the sequence from the log.
-            val parsed = if (metaText == null && LocalStore.exists(fileName)) {
-                parse(LocalStore.readBytes(fileName))
-            } else null
-            val maxSeq = parsed?.operations?.maxOfOrNull { it.seq } ?: 0
-            val seq = maxOf(currentMeta.nextSeq, maxSeq + 1)
-            val op = LedgerOperation(
-                id = newId("op"),
-                seq = seq,
-                entity = entity,
-                entityId = entityId,
-                kind = kind,
-                payload = payload,
-                updated = updated,
-                createdAt = nowMillis(),
-            )
-            val record = encodeRecord(op)
-            if (!LocalStore.exists(fileName)) {
-                LocalStore.writeBytes(fileName, MAGIC + record)
-            } else {
-                LocalStore.appendBytes(fileName, record)
+    fun append(entity: String, entityId: String, kind: String, payload: String = "", updated: String = ""): Long? =
+        synchronized(lock) {
+            runCatching {
+                val metaText = LocalStore.readText(metaName)
+                val currentMeta = metaText?.let {
+                    BakiJson.decodeFromString<OperationMeta>(it)
+                } ?: OperationMeta()
+                // If the metadata vanished but records remain, recover the sequence from the log.
+                val parsed = if (metaText == null && LocalStore.exists(fileName)) {
+                    parse(LocalStore.readBytes(fileName))
+                } else null
+                val maxSeq = parsed?.operations?.maxOfOrNull { it.seq } ?: 0
+                val seq = maxOf(currentMeta.nextSeq, maxSeq + 1)
+                val op = LedgerOperation(
+                    id = newId("op"),
+                    seq = seq,
+                    entity = entity,
+                    entityId = entityId,
+                    kind = kind,
+                    payload = payload,
+                    updated = updated,
+                    createdAt = nowMillis(),
+                )
+                val record = encodeRecord(op)
+                if (!LocalStore.exists(fileName)) {
+                    LocalStore.writeBytes(fileName, MAGIC + record)
+                } else {
+                    LocalStore.appendBytes(fileName, record)
+                }
+                writeMeta(currentMeta.copy(nextSeq = seq + 1))
+                seq
+            }.getOrElse {
+                StoreHealth.saveError = "Operation log append failed: ${it.message}"
+                null
             }
-            writeMeta(currentMeta.copy(nextSeq = seq + 1))
-            seq
-        }.getOrElse {
-            StoreHealth.saveError = "Operation log append failed: ${it.message}"
-            null
         }
-    }
 
-    fun pendingAfterSnapshot(): List<LedgerOperation> {
+    fun pendingAfterSnapshot(): List<LedgerOperation> = synchronized(lock) {
         val snap = meta().snapshotSeq
-        return runCatching { parse(LocalStore.readBytes(fileName)).operations.filter { it.seq > snap } }
+        runCatching { parse(LocalStore.readBytes(fileName)).operations.filter { it.seq > snap } }
             .getOrDefault(emptyList())
     }
 
     /** Operations not yet covered by a successful server push. */
-    fun pendingOutbox(): List<LedgerOperation> {
+    fun pendingOutbox(): List<LedgerOperation> = synchronized(lock) {
         val acked = meta().ackedSeq
-        return runCatching { parse(LocalStore.readBytes(fileName)).operations.filter { it.seq > acked } }
+        runCatching { parse(LocalStore.readBytes(fileName)).operations.filter { it.seq > acked } }
             .getOrDefault(emptyList())
     }
 
     fun pendingCount(): Int = pendingOutbox().size
 
     /** Mark that the JSON snapshot now contains these operations. */
-    fun markSnapshot(seq: Long) {
-        if (seq <= 0) return
+    fun markSnapshot(seq: Long) = synchronized(lock) {
+        if (seq <= 0) return@synchronized
         val current = meta()
         if (seq > current.snapshotSeq) writeMeta(current.copy(snapshotSeq = seq))
     }
 
     /** A server accepted operations through [seq]; keep anything newer for the next batch. */
-    fun acknowledgeThrough(seq: Long) {
-        if (seq <= 0) return
+    fun acknowledgeThrough(seq: Long) = synchronized(lock) {
+        if (seq <= 0) return@synchronized
         val current = meta()
-        val remaining = runCatching { readAll().filter { it.seq > seq } }.getOrDefault(emptyList())
+        val remaining = runCatching { readAllLocked().filter { it.seq > seq } }.getOrDefault(emptyList())
         if (remaining.isEmpty()) {
             runCatching { LocalStore.deleteBytes(fileName) }
         } else {
@@ -125,7 +128,7 @@ class OperationLog(
     }
 
     /** The full-store push succeeded; every current operation is covered by that snapshot. */
-    fun acknowledgeAll() {
+    fun acknowledgeAll() = synchronized(lock) {
         val current = meta()
         val ops = runCatching { parse(LocalStore.readBytes(fileName)).operations }.getOrDefault(emptyList())
         val maxSeq = ops.maxOfOrNull { it.seq } ?: 0
@@ -134,15 +137,19 @@ class OperationLog(
         writeMeta(current.copy(snapshotSeq = covered, ackedSeq = covered))
     }
 
-    fun readAll(): List<LedgerOperation> = runCatching { parse(LocalStore.readBytes(fileName)).operations }
+    private fun readAllLocked(): List<LedgerOperation> = runCatching { parse(LocalStore.readBytes(fileName)).operations }
         .getOrDefault(emptyList())
 
-    /** Startup repair: drop a torn tail so the next append starts at a valid record boundary. */
-    fun repairTornTail() {
+    fun readAll(): List<LedgerOperation> = synchronized(lock) { readAllLocked() }
+
+    /** Startup repair: drop a torn tail or corrupt header so future appends stay readable. */
+    fun repairTornTail() = synchronized(lock) {
         runCatching {
-            val raw = LocalStore.readBytes(fileName) ?: return
+            val raw = LocalStore.readBytes(fileName) ?: return@synchronized
             val parsed = parse(raw)
-            if (parsed.validEnd in 1 until raw.size) {
+            if (parsed.validEnd == 0 && raw.isNotEmpty()) {
+                LocalStore.quarantine(fileName)
+            } else if (parsed.validEnd in 1 until raw.size) {
                 val repaired = ByteArrayOutputStream()
                 repaired.write(MAGIC)
                 parsed.operations.forEach { repaired.write(encodeRecord(it)) }

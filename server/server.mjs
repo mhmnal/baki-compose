@@ -376,8 +376,10 @@ export function mergeData(current, incoming, tombstones = {}) {
   const base = current && Array.isArray(current.entries) ? current : emptyData();
   const stored = cleanTomb(base.tomb);
   const undeleteIds = new Set(tombstones.undeleteIds || []);
-  const deletedIds = new Set([...stored.ids, ...(tombstones.deletedIds || [])].filter(id => !undeleteIds.has(id)));
-  const deletedCats = new Set([...stored.cats, ...(tombstones.deletedCats || [])]);
+  // Put incoming IDs before existing server IDs so an older client's stale tombstones cannot
+  // evict the server's newest deletions when capped to TOMB_MAX.
+  const deletedIds = new Set([...(tombstones.deletedIds || []), ...stored.ids].filter(id => !undeleteIds.has(id)));
+  const deletedCats = new Set([...(tombstones.deletedCats || []), ...stored.cats]);
 
   const byId = new Map();
   for (const e of base.entries) if (!deletedIds.has(e.id)) byId.set(e.id, e);
@@ -486,31 +488,16 @@ export function mergeData(current, incoming, tombstones = {}) {
 
   const incSettings = incoming.settings || {};
   const has = (k) => Object.prototype.hasOwnProperty.call(incSettings, k);
-
-  return {
-    v: 1,
-    updatedAt: new Date().toISOString(),
-    entries: [...byId.values()],
-    odometerReadings: [...readingById.values()],
-    bills: [...billById.values()],
-    billPayments: [...paymentByKey.values()],
-    shifts: [...shiftById.values()],
-    statements,
-    dayNotes,
-    dayCloses,
-    weekCloses,
-    statementMarks,
-    envelopeMoves,
-    reserveTxns: [...txnById.values()],
-    commitments: [...commitmentById.values()],
-    settings: {
+  const incNewer = !base.updatedAt || !incoming.updatedAt || String(incoming.updatedAt) >= String(base.updatedAt);
+  const hasFresh = (k) => incNewer && has(k);
+  const mergedSettings = incNewer ? {
       name: incSettings.name || base.settings?.name || '',
       cats: {
         in: mergeCats(base.settings?.cats?.in, incSettings.cats?.in),
         out: mergeCats(base.settings?.cats?.out, incSettings.cats?.out),
       },
-      profit: { ...cleanProfit(base.settings?.profit), ...cleanProfit(incSettings.profit) },
-      budgets: has('budgets') ? cleanBudgets(incSettings.budgets) : cleanBudgets(base.settings?.budgets),
+      profit: has('profit') ? { ...cleanProfit(base.settings?.profit), ...cleanProfit(incSettings.profit) } : cleanProfit(base.settings?.profit),
+      budgets: hasFresh('budgets') ? cleanBudgets(incSettings.budgets) : cleanBudgets(base.settings?.budgets),
       gpsCorrection: has('gpsCorrection') && Number.isFinite(Number(incSettings.gpsCorrection)) && Number(incSettings.gpsCorrection) > 0
         ? Number(incSettings.gpsCorrection)
         : (Number.isFinite(Number(base.settings?.gpsCorrection)) && Number(base.settings?.gpsCorrection) > 0 ? Number(base.settings.gpsCorrection) : 1),
@@ -544,12 +531,36 @@ export function mergeData(current, incoming, tombstones = {}) {
       cashAnchoredOn: has('cashAnchoredOn')
         ? (typeof incSettings.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incSettings.cashAnchoredOn) ? incSettings.cashAnchoredOn : null)
         : (typeof base.settings?.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(base.settings.cashAnchoredOn) ? base.settings.cashAnchoredOn : null),
-      coverAnchorMs: has('coverAnchorMs') ? cleanCoverAnchor(incSettings.coverAnchorMs) : cleanCoverAnchor(base.settings?.coverAnchorMs),
-      dailyNetTargetCents: has('dailyNetTargetCents')
+      coverAnchorMs: hasFresh('coverAnchorMs') ? cleanCoverAnchor(incSettings.coverAnchorMs) : cleanCoverAnchor(base.settings?.coverAnchorMs),
+      dailyNetTargetCents: hasFresh('dailyNetTargetCents')
         ? (Number.isFinite(Number(incSettings.dailyNetTargetCents)) && Number(incSettings.dailyNetTargetCents) > 0 ? Math.round(Number(incSettings.dailyNetTargetCents)) : null)
         : (Number.isFinite(Number(base.settings?.dailyNetTargetCents)) && Number(base.settings?.dailyNetTargetCents) > 0 ? Math.round(Number(base.settings?.dailyNetTargetCents)) : null),
-      vehicleTrackers: has('vehicleTrackers') ? cleanVehicleTrackers(incSettings.vehicleTrackers) : cleanVehicleTrackers(base.settings?.vehicleTrackers),
-    },
+      vehicleTrackers: hasFresh('vehicleTrackers') ? cleanVehicleTrackers(incSettings.vehicleTrackers) : cleanVehicleTrackers(base.settings?.vehicleTrackers),
+  } : {
+      ...base.settings,
+      cats: {
+        in: mergeCats(incSettings.cats?.in, base.settings?.cats?.in),
+        out: mergeCats(incSettings.cats?.out, base.settings?.cats?.out),
+      },
+  };
+
+  return {
+    v: 1,
+    updatedAt: new Date().toISOString(),
+    entries: [...byId.values()],
+    odometerReadings: [...readingById.values()],
+    bills: [...billById.values()],
+    billPayments: [...paymentByKey.values()],
+    shifts: [...shiftById.values()],
+    statements,
+    dayNotes,
+    dayCloses,
+    weekCloses,
+    statementMarks,
+    envelopeMoves,
+    reserveTxns: [...txnById.values()],
+    commitments: [...commitmentById.values()],
+    settings: mergedSettings,
     tomb: {
       ids: [...deletedIds].slice(-TOMB_MAX),
       cats: [...deletedCats].slice(-100),
@@ -767,11 +778,39 @@ export function createBakiServer(opts = {}) {
     } catch {}
   }
 
+  function cleanEntryObj(e) {
+    if (!e || typeof e !== 'object' || typeof e.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return null;
+    const rounded = Math.round(Number(e.amount));
+    if (!Number.isFinite(rounded) || rounded <= 0) return null;
+    const out = {
+      id: String(e.id || `srv-${Math.random().toString(36).slice(2)}`).slice(0, 80),
+      date: e.date,
+      type: e.type === 'income' ? 'income' : 'expense',
+      cat: String(e.cat || 'other').slice(0, 40),
+      amount: rounded,
+      note: String(e.note || '').slice(0, 200),
+      updated: String(e.updated || new Date().toISOString()),
+    };
+    if (typeof e.loggedAt === 'string' && e.loggedAt) out.loggedAt = e.loggedAt.slice(0, 40);
+    if (Object.prototype.hasOwnProperty.call(e, 'odo')) {
+      if (e.odo === null) out.odo = null;
+      else if (Number.isFinite(Number(e.odo)) && Number(e.odo) > 0) out.odo = Math.round(Number(e.odo));
+    }
+    if (typeof e.receipt === 'string' && e.receipt.length <= 180_000) out.receipt = e.receipt;
+    if (e.sample) out.sample = true;
+    return out;
+  }
+
+  function nextVersion(prevVer, updatedAt) {
+    const parsed = Date.parse(updatedAt);
+    const base = Number.isFinite(parsed) ? parsed : Date.now();
+    return String(Math.max(base, (Number(prevVer) || 0) + 1));
+  }
+
   function save(data, { tag = '' } = {}) {
     const snapshot = JSON.stringify(data, null, 2);
-    const version = String(Date.parse(data.updatedAt) || Date.now());
-    cache = { data, version };
-    writeQueue = writeQueue.then(async () => {
+    const nextVer = nextVersion(cache?.version, data.updatedAt);
+    const op = writeQueue.then(async () => {
       await mkdir(dirname(DATA_FILE), { recursive: true });
       try {
         if (existsSync(DATA_FILE)) {
@@ -784,11 +823,13 @@ export function createBakiServer(opts = {}) {
       } catch (err) {
         if (!QUIET) console.warn('[warn] could not write a rotation backup:', err.message);
       }
-      const tmp = DATA_FILE + '.tmp';
+      const tmp = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
       await writeFile(tmp, snapshot, 'utf8');
       await rename(tmp, DATA_FILE);
-    }).catch(err => { if (!QUIET) console.error('[error] write failed:', err.message); });
-    return writeQueue;
+      cache = { data, version: nextVer };
+    });
+    writeQueue = op.catch(err => { if (!QUIET) console.error('[error] write failed:', err.message); });
+    return op;
   }
 
   async function loadOps() {
@@ -807,25 +848,36 @@ export function createBakiServer(opts = {}) {
   }
 
   function saveOps(ids) {
-    opsCache = ids;
     const snapshot = JSON.stringify({ ids: [...ids].slice(-OPS_MAX) }, null, 2);
-    opsWriteQueue = opsWriteQueue.then(async () => {
+    const op = opsWriteQueue.then(async () => {
       await mkdir(dirname(OPS_FILE), { recursive: true });
-      const tmp = OPS_FILE + '.tmp';
+      const tmp = `${OPS_FILE}.${process.pid}.${Date.now()}.tmp`;
       await writeFile(tmp, snapshot, 'utf8');
       await rename(tmp, OPS_FILE);
-    }).catch(err => { if (!QUIET) console.error('[error] op journal write failed:', err.message); });
-    return opsWriteQueue;
+      opsCache = ids;
+    });
+    opsWriteQueue = op.catch(err => { if (!QUIET) console.error('[error] op journal write failed:', err.message); });
+    return op;
+  }
+
+  function checkDropGuard(prevData, nextData, force) {
+    const prevEntries = prevData?.entries?.length || 0;
+    const prevShifts = prevData?.shifts?.length || 0;
+    if (prevEntries >= 10 && nextData.entries.length < Math.floor(prevEntries * 0.5) && !force) {
+      return { before: prevEntries, after: nextData.entries.length, kind: 'entry' };
+    }
+    if (prevShifts >= 10 && nextData.shifts.length < Math.floor(prevShifts * 0.5) && !force) {
+      return { before: prevShifts, after: nextData.shifts.length, kind: 'shift' };
+    }
+    return null;
   }
 
   function applyEntryOperation(data, op) {
     if (op.kind === 'delete') return mergeData(data, { entries: [] }, { deletedIds: [String(op.entityId)] });
-    let entry;
-    try { entry = JSON.parse(op.payload); } catch { throw new Error('invalid entry payload'); }
-    if (!entry || typeof entry.id !== 'string' || typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
-      throw new Error('invalid entry operation');
-    }
-    if (!Number.isFinite(Number(entry.amount)) || Number(entry.amount) <= 0) throw new Error('invalid entry amount');
+    let rawEntry;
+    try { rawEntry = JSON.parse(op.payload); } catch { throw new Error('invalid entry payload'); }
+    const entry = cleanEntryObj(rawEntry);
+    if (!entry) throw new Error('invalid entry operation');
     return mergeData(data, { entries: [entry] }, {});
   }
 
@@ -833,13 +885,24 @@ export function createBakiServer(opts = {}) {
     let incoming;
     try { incoming = JSON.parse(op.payload); } catch { throw new Error('invalid store payload'); }
     if (!incoming || !Array.isArray(incoming.entries)) throw new Error('invalid store operation');
-    return mergeData(data, incoming, {
-      deletedIds: Array.isArray(incoming.tomb?.ids) ? incoming.tomb.ids : [],
-      deletedCats: Array.isArray(incoming.tomb?.cats) ? incoming.tomb.cats : [],
+    const cleanEntries = incoming.entries.map(cleanEntryObj).filter(Boolean).slice(0, 20000);
+    const cleanShifts = (Array.isArray(incoming.shifts) ? incoming.shifts : []).map(cleanShift).filter(Boolean).slice(0, 5000);
+    return mergeData(data, {
+      ...incoming,
+      entries: cleanEntries,
+      shifts: cleanShifts,
+      dayNotes: cleanDayNotes(incoming.dayNotes),
+      dayCloses: cleanDayCloses(incoming.dayCloses),
+      bills: (Array.isArray(incoming.bills) ? incoming.bills : []).map(cleanBill).filter(Boolean),
+      billPayments: (Array.isArray(incoming.billPayments) ? incoming.billPayments : []).map(cleanBillPayment).filter(Boolean),
+      odometerReadings: cleanOdometerReadings(incoming.odometerReadings),
+    }, {
+      deletedIds: Array.isArray(incoming.tomb?.ids) ? incoming.tomb.ids.map(String).slice(0, 2000) : [],
+      deletedCats: Array.isArray(incoming.tomb?.cats) ? incoming.tomb.cats.map(String).slice(0, 200) : [],
     });
   }
 
-  async function applyOperations(ops) {
+  async function applyOperations(ops, { force = false } = {}) {
     if (!Array.isArray(ops) || ops.length === 0) throw new Error('ops must be a non-empty array');
     if (ops.length > 500) throw new Error('too many operations');
     for (const op of ops) {
@@ -855,9 +918,10 @@ export function createBakiServer(opts = {}) {
         try { JSON.parse(op.payload); } catch { throw new Error('invalid store payload'); }
       }
     }
-    const acceptedSet = await loadOps();
+    const acceptedSet = new Set(await loadOps());
     const accepted = [];
-    let data = (await load()).data || emptyData();
+    const prevData = (await load()).data || emptyData();
+    let data = prevData;
     for (const op of ops) {
       if (acceptedSet.has(op.id)) { accepted.push(op.id); continue; }
       data = op.entity === 'entry' ? applyEntryOperation(data, op) : applyStoreOperation(data, op);
@@ -868,7 +932,15 @@ export function createBakiServer(opts = {}) {
         acceptedSet.delete(oldest);
       }
     }
-    await save(data);
+    const guard = checkDropGuard(prevData, data, force);
+    if (guard) {
+      const err = new Error(`Refused sudden >50% ${guard.kind} drop (${guard.before} -> ${guard.after}); pass ?force=1 to confirm`);
+      err.status = 409;
+      err.guard = guard;
+      throw err;
+    }
+    const isShrinking = data.entries.length < prevData.entries.length || data.shifts.length < prevData.shifts.length;
+    await save(data, { tag: isShrinking ? 'pre-shrink' : '' });
     await saveOps(acceptedSet);
     broadcastChange({ version: cache.version, entries: data.entries.length, at: new Date().toISOString() });
     return accepted;
@@ -890,7 +962,8 @@ export function createBakiServer(opts = {}) {
         };
         return routeIndexCache;
       } catch {
-        // fall through to legacy migration or fresh index
+        // Quarantine corrupt index so a later write never silently hides it.
+        await rename(ROUTES_INDEX_FILE, `${ROUTES_INDEX_FILE}.corrupt-${Date.now()}`).catch(() => {});
       }
     }
     // Transparent migration from flat routes.json
@@ -967,15 +1040,15 @@ export function createBakiServer(opts = {}) {
     const index = await loadRouteIndex();
     const nowIso = new Date().toISOString();
     const writes = [];
+    const nextItems = { ...index.items };
     for (const it of validItems) {
       const file = encodeRouteFilename(it.shiftId);
       const record = { shiftId: it.shiftId, date: it.date, blob: it.blob, at: nowIso };
       const serialized = JSON.stringify(record);
-      writes.push({ file, record, serialized });
-      routeBlobCache.set(it.shiftId, record);
-      const prevMeta = index.items[it.shiftId];
+      writes.push({ shiftId: it.shiftId, file, record, serialized });
+      const prevMeta = nextItems[it.shiftId];
       const summary = cleanRouteSummary(it.summary) || prevMeta?.summary || null;
-      index.items[it.shiftId] = {
+      nextItems[it.shiftId] = {
         shiftId: it.shiftId,
         date: it.date,
         at: nowIso,
@@ -984,22 +1057,26 @@ export function createBakiServer(opts = {}) {
         ...(summary ? { summary } : {}),
       };
     }
-    index.version = String(Date.now());
-    const indexSnapshot = JSON.stringify(index, null, 2);
-    routeWriteQueue = routeWriteQueue.then(async () => {
+    const nextVer = nextVersion(index.version, nowIso);
+    const nextIndex = { ...index, version: nextVer, items: nextItems };
+    const indexSnapshot = JSON.stringify(nextIndex, null, 2);
+    const op = routeWriteQueue.then(async () => {
       await mkdir(ROUTES_DIR, { recursive: true });
       for (const w of writes) {
         const target = join(ROUTES_DIR, w.file);
-        const tmp = target + '.tmp';
+        const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
         await writeFile(tmp, w.serialized, 'utf8');
         await rename(tmp, target);
       }
-      const idxTmp = ROUTES_INDEX_FILE + '.tmp';
+      const idxTmp = `${ROUTES_INDEX_FILE}.${process.pid}.${Date.now()}.tmp`;
       await writeFile(idxTmp, indexSnapshot, 'utf8');
       await rename(idxTmp, ROUTES_INDEX_FILE);
+      for (const w of writes) routeBlobCache.set(w.shiftId, w.record);
+      routeIndexCache = nextIndex;
     });
-    await routeWriteQueue;
-    return index;
+    routeWriteQueue = op.catch(err => { if (!QUIET) console.error('[error] route write failed:', err.message); });
+    await op;
+    return routeIndexCache;
   }
 
   /* -------------------- APK catalog (/api/latest, /dl, /apk) -------------------- */
@@ -1073,47 +1150,54 @@ export function createBakiServer(opts = {}) {
     }
   }
 
-  async function createEncryptedBackup({ datedStamp = false } = {}) {
-    const secretInfo = backupSecretInfo();
-    if (!secretInfo) {
-      throw new Error('Set BAKI_BACKUP_PASSPHRASE or BAKI_TOKEN to enable encrypted backups');
-    }
-    const { data } = await load();
-    const payload = data || emptyData();
-    const envelope = encryptBackup(JSON.stringify(payload), secretInfo.secret);
-    await mkdir(ENCRYPTED_BACKUP_DIR, { recursive: true });
-    const now = new Date();
-    const day = now.toISOString().slice(0, 10);
-    const time = now.toISOString().slice(11, 19).replace(/:/g, '');
-    const file = datedStamp ? `baki-backup-${day}-${time}.bakienc` : `baki-backup-${day}.bakienc`;
-    const dest = join(ENCRYPTED_BACKUP_DIR, file);
-    const tmp = dest + '.tmp';
-    await writeFile(tmp, envelope, 'utf8');
-    await rename(tmp, dest);
-    await pruneDir(ENCRYPTED_BACKUP_DIR, '.bakienc', KEEP_ENCRYPTED_BACKUPS);
-    let mirroredTo = null;
-    if (BACKUP_MIRROR_DIR) {
-      try {
-        await mkdir(BACKUP_MIRROR_DIR, { recursive: true });
-        mirroredTo = join(BACKUP_MIRROR_DIR, file);
-        await copyFile(dest, mirroredTo);
-      } catch (err) {
-        if (!QUIET) console.warn('[warn] backup mirror failed:', err.message);
+  let backupQueue = Promise.resolve();
+  function createEncryptedBackup({ datedStamp = false } = {}) {
+    const run = backupQueue.then(async () => {
+      const secretInfo = backupSecretInfo();
+      if (!secretInfo) {
+        throw new Error('Set BAKI_BACKUP_PASSPHRASE or BAKI_TOKEN to enable encrypted backups');
       }
-    }
-    const st = await stat(dest);
-    return {
-      ok: true,
-      file,
-      path: dest,
-      bytes: st.size,
-      at: st.mtime.toISOString(),
-      encrypted: true,
-      keySource: secretInfo.source,
-      entries: payload.entries?.length || 0,
-      shifts: payload.shifts?.length || 0,
-      ...(mirroredTo ? { mirroredTo } : {}),
-    };
+      const { data } = await load();
+      const payload = data || emptyData();
+      const envelope = encryptBackup(JSON.stringify(payload), secretInfo.secret);
+      await mkdir(ENCRYPTED_BACKUP_DIR, { recursive: true });
+      const now = new Date();
+      const day = now.toISOString().slice(0, 10);
+      const time = now.toISOString().slice(11, 19).replace(/:/g, '');
+      const file = datedStamp ? `baki-backup-${day}-${time}.bakienc` : `baki-backup-${day}.bakienc`;
+      const dest = join(ENCRYPTED_BACKUP_DIR, file);
+      const tmp = `${dest}.${process.pid}.${Date.now()}.tmp`;
+      await writeFile(tmp, envelope, 'utf8');
+      await rename(tmp, dest);
+      await pruneDir(ENCRYPTED_BACKUP_DIR, '.bakienc', KEEP_ENCRYPTED_BACKUPS);
+      let mirroredTo = null;
+      if (BACKUP_MIRROR_DIR) {
+        try {
+          await mkdir(BACKUP_MIRROR_DIR, { recursive: true });
+          mirroredTo = join(BACKUP_MIRROR_DIR, file);
+          const mTmp = `${mirroredTo}.${process.pid}.${Date.now()}.tmp`;
+          await copyFile(dest, mTmp);
+          await rename(mTmp, mirroredTo);
+        } catch (err) {
+          if (!QUIET) console.warn('[warn] backup mirror failed:', err.message);
+        }
+      }
+      const st = await stat(dest);
+      return {
+        ok: true,
+        file,
+        path: dest,
+        bytes: st.size,
+        at: st.mtime.toISOString(),
+        encrypted: true,
+        keySource: secretInfo.source,
+        entries: payload.entries?.length || 0,
+        shifts: payload.shifts?.length || 0,
+        ...(mirroredTo ? { mirroredTo } : {}),
+      };
+    });
+    backupQueue = run.catch(() => {});
+    return run;
   }
 
   async function ensureDailyEncryptedBackup() {
@@ -1135,8 +1219,14 @@ export function createBakiServer(opts = {}) {
 
   /* -------------------- HTTP handler -------------------- */
   async function handle(req, res) {
-    const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
-    const path = decodeURIComponent(url.pathname);
+    let url;
+    let path;
+    try {
+      url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      return json(req, res, 400, { ok: false, error: 'Malformed request URL' });
+    }
 
     res.setHeader('access-control-allow-origin', '*');
     res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
@@ -1185,13 +1275,24 @@ export function createBakiServer(opts = {}) {
         });
         res.write('retry: 3000\n\n');
         sseClients.add(res);
-        const { version } = await load();
-        sseSend(res, 'hello', { version, at: new Date().toISOString() });
-        const keepalive = setInterval(() => { try { res.write(': keepalive\n\n'); } catch {} }, 25000);
-        keepalive.unref?.();
-        const done = () => { clearInterval(keepalive); sseClients.delete(res); };
+        let closed = false;
+        let keepalive = null;
+        const done = () => {
+          if (closed) return;
+          closed = true;
+          if (keepalive) clearInterval(keepalive);
+          sseClients.delete(res);
+        };
         req.on('close', done);
         req.on('error', done);
+        const { version } = await load();
+        if (closed || res.writableEnded || res.destroyed) return done();
+        sseSend(res, 'hello', { version, at: new Date().toISOString() });
+        keepalive = setInterval(() => {
+          if (closed || res.writableEnded || res.destroyed) return done();
+          try { res.write(': keepalive\n\n'); } catch { done(); }
+        }, 25000);
+        keepalive.unref?.();
         return;
       }
 
@@ -1362,6 +1463,9 @@ export function createBakiServer(opts = {}) {
       if (path === '/api/ops') {
         if (OPS_DISABLED) return json(req, res, 404, { ok: false, error: 'Not found' });
         if (req.method !== 'POST') return json(req, res, 405, { ok: false, error: 'Use POST' });
+        if (!String(req.headers['content-type'] || '').toLowerCase().includes('application/json')) {
+          return json(req, res, 415, { ok: false, error: 'Expected application/json' });
+        }
         let payload;
         try {
           payload = JSON.parse(await readBody(req));
@@ -1369,10 +1473,11 @@ export function createBakiServer(opts = {}) {
           return json(req, res, 400, { ok: false, error: err.message === 'body too large' ? 'Body too large' : 'Invalid JSON' });
         }
         try {
-          const accepted = await applyOperations(payload?.ops);
+          const force = url.searchParams.get('force') === '1' || payload?.force === true;
+          const accepted = await applyOperations(payload?.ops, { force });
           return json(req, res, 200, { ok: true, accepted, version: cache.version, entries: cache.data?.entries?.length || 0 });
         } catch (err) {
-          return json(req, res, 400, { ok: false, error: err.message });
+          return json(req, res, err.status || 400, { ok: false, error: err.message, ...(err.guard || {}) });
         }
       }
 
@@ -1389,6 +1494,9 @@ export function createBakiServer(opts = {}) {
           return json(req, res, 200, { ok: true, version, data: { ...data }, tomb: cleanTomb(data.tomb) }, { etag });
         }
         if (req.method === 'POST') {
+          if (!String(req.headers['content-type'] || '').toLowerCase().includes('application/json')) {
+            return json(req, res, 415, { ok: false, error: 'Expected application/json' });
+          }
           let payload;
           try {
             payload = JSON.parse(await readBody(req));
@@ -1404,22 +1512,7 @@ export function createBakiServer(opts = {}) {
           if (!incoming || typeof incoming !== 'object' || !Array.isArray(incoming.entries)) {
             return json(req, res, 400, { ok: false, error: 'Expected { entries: [...] }' });
           }
-          const clean = incoming.entries
-            .filter(e => e && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date))
-            .filter(e => Number.isFinite(Number(e.amount)) && Number(e.amount) > 0)
-            .map(e => ({
-              id: String(e.id || `srv-${Math.random().toString(36).slice(2)}`),
-              date: e.date,
-              type: e.type === 'income' ? 'income' : 'expense',
-              cat: String(e.cat || 'other'),
-              amount: Math.round(Number(e.amount)),
-              note: String(e.note || '').slice(0, 200),
-              updated: String(e.updated || new Date().toISOString()),
-              ...(typeof e.loggedAt === 'string' && e.loggedAt ? { loggedAt: e.loggedAt.slice(0, 40) } : {}),
-              ...(['fuel', 'petrol', 'maintenance'].includes(e.cat) && Number.isFinite(Number(e.odo)) && Number(e.odo) > 0 ? { odo: Math.round(Number(e.odo)) } : {}),
-              ...(typeof e.receipt === 'string' && e.receipt.length <= 180_000 ? { receipt: e.receipt } : {}),
-              ...(e.sample ? { sample: true } : {}),
-            }));
+          const clean = incoming.entries.map(cleanEntryObj).filter(Boolean);
           const cleanShifts = (Array.isArray(incoming.shifts) ? incoming.shifts : []).map(cleanShift).filter(Boolean).slice(0, 5000);
           const profitIn = cleanProfit(incoming.settings?.profit);
           const current = await load();
@@ -1434,6 +1527,9 @@ export function createBakiServer(opts = {}) {
               updatedAt: new Date().toISOString(),
               entries: clean.filter(e => !deletedIds.includes(e.id) || undeleteIds.includes(e.id)),
               shifts: cleanShifts.filter(x => !deletedIds.includes(x.id) || undeleteIds.includes(x.id)),
+              statements: cleanStatements(incoming.statements),
+              bills: (Array.isArray(incoming.bills) ? incoming.bills : []).map(cleanBill).filter(Boolean),
+              billPayments: (Array.isArray(incoming.billPayments) ? incoming.billPayments : []).map(cleanBillPayment).filter(Boolean),
               settings: {
                 ...emptyData().settings,
                 name: incoming.settings?.name || '',
@@ -1443,6 +1539,14 @@ export function createBakiServer(opts = {}) {
                 },
                 profit: profitIn,
                 budgets: cleanBudgets(incoming.settings?.budgets),
+                gpsCorrection: Number.isFinite(Number(incoming.settings?.gpsCorrection)) && Number(incoming.settings.gpsCorrection) > 0
+                  ? Number(incoming.settings.gpsCorrection) : 1,
+                dailyFoodCapCents: Number.isFinite(Number(incoming.settings?.dailyFoodCapCents)) && Number(incoming.settings.dailyFoodCapCents) > 0
+                  ? Math.round(Number(incoming.settings.dailyFoodCapCents)) : null,
+                nextServiceKm: Number.isFinite(Number(incoming.settings?.nextServiceKm)) && Number(incoming.settings.nextServiceKm) > 0
+                  ? Math.round(Number(incoming.settings.nextServiceKm)) : null,
+                nextServiceOn: typeof incoming.settings?.nextServiceOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incoming.settings.nextServiceOn)
+                  ? incoming.settings.nextServiceOn : null,
                 envelopeCarry: incoming.settings?.envelopeCarry === true,
                 reserveTargets: cleanTargets(incoming.settings?.reserveTargets),
                 serviceOdoBase: Number.isFinite(Number(incoming.settings?.serviceOdoBase)) && Number(incoming.settings.serviceOdoBase) > 0
@@ -1489,17 +1593,18 @@ export function createBakiServer(opts = {}) {
             }, { deletedIds, deletedCats, undeleteIds });
           }
 
-          // Write integrity guard: refuse sudden >50% entry drops unless explicitly confirmed with ?force=1.
+          // Write integrity guard: refuse sudden >50% entry or shift drops unless ?force=1.
           const prevEntries = current.data?.entries?.length || 0;
           const prevShifts = current.data?.shifts?.length || 0;
           const forceWrite = url.searchParams.get('force') === '1' || payload?.force === true;
-          if (prevEntries >= 10 && next.entries.length < Math.floor(prevEntries * 0.5) && !forceWrite) {
-            if (!QUIET) console.warn(`[guard] refused mass drop ${prevEntries} -> ${next.entries.length} entries`);
+          const guard = checkDropGuard(current.data, next, forceWrite);
+          if (guard) {
+            if (!QUIET) console.warn(`[guard] refused mass drop ${guard.before} -> ${guard.after} ${guard.kind}s`);
             return json(req, res, 409, {
               ok: false,
-              error: `Refused sudden >50% entry drop (${prevEntries} -> ${next.entries.length}); pass ?force=1 to confirm`,
-              before: prevEntries,
-              after: next.entries.length,
+              error: `Refused sudden >50% ${guard.kind} drop (${guard.before} -> ${guard.after}); pass ?force=1 to confirm`,
+              before: guard.before,
+              after: guard.after,
             });
           }
 

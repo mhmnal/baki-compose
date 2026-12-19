@@ -58,7 +58,7 @@ fun exportCsv(store: Store): String {
 }
 
 private fun String.csv(): String =
-    if (any { it == ',' || it == '"' || it == '\n' }) "\"" + replace("\"", "\"\"") + "\"" else this
+    if (any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + replace("\"", "\"\"") + "\"" else this
 
 fun todayStamp(): String = todayIso().replace("-", "")
 
@@ -196,7 +196,7 @@ fun isEncryptedBackup(text: String): Boolean = text.trimStart().startsWith(ENCRY
 fun decryptBackup(text: String, passphrase: String): String? {
     if (!isEncryptedBackup(text) || passphrase.isBlank()) return null
     return runCatching {
-        val sealed = RouteBase64.decode(text.trimStart().removePrefix(ENCRYPTED_BACKUP_PREFIX))
+        val sealed = RouteBase64.decode(text.trim().removePrefix(ENCRYPTED_BACKUP_PREFIX))
         RouteCrypto.open(passphrase, sealed).decodeToString()
     }.getOrNull()
 }

@@ -41,7 +41,7 @@ fun resolvePairingUrl(desktopUrl: String, lanIp: String?): String {
     if (!isLoopback || lanIp.isNullOrBlank()) return clean
     val scheme = if (clean.contains("://")) clean.substringBefore("://") else "http"
     val afterScheme = clean.substringAfter("://", clean)
-    val authority = afterScheme.substringBefore('/')
+    val authority = afterScheme.substringBefore('/').substringAfter('@')
     val path = afterScheme.substringAfter('/', "")
     val portPart = if (authority.startsWith("[")) {
         authority.substringAfter(']', "")
@@ -82,7 +82,7 @@ private fun percentDecode(raw: String): String {
                 continue
             }
         } else if (ch == '+') {
-            bytes.add(' '.code.toByte())
+            bytes.add('+'.code.toByte())
             i++
             continue
         }
@@ -95,15 +95,17 @@ private fun percentDecode(raw: String): String {
 fun encodePairingUri(payload: PairingPayload): String {
     val parts = mutableListOf("u=${percentEncode(payload.serverUrl.trim().trimEnd('/'))}")
     if (payload.serverToken.isNotBlank()) parts.add("t=${percentEncode(payload.serverToken.trim())}")
-    if (payload.routeSecret.isNotBlank()) parts.add("r=${percentEncode(payload.routeSecret.trim())}")
-    if (payload.syncRoutes) parts.add("sr=1")
+    if (payload.syncRoutes && payload.routeSecret.isNotBlank()) parts.add("r=${percentEncode(payload.routeSecret.trim())}")
+    if (payload.syncRoutes) parts.add("sr=1") else parts.add("sr=0")
     return "baki://pair?${parts.joinToString("&")}"
 }
 
 fun parsePairingUri(raw: String): PairingPayload? {
     val trimmed = raw.trim()
-    if (!trimmed.startsWith("baki://pair", ignoreCase = true)) return null
-    val query = trimmed.substringAfter('?', "")
+    val validPrefix = trimmed.startsWith("baki://pair?", ignoreCase = true) ||
+        trimmed.startsWith("baki://pair/?", ignoreCase = true)
+    if (!validPrefix) return null
+    val query = trimmed.substringAfter('?', "").substringBefore('#')
     if (query.isBlank()) return null
     val params = mutableMapOf<String, String>()
     for (part in query.split('&')) {
@@ -115,17 +117,23 @@ fun parsePairingUri(raw: String): PairingPayload? {
         params[k] = v
     }
     val url = params["u"]?.trim()?.trimEnd('/') ?: return null
+    if (url.any { it <= ' ' }) return null
     if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
         return null
     }
     if (extractUrlHost(url).isBlank()) return null
     val token = params["t"]?.trim().orEmpty()
     val routeSecret = params["r"]?.trim().orEmpty()
-    val syncRoutes = params["sr"] == "1" || params["sr"].equals("true", ignoreCase = true)
+    val srParam = params["sr"]
+    val syncRoutes = when {
+        srParam == "0" || srParam.equals("false", ignoreCase = true) -> false
+        srParam == "1" || srParam.equals("true", ignoreCase = true) -> true
+        else -> routeSecret.isNotBlank()
+    }
     return PairingPayload(
         serverUrl = url,
         serverToken = token,
-        routeSecret = routeSecret,
-        syncRoutes = syncRoutes || routeSecret.isNotBlank(),
+        routeSecret = if (syncRoutes) routeSecret else "",
+        syncRoutes = syncRoutes,
     )
 }

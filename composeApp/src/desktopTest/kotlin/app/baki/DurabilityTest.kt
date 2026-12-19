@@ -34,7 +34,8 @@ class DurabilityTest {
     fun everyPushCarriesEveryTombstone() {
         val r = repo()
         assertTrue(r.contains("(extraIds + store.tomb.ids).distinct()"), "all local tombstones must travel")
-        assertEquals(1, Regex("client\\.push\\(store").findAll(r).count(), "pushes must go through one helper")
+        assertEquals(2, Regex("client\\.push\\(").findAll(r).count(), "pushes must go only through syncLocked and pushWithAllTombs")
+        assertEquals(1, Regex("client\\.push\\(plan\\.snapshot").findAll(r).count(), "non-sync pushes must snapshot through one helper")
     }
 
     @Test

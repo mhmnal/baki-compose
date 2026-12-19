@@ -228,7 +228,7 @@ class TrackerClient(
         checkStatus(res.status, "Sync pull")
         res.headers[HttpHeaders.ETag]?.let { etag = it }
         val env = BakiJson.decodeFromString<DataEnvelope>(res.bodyAsText())
-        return env.data ?: throw IllegalStateException("server returned no data")
+        return env.data ?: Store()
     }
 
     /** Send durable operations in order. Old servers return 404; callers fall back to a full push. */
@@ -270,8 +270,16 @@ class TrackerClient(
     /** Traces recorded since [since] (a yyyy-MM-dd date). */
     suspend fun pullRoutes(since: String): List<RouteBlob> = pullRoutesDelta(since, updatedAfterMs = 0L).orEmpty()
 
+    private val routeEtags = HashMap<String, String>()
+
+    fun clearEtags() {
+        etag = null
+        routesEtag = null
+        routeEtags.clear()
+    }
+
     /**
-     * Incremental traces pull using `If-None-Match` and optional `updatedAfter` timestamp cursor.
+     * Incremental traces pull using per-`since` `If-None-Match` and optional `updatedAfter` timestamp cursor.
      * Returns `null` on `304 Not Modified` (nothing changed since last pull).
      */
     suspend fun pullRoutesDelta(since: String, updatedAfterMs: Long = 0L): List<RouteBlob>? {
@@ -279,13 +287,14 @@ class TrackerClient(
             append("since=").append(since)
             if (updatedAfterMs > 0L) append("&updatedAfter=").append(updatedAfterMs)
         }
+        val key = if (updatedAfterMs > 0L) "$since@$updatedAfterMs" else since
         val res = http.get("$baseUrl/api/routes?$qs") {
             auth()
-            routesEtag?.let { header(HttpHeaders.IfNoneMatch, it) }
+            routeEtags[key]?.let { header(HttpHeaders.IfNoneMatch, it) }
         }
         if (res.status == HttpStatusCode.NotModified) return null
-        if (res.status != HttpStatusCode.OK) return emptyList()
-        res.headers[HttpHeaders.ETag]?.let { routesEtag = it }
+        checkStatus(res.status, "Route pull")
+        res.headers[HttpHeaders.ETag]?.let { routeEtags[key] = it }
         return BakiJson.decodeFromString<RoutesResponse>(res.bodyAsText()).items
     }
 

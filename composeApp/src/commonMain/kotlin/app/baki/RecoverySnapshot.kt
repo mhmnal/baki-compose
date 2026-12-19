@@ -53,10 +53,13 @@ object RecoverySnapshot {
     }
 
     fun load(): Pair<Store, String>? {
-        val raw = runCatching { LocalStore.readText(FILE) }.getOrNull() ?: return null
-        val file = runCatching {
-            BakiJson.decodeFromString<RecoverySnapshotFile>(raw)
-        }.getOrNull() ?: return null
-        return file.store to file.savedAt
+        fun readFile(name: String): Pair<Store, String>? {
+            val raw = runCatching { LocalStore.readText(name) }.getOrNull() ?: return null
+            val file = runCatching {
+                BakiJson.decodeFromString<RecoverySnapshotFile>(raw)
+            }.getOrNull() ?: return null
+            return file.store to file.savedAt
+        }
+        return readFile(FILE) ?: readFile(PREV)
     }
 }

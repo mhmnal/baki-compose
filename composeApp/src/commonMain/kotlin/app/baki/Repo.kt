@@ -80,6 +80,7 @@ class BakiRepo(
     var serverHealth by mutableStateOf<ServerHealth?>(null)
         private set
     private var lastRoutePullMs: Long = 0L
+    private val lastRoutePullBySince = HashMap<String, Long>()
 
     fun close() {
         runCatching { wifiDisposer?.invoke() }
@@ -154,16 +155,25 @@ class BakiRepo(
 
     /** Tolls are a pass-through (Grab reimburses instantly), but the category must exist to log them. */
     fun ensureTollCategory() {
+        if (blocked()) return
         val cats = store.settings.cats
         if (cats.catsOut.any { it.id == "toll" }) return
-        store = store.copy(
-            settings = store.settings.copy(
-                cats = cats.copy(catsOut = cats.catsOut + Cat("toll", "Toll", "\uD83D\uDEE3")),
-            ),
-            updatedAt = nowIso(),
-        )
-        storage.save(store)
-        scope.launch { runCatching { pushWithTombs(emptyList()) } }
+        scope.launch {
+            val ok = mutex.withLock {
+                if (blocked()) return@withLock false
+                val curCats = store.settings.cats
+                if (curCats.catsOut.any { it.id == "toll" }) return@withLock false
+                store = store.copy(
+                    settings = store.settings.copy(
+                        cats = curCats.copy(catsOut = curCats.catsOut + Cat("toll", "Toll", "\uD83D\uDEE3")),
+                    ),
+                    updatedAt = nowIso(),
+                )
+                persistLocal(store)
+                true
+            }
+            if (ok) runCatching { pushWithTombs(emptyList()) }
+        }
     }
 
     fun start() {
@@ -188,14 +198,23 @@ class BakiRepo(
             }
         }
         // Clean up any legacy provisional fee-live-* entries from older versions by tombstoning them.
-        val legacyLiveFees = store.entries.filter { it.id.startsWith("fee-live-") }.map { it.id }
-        if (legacyLiveFees.isNotEmpty()) {
-            store = store.copy(
-                entries = store.entries.filterNot { it.id.startsWith("fee-live-") },
-                tomb = store.tomb.copy(ids = (store.tomb.ids + legacyLiveFees).distinct()),
-                updatedAt = nowIso(),
-            )
-            storage.save(store)
+        if (config.allowWrites) {
+            val legacyLiveFees = store.entries.filter { it.id.startsWith("fee-live-") }.map { it.id }
+            if (legacyLiveFees.isNotEmpty()) {
+                scope.launch {
+                    mutex.withLock {
+                        if (blocked()) return@withLock
+                        val ids = store.entries.filter { it.id.startsWith("fee-live-") }.map { it.id }
+                        if (ids.isEmpty()) return@withLock
+                        store = store.copy(
+                            entries = store.entries.filterNot { it.id.startsWith("fee-live-") },
+                            tomb = store.tomb.copy(ids = (store.tomb.ids + ids).distinct()),
+                            updatedAt = nowIso(),
+                        )
+                        persistLocal(store)
+                    }
+                }
+            }
         }
         if (config.serverUrl.isNotBlank()) startSyncLoops()
     }
@@ -390,7 +409,7 @@ class BakiRepo(
                     val resurrect = (neededDerived.filter { it in store.tomb.ids } + config.pendingUndeleteIds).distinct()
                     plan = PushPlan(
                         snapshot = store,
-                        deleted = (store.tomb.ids - resurrect.toSet()).distinct(),
+                        deleted = store.tomb.ids.distinct(),
                         undelete = resurrect,
                         depth = operationLog.pendingCount(),
                         updatedAt = store.updatedAt,
@@ -459,7 +478,7 @@ class BakiRepo(
     }
 
     /** Statements are keyed by week, so re-importing a corrected statement replaces it while keeping app-entered fields. */
-    suspend fun saveStatement(statement: Statement) {
+    suspend fun saveStatement(statement: Statement): Boolean {
         val shouldPush = mutex.withLock {
             if (blocked()) return@withLock false
             val existing = store.statements[statement.weekStart]
@@ -484,6 +503,7 @@ class BakiRepo(
             true
         }
         if (shouldPush) runCatching { pushWithTombs(emptyList()) }
+        return shouldPush
     }
 
     /** Adds a bill, or updates one by id. Amounts are cents; an empty id means "new". */
@@ -881,6 +901,7 @@ class BakiRepo(
     ): String? {
         val id = mutex.withLock {
             if (blocked()) return@withLock null
+            if (amountCents <= 0L) return@withLock null
             if (!isValidIsoDate(date)) return@withLock null
             // Grab insurance is derived from the shift timeline. A manual duplicate would double the fee.
             if (isDerivedCategory(cat)) return@withLock null
@@ -1284,6 +1305,7 @@ class BakiRepo(
                     } else it
                 }
             } else store.billPayments
+            val linkedChanged = nextPayments != store.billPayments
             store = store.copy(
                 entries = store.entries.filterNot { it.id == revived.id } + revived,
                 billPayments = nextPayments,
@@ -1292,7 +1314,7 @@ class BakiRepo(
             )
             queueUndelete(listOf(revived.id))
             val opSeq = recordEntry(revived, "upsert")
-            persistLocal(store, recordOutbox = false)
+            persistLocal(store, recordOutbox = linkedChanged)
             markEntrySnapshot(opSeq)
             PlatformEffects.haptic(Haptic.Confirm)
             true
@@ -1486,9 +1508,10 @@ class BakiRepo(
             tomb = Tomb(ids = (store.tomb.ids + id).distinct(), cats = store.tomb.cats),
             updatedAt = stamp,
         )
+        val linkedChanged = next.billPayments != store.billPayments || next.commitments != store.commitments
         store = next
         val opSeq = operationLog.append("entry", id, "delete", updated = stamp)
-        persistLocal(store, recordOutbox = false)
+        persistLocal(store, recordOutbox = linkedChanged)
         markEntrySnapshot(opSeq)
         // Local deletion is immediate; the tombstone/outbox upload happens on the sync loop.
         true
@@ -1546,28 +1569,43 @@ class BakiRepo(
     }
 
     /**
-     * The only place that talks to the push endpoint. It always sends the union of the explicit
-     * tombstones and everything already in [Store.tomb], so no successful write can clear the outbox
-     * while an older deletion is still unknown to the server.
+     * The only non-sync helper that talks to the push endpoint. It always sends the union of the
+     * explicit tombstones and everything already in [Store.tomb], snapshots under [mutex], and
+     * releases [mutex] before doing network IO.
      */
-    private suspend fun pushWithAllTombs(extraIds: List<String> = emptyList()): Store {
-        val (snapshot, deleted, resurrect) = mutex.withLock {
+    private suspend fun pushWithAllTombs(extraIds: List<String> = emptyList()): Boolean {
+        val plan = mutex.withLock {
             val neededDerived = store.entries
                 .filter { it.cat == "grabfee" || it.id.startsWith("statement-auto-") }
                 .map { it.id }
-            val r = (neededDerived.filter { it in store.tomb.ids } + config.pendingUndeleteIds).distinct()
-            val d = ((extraIds + store.tomb.ids) - r.toSet()).distinct()
-            Triple(store, d, r)
+            val resurrect = (neededDerived.filter { it in store.tomb.ids } + config.pendingUndeleteIds).distinct()
+            val deleted = (extraIds + store.tomb.ids).distinct()
+            PushPlan(
+                snapshot = store,
+                deleted = deleted,
+                undelete = resurrect,
+                depth = operationLog.pendingCount(),
+                updatedAt = store.updatedAt,
+            )
         }
-        val saved = client.push(snapshot, deletedIds = deleted, undeleteIds = resurrect)
-        mutex.withLock {
+        val saved = client.push(plan.snapshot, deletedIds = plan.deleted, undeleteIds = plan.undelete)
+        return mutex.withLock {
+            val unchangedSinceSnapshot =
+                store.updatedAt == plan.updatedAt &&
+                    operationLog.pendingCount() == plan.depth
             store = mergeStores(store, saved, keepLocalSettings = true)
-            if (resurrect.isNotEmpty()) {
-                store = store.copy(tomb = store.tomb.copy(ids = store.tomb.ids - resurrect.toSet()))
-                clearUndelete(resurrect)
+            if (plan.undelete.isNotEmpty()) {
+                store = store.copy(tomb = store.tomb.copy(ids = store.tomb.ids - plan.undelete.toSet()))
+                clearUndelete(plan.undelete)
             }
+            persistLocal(store, markDirty = false)
+            if (unchangedSinceSnapshot) {
+                operationLog.acknowledgeAll()
+                pendingPush = false
+            }
+            lastPushAt = nowMillis()
+            unchangedSinceSnapshot
         }
-        return saved
     }
 
     private suspend fun pushWithTombs(ids: List<String>) {
@@ -1580,38 +1618,7 @@ class BakiRepo(
             return
         }
         try {
-            val plan = mutex.withLock {
-                val neededDerived = store.entries
-                    .filter { it.cat == "grabfee" || it.id.startsWith("statement-auto-") }
-                    .map { it.id }
-                val resurrect = (neededDerived.filter { it in store.tomb.ids } + config.pendingUndeleteIds).distinct()
-                val deleted = ((ids + store.tomb.ids) - resurrect.toSet()).distinct()
-                PushPlan(
-                    snapshot = store,
-                    deleted = deleted,
-                    undelete = resurrect,
-                    depth = operationLog.pendingCount(),
-                    updatedAt = store.updatedAt,
-                )
-            }
-            val saved = client.push(plan.snapshot, deletedIds = plan.deleted, undeleteIds = plan.undelete)
-            val settled = mutex.withLock {
-                val unchangedSinceSnapshot =
-                    store.updatedAt == plan.updatedAt &&
-                        operationLog.pendingCount() == plan.depth
-                store = mergeStores(store, saved, keepLocalSettings = true)
-                if (plan.undelete.isNotEmpty()) {
-                    store = store.copy(tomb = store.tomb.copy(ids = store.tomb.ids - plan.undelete.toSet()))
-                    clearUndelete(plan.undelete)
-                }
-                persistLocal(store, markDirty = false)
-                if (unchangedSinceSnapshot) {
-                    operationLog.acknowledgeAll()
-                    pendingPush = false
-                }
-                lastPushAt = nowMillis()
-                unchangedSinceSnapshot
-            }
+            val settled = pushWithAllTombs(ids)
             status = if (settled) "synced" else "cached"
             pausedOnCellular = false
         } catch (e: Exception) {
@@ -1739,6 +1746,11 @@ class BakiRepo(
     suspend fun resetLocal() {
         mutex.withLock {
             store = Store()
+            operationLog.acknowledgeAll()
+            client.clearEtags()
+            pushedRouteIds.clear()
+            lastRoutePullMs = 0L
+            lastRoutePullBySince.clear()
             persistLocal(store, markDirty = false)
             pendingPush = false
         }
@@ -1913,6 +1925,7 @@ class BakiRepo(
      * ledger sync, so the caller wraps it.
      */
     suspend fun pushRoutes(days: Int = 45, force: Boolean = false) {
+        if (!config.allowWrites || Caps.isDesktop) return
         val secret = config.routeSecret
         if (!config.syncRoutes || secret.isBlank()) return
         val cutoff = addDays(todayIso(), -days)
@@ -1947,7 +1960,9 @@ class BakiRepo(
     suspend fun pullRoutes(since: String): Int = withContext(Dispatchers.Default) {
         val secret = config.routeSecret
         if (secret.isBlank()) return@withContext 0
-        val items = client.pullRoutesDelta(since, updatedAfterMs = lastRoutePullMs) ?: return@withContext 0
+        val startedAt = nowMillis()
+        val cursor = lastRoutePullBySince[since] ?: 0L
+        val items = client.pullRoutesDelta(since, updatedAfterMs = cursor) ?: return@withContext 0
         var stored = 0
         items.forEach { item ->
             runCatching {
@@ -1958,7 +1973,10 @@ class BakiRepo(
                 stored++
             }
         }
-        lastRoutePullMs = nowMillis()
+        if (items.isNotEmpty()) {
+            lastRoutePullBySince[since] = startedAt
+            lastRoutePullMs = startedAt
+        }
         stored
     }
 
@@ -2087,10 +2105,12 @@ class BakiRepo(
     suspend fun setCoverAnchor(epochMs: Long?) {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false
-            store = store.copy(
-                settings = store.settings.copy(coverAnchorMs = epochMs),
-                updatedAt = nowIso(),
-            )
+            store = recomputeCover(
+                store.copy(
+                    settings = store.settings.copy(coverAnchorMs = epochMs),
+                    updatedAt = nowIso(),
+                ),
+            ).first
             persistLocal(store)
             true
         }
@@ -2267,7 +2287,7 @@ class BakiRepo(
     }
 
     fun setServer(url: String, token: String = config.serverToken) {
-        val clean = url.trim()
+        val clean = url.trim().trimEnd('/')
         if (clean.isEmpty()) return
         config = config.copy(serverUrl = clean, serverToken = token.trim())
         persistConfig(config)
@@ -2277,7 +2297,9 @@ class BakiRepo(
         pausedOnCellular = false
         lastAutoDiscoverKey = null
         lastAutoDiscoverAt = 0L
+        pushedRouteIds.clear()
         lastRoutePullMs = 0L
+        lastRoutePullBySince.clear()
         latestLanApk = null
         serverHealth = null
         startSyncLoops()
@@ -2339,6 +2361,8 @@ class BakiRepo(
         lastAutoDiscoverKey = null
         lastAutoDiscoverAt = 0L
         lastRoutePullMs = 0L
+        lastRoutePullBySince.clear()
+        pushedRouteIds.clear()
         latestLanApk = null
         serverHealth = null
         startSyncLoops()
