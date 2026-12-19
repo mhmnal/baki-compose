@@ -66,6 +66,7 @@ fun monthTotals(store: Store, month: String): Totals {
 
 /** Raw money formatting for files and tax output. */
 fun rmRaw(cents: Long): String {
+    if (cents == Long.MIN_VALUE) return "-92,233,720,368,547,758.08"
     val neg = cents < 0
     val abs = if (neg) -cents else cents
     val whole = abs / 100
@@ -338,7 +339,7 @@ data class MeasuredEconomy(val km: Double, val litres: Double, val kml: Double, 
 fun measuredEconomy(store: Store): MeasuredEconomy? {
     val price = store.settings.profit.fuelPrice.takeIf { it > 0 } ?: 1.99
     val anchored = store.entries
-        .filter { isFuelCat(it.cat) && (it.odo ?: 0) > 0 }
+        .filter { it.type != "income" && isFuelCat(it.cat) && (it.odo ?: 0) > 0 }
         .sortedWith(compareBy<Entry> { it.date }.thenBy { it.odo ?: 0 }.thenBy { it.loggedAt.ifBlank { it.updated } })
     if (anchored.size < 2) return null
     val first = anchored.first()
@@ -346,15 +347,16 @@ fun measuredEconomy(store: Store): MeasuredEconomy? {
     val km = (last.odo!! - first.odo!!).toDouble()
     // Count every fuel fill strictly after the first anchor up to and including the last anchor
     // (including intermediate fills without an odometer reading so km/L isn't inflated).
-    val firstKey = Triple(first.date, first.loggedAt.ifBlank { first.updated }, first.id)
-    val lastKey = Triple(last.date, last.loggedAt.ifBlank { last.updated }, last.id)
+    val firstStamp = first.loggedAt.ifBlank { first.updated }
+    val lastStamp = last.loggedAt.ifBlank { last.updated }
     val inWindow = store.entries.filter { e ->
-        if (!isFuelCat(e.cat) || e.id == first.id) return@filter false
+        if (e.type == "income" || !isFuelCat(e.cat) || e.id == first.id) return@filter false
         if (e.id == last.id) return@filter true
-        val k = Triple(e.date, e.loggedAt.ifBlank { e.updated }, e.id)
-        k.first >= firstKey.first && k.first <= lastKey.first &&
-            (k.first > firstKey.first || k.second >= firstKey.second) &&
-            (k.first < lastKey.first || k.second <= lastKey.second)
+        if (e.date < first.date || e.date > last.date) return@filter false
+        val stamp = e.loggedAt.ifBlank { e.updated }
+        val afterFirst = e.date > first.date || (firstStamp.isNotEmpty() && stamp.isNotEmpty() && stamp >= firstStamp)
+        val beforeLast = e.date < last.date || lastStamp.isEmpty() || stamp.isEmpty() || stamp <= lastStamp
+        afterFirst && beforeLast
     }
     val litres = inWindow.sumOf { (it.amount / 100.0) / price }
     if (km <= 0 || litres <= 0) return null
@@ -379,22 +381,23 @@ fun hourHeatmap(store: Store): List<HourBlock> {
     val hoursByMonth = HashMap<String, Double>(16)
     for (sh in store.shifts) {
         if (sh.hours > 0) {
-            val m = sh.date.substring(0, 7)
+            val m = sh.date.take(7)
             hoursByMonth[m] = (hoursByMonth[m] ?: 0.0) + sh.hours
         }
     }
     val monthly = monthlyOverhead(cfg)
+
+    val overheadCache = HashMap<String, Double>(16)
 
     // date parsing and string splitting are the real cost per shift, so memoise both
     val dowCache = HashMap<String, Int>(64)
     val acc = HashMap<Int, DoubleArray>(64)   // key = day * 6 + block
     for (sh in store.shifts) {
         if (sh.hours <= 0) continue
-        val month = sh.date.substring(0, 7)
-        val monthHours = hoursByMonth[month] ?: 0.0
-        val overheadd = if (monthHours > 0.0) monthly / monthHours else 0.0
+        val month = sh.date.take(7)
+        val overheadd = overheadCache.getOrPut(month) { overheadPerHour(store, month) }
         val m = shiftMetrics(sh, cfg, overheadd)
-        val dow = dowCache.getOrPut(sh.date) {
+        var dow = dowCache.getOrPut(sh.date) {
             runCatching { LocalDate.parse(sh.date).dayOfWeek.ordinal }.getOrDefault(0)
         }
         // "HH:MM" — slicing avoids allocating a list per shift
@@ -415,7 +418,10 @@ fun hourHeatmap(store: Store): List<HourBlock> {
             arr[1] += perHour * take
             cursor += take
             remaining -= take
-            if (cursor >= 24.0) break
+            if (cursor >= 24.0) {
+                cursor -= 24.0
+                dow = (dow + 1) % 7
+            }
         }
     }
     return acc.entries.map { (k, v) -> HourBlock(k / 6, k % 6, v[0], v[1]) }
@@ -684,7 +690,7 @@ fun statementCheck(store: Store, statement: Statement): StatementCheck {
     val start = statement.weekStart
     val end = addDays(start, 7)
     val week = store.shifts.filter { it.date >= start && it.date < end }
-    val windows = coverWindows(store.shifts)
+    val windows = coverWindows(store.shifts, anchorMs = store.settings.coverAnchorMs)
     val appInsurance = week.sumOf { windows[it.id] ?: 0 }
     return StatementCheck(
         loggedGross = week.sumOf { it.gross + it.incentive },

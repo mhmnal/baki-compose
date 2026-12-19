@@ -9,7 +9,7 @@ data class ServiceInfo(
 ) {
     val remainingKm: Int? get() = if (targetKm != null && latestOdo != null) targetKm - latestOdo else null
     val overdue: Boolean get() = (remainingKm != null && remainingKm!! <= 0) ||
-        (targetOn != null && targetOn < todayIso())
+        (!targetOn.isNullOrBlank() && targetOn < todayIso())
 }
 
 /** Maintenance/repair history, newest first. There is no inferred service interval here. */

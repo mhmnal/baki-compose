@@ -32,7 +32,7 @@ fun shiftStartMs(sh: Shift, tz: TimeZone = TimeZone.currentSystemDefault()): Lon
 /** Wall-clock end: worked hours plus saved break time. */
 fun shiftEndMs(sh: Shift, tz: TimeZone = TimeZone.currentSystemDefault()): Long =
     shiftStartMs(sh, tz) +
-        (sh.hours * 3_600_000.0).toLong() +
+        (sh.hours.coerceAtLeast(0.0) * 3_600_000.0).roundToLong() +
         (sh.breakMinutes.coerceAtLeast(0) * 60_000L)
 
 /**
@@ -138,13 +138,23 @@ fun recomputeCover(store: Store, now: String = nowIso()): Pair<Store, Boolean> {
     }
 
     val byId = store.entries.associateBy { it.id }.toMutableMap()
+    val removedFeeIds = mutableSetOf<String>()
+    val restoredFeeIds = mutableSetOf<String>()
     for (sh in shifts) {
         val id = "fee-${sh.id}"
         val current = byId[id]
         val want = sh.grabFee ?: 0L
         if (want <= 0) {
-            if (current != null) { byId.remove(id); changed = true }
+            if (current != null) {
+                byId.remove(id)
+                removedFeeIds += id
+                changed = true
+            }
             continue
+        }
+        if (id in store.tomb.ids) {
+            restoredFeeIds += id
+            changed = true
         }
         val needsUpdate = current == null || current.amount != want || current.date != sh.date
         if (needsUpdate) {
@@ -158,9 +168,11 @@ fun recomputeCover(store: Store, now: String = nowIso()): Pair<Store, Boolean> {
     }
 
     if (!changed) return store to false
+    val nextTombIds = (store.tomb.ids.filterNot { it in restoredFeeIds } + removedFeeIds).distinct()
     val updated = store.copy(
         shifts = shifts,
         entries = byId.values.toList(),
+        tomb = store.tomb.copy(ids = nextTombIds),
         updatedAt = now,
     )
     return updated to true
@@ -227,5 +239,7 @@ fun resolveCoverAnchorMs(
 
 /** "00:00" / "14:30" local clock for a moment. */
 @OptIn(kotlin.time.ExperimentalTime::class)
-fun clockOf(ms: Long, tz: TimeZone = TimeZone.currentSystemDefault()): String =
-    startClock(ms)
+fun clockOf(ms: Long, tz: TimeZone = TimeZone.currentSystemDefault()): String {
+    val ldt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(tz)
+    return "%02d:%02d".format(ldt.hour, ldt.minute)
+}

@@ -17,7 +17,7 @@ object StatementParse {
     )
 
     private fun num(raw: String): Double? =
-        raw.replace(",", "").replace("RM", "").trim().toDoubleOrNull()
+        raw.replace(",", "").replace("RM", "", ignoreCase = true).replace(" ", "").trim().toDoubleOrNull()
 
     /** "26 Oktober, 2026 - 1 November, 2026" → "2026-10-26". */
     fun weekStart(text: String): String? {
@@ -26,15 +26,37 @@ object StatementParse {
         ).find(text) ?: return null
         val (day, month, year) = m.destructured
         val mo = MONTHS[month.lowercase()] ?: return null
-        return "%04d-%02d-%02d".format(year.toInt(), mo, day.toInt())
+        val iso = "%04d-%02d-%02d".format(year.toInt(), mo, day.toInt())
+        return iso.takeIf(::isValidIsoDate)
     }
 
-    /** The first money amount on a line whose label matches one of [labels]. */
-    private fun amountAfter(lines: List<String>, vararg labels: String): Double? {
+    private val MONEY_RE = Regex("""-\s*(?:RM\s*)?\d[\d,]*\.\d{2}|\d[\d,]*\.\d{2}""", RegexOption.IGNORE_CASE)
+
+    /** Limit summary label scanning to lines before per-incentive/detail tables. */
+    private fun summaryLines(lines: List<String>): List<String> {
+        val cut = lines.indexOfFirst { line ->
+            val lower = line.lowercase()
+            lower == "insentif" ||
+                lower == "incentives" ||
+                lower.startsWith("tidak layak") ||
+                lower.startsWith("ineligible") ||
+                lower.contains("id insentif") ||
+                lower.contains("incentive id")
+        }
+        return if (cut > 0) lines.take(cut) else lines
+    }
+
+    /** The last money amount on the first matching line whose label matches one of [labels]. */
+    private fun amountAfter(lines: List<String>, wordBoundary: Boolean = false, vararg labels: String): Double? {
+        val matchers = labels.map { lbl ->
+            if (wordBoundary) Regex("""\b${Regex.escape(lbl)}\b""", RegexOption.IGNORE_CASE) else null
+        }
         for (line in lines) {
             val lower = line.lowercase()
-            if (labels.any { lower.contains(it.lowercase()) }) {
-                val amount = Regex("""-?\d[\d,]*\.\d{2}""").findAll(line).lastOrNull()?.value ?: continue
+            val hit = if (wordBoundary) matchers.any { it!!.containsMatchIn(line) }
+            else labels.any { lower.contains(it.lowercase()) }
+            if (hit) {
+                val amount = MONEY_RE.findAll(line).lastOrNull()?.value ?: continue
                 return num(amount)
             }
         }
@@ -48,13 +70,17 @@ object StatementParse {
     fun parse(text: String): Statement? {
         val normalised = text.replace('\u00A0', ' ')
         val lines = normalised.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val summary = summaryLines(lines)
         val start = weekStart(normalised) ?: return null
 
-        val income = amountAfter(lines, "Jumlah Pendapatan", "Total Income")
-        val weekly = amountAfter(lines, "Jumlah Mingguan", "Weekly Total")
+        val income = amountAfter(summary, false, "Jumlah Pendapatan", "Total Income")
+            ?: amountAfter(lines, false, "Jumlah Pendapatan", "Total Income")
+        val weekly = amountAfter(summary, false, "Jumlah Mingguan", "Weekly Total")
+            ?: amountAfter(lines, false, "Jumlah Mingguan", "Weekly Total")
         if (income == null && weekly == null) return null
 
-        val deductions = amountAfter(lines, "Jumlah Penolakan", "Total Deductions")
+        val deductions = amountAfter(summary, false, "Jumlah Penolakan", "Total Deductions")
+            ?: amountAfter(lines, false, "Jumlah Penolakan", "Total Deductions")
         // two labels for the same daily charge: the newer "Grab Daily E-hailing Insurance-<date>" and
         // the older "ZTM GRAB DAILY INSURANCE DEDUCT"
         val insurance = Regex(
@@ -62,7 +88,7 @@ object StatementParse {
             RegexOption.IGNORE_CASE,
         ).findAll(normalised).count()
 
-        fun amount(vararg labels: String) = amountAfter(lines, *labels) ?: 0.0
+        fun amount(vararg labels: String) = amountAfter(summary, false, *labels) ?: 0.0
 
         return Statement(
             weekStart = start,
@@ -75,8 +101,8 @@ object StatementParse {
             pickupFares = amount("Tambang pengambilan", "Pickup Fares", "Pickup fares"),
             tripFares = amount("Tambang perjalanan", "Trip Fares", "Trip fares"),
             otherIncome = amount("Pendapatan lain", "Other Income", "Other income"),
-            incentives = amount("Insentif", "Incentives"),
-            tips = amount("Tip", "Tips"),
+            incentives = amountAfter(summary, true, "Insentif", "Incentives") ?: 0.0,
+            tips = amountAfter(summary, true, "Tip", "Tips") ?: 0.0,
             insuranceCount = insurance,
             // the statement must balance: gross income plus (negative) deductions equals the weekly payout
             consistent = weekly != null && deductions != null &&

@@ -186,7 +186,8 @@ fun RollingMoneyText(
 ) {
     val reduced = LocalReducedMotion.current
     val sign = if (cents < 0L) "−" else ""
-    val text = sign + prefix + rm(kotlin.math.abs(cents))
+    val magText = if (cents == Long.MIN_VALUE) "92,233,720,368,547,758.08" else rm(kotlin.math.abs(cents))
+    val text = sign + prefix + magText
     if (reduced) {
         Text(text, color = color, style = style.copy(fontFeatureSettings = "tnum"), maxLines = 1, modifier = modifier)
         return
@@ -228,24 +229,30 @@ fun EasedMoney(
     prefix: String = "RM ",
 ) {
     val reducedMotion = LocalReducedMotion.current
-    val shown = remember { Animatable(cents.toFloat()) }
-    var initialized by remember { mutableStateOf(false) }
+    var fromCents by remember { mutableStateOf(cents) }
+    var toCents by remember { mutableStateOf(cents) }
+    val progress = remember { Animatable(1f) }
     val motion = MaterialTheme.motionScheme
     LaunchedEffect(cents, reducedMotion) {
-        if (!initialized) {
-            initialized = true
-            shown.snapTo(cents.toFloat())
-        } else if (reducedMotion) {
-            shown.snapTo(cents.toFloat())
+        if (cents == toCents && progress.value == 1f) return@LaunchedEffect
+        val cur = fromCents + ((toCents - fromCents).toDouble() * progress.value.toDouble()).roundToLong()
+        fromCents = cur
+        toCents = cents
+        if (reducedMotion) {
+            fromCents = cents
+            progress.snapTo(1f)
         } else {
-            shown.animateTo(
-                targetValue = cents.toFloat(),
+            progress.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
                 animationSpec = motion.defaultSpatialSpec(),
             )
         }
     }
+    val displayCents = if (progress.value >= 1f) toCents
+    else fromCents + ((toCents - fromCents).toDouble() * progress.value.toDouble()).roundToLong()
     Text(
-        prefix + rm(shown.value.roundToLong()),
+        prefix + rm(displayCents),
         color = color,
         style = style,
         maxLines = 1,

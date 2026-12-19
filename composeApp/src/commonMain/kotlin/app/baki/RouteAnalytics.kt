@@ -24,6 +24,7 @@ fun parseInlineRinggitToCents(raw: String): Long? {
     val fracStr = if (parts.size == 2) parts[1] else ""
     if (!fracStr.all { it.isDigit() } || fracStr.length > 2) return null
     val whole = wholeStr.toLongOrNull() ?: return null
+    if (whole > 5_000L) return null
     val frac = when (fracStr.length) {
         0 -> 0L
         1 -> fracStr.toLong() * 10L

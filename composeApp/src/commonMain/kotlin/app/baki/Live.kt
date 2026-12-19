@@ -99,6 +99,7 @@ data class WidgetSummary(
     val nextObligationCents: Long = 0L,
     val nextObligationDue: String = "",
     val dailyNetTargetCents: Long = 0L,
+    val overheadPerHour: Double? = null,
 )
 
 /**
@@ -156,6 +157,7 @@ fun buildWidgetSummary(store: Store, today: String = todayIso()): WidgetSummary 
         nextObligationCents = nextObl?.amountCents ?: 0L,
         nextObligationDue = nextObl?.dueIso?.takeLast(5) ?: "",
         dailyNetTargetCents = effectiveDailyNetTargetCents(store, today),
+        overheadPerHour = overheadPerHour(store, month),
     )
 }
 
@@ -216,11 +218,19 @@ fun liveMetricsFromSummary(summary: WidgetSummary?, live: LiveShift, now: Long =
     }
     val rates = costRates(summary.profit)
     val running = km * (rates.fuel + rates.wear)
-    val coverWindows = if (summary.paidUntilMs != null && live.start < summary.paidUntilMs) {
-        if (now > summary.paidUntilMs) 1 else 0
-    } else 1
+    val coverWindows = run {
+        val prior = summary.paidUntilMs
+        var paidUntil = if (prior == null || live.start >= prior) live.start + DAY_MS else prior
+        var count = if (prior == null || live.start >= prior) 1 else 0
+        while (paidUntil < now) {
+            count++
+            paidUntil += DAY_MS
+        }
+        count
+    }
     val cover = (coverWindows * kotlin.math.round(summary.profit.grabInsurance * 100.0).toLong()) / 100.0
-    val overheadPerHr = if (summary.monthHours > 0.0) monthlyOverhead(summary.profit) / summary.monthHours else 0.0
+    val overheadPerHr = summary.overheadPerHour
+        ?: if (summary.monthHours > 0.0) monthlyOverhead(summary.profit) / summary.monthHours else 0.0
     val costs = running + cover + overheadPerHr * workedHours
     val costsCents = (costs * 100.0).roundToLong()
     val netCents = earnedCents - costsCents

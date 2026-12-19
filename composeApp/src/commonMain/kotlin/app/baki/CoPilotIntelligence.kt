@@ -288,23 +288,29 @@ fun computeFatigueCurve(
         val costPerHr = if (sh.hours > 0.05) (m.gross - m.net) / sh.hours else 0.0
         val shiftGrossByBand = LongArray(3)
         var matched = 0
+        val h0 = sh.hours.coerceAtMost(2.0)
+        val h1 = (sh.hours - 2.0).coerceIn(0.0, 2.0)
+        val h2 = (sh.hours - 4.0).coerceAtLeast(0.0)
+        val hs = doubleArrayOf(h0, h1, h2)
+        val maxActiveBand = when {
+            hs[2] > 0.1 -> 2
+            hs[1] > 0.1 -> 1
+            else -> 0
+        }
         for (p in livePayouts) {
             val offsetHrs = (p.at - startMs) / 3_600_000.0
             if (offsetHrs < -0.25 || offsetHrs > sh.hours + 2.0) continue
-            val b = when {
+            val rawBand = when {
                 offsetHrs < 2.0 -> 0
                 offsetHrs < 4.0 -> 1
                 else -> 2
             }
+            val b = rawBand.coerceAtMost(maxActiveBand)
             shiftGrossByBand[b] += p.c
             matched++
         }
         if (matched < 2) continue
         sampleShifts++
-        val h0 = sh.hours.coerceAtMost(2.0)
-        val h1 = (sh.hours - 2.0).coerceIn(0.0, 2.0)
-        val h2 = (sh.hours - 4.0).coerceAtLeast(0.0)
-        val hs = doubleArrayOf(h0, h1, h2)
         for (b in 0..2) {
             if (hs[b] > 0.1) {
                 bandHours[b] += hs[b]
@@ -414,7 +420,8 @@ fun computeVehicleRunway(store: Store, today: String = todayIso()): VehicleRunwa
         store.entries.filter { it.odo != null && it.odo > 0 }.forEach { add(it.date to it.odo!!) }
         store.odometerReadings.filter { it.km > 0 }.forEach { add(it.date to it.km) }
         store.shifts.filter { (it.odoEnd ?: 0.0) > 0.0 }.forEach { add(it.date to it.odoEnd!!.toInt()) }
-    }.filter { it.first >= cutoff60 && it.first <= today }.sortedBy { it.first }
+    }.filter { it.first >= cutoff60 && it.first <= today }
+        .sortedWith(compareBy<Pair<String, Int>> { it.first }.thenBy { it.second })
 
     val odoKmPerDay = if (odoPoints.size >= 2) {
         val spanDays = runCatching {
@@ -436,32 +443,53 @@ fun computeVehicleRunway(store: Store, today: String = todayIso()): VehicleRunwa
     val trailingKmPerDay = (paceRaw ?: 100.0).coerceIn(20.0, 350.0)
     val isEstimated = paceRaw == null
 
-    // 2. All-time vs rolling 5-fill km/L from odometer-tagged fuel entries
+    // 2. All-time vs rolling 5-fill km/L from odometer-tagged fuel entries (including intermediate unanchored fills)
     val allTime = measuredEconomy(store)?.kml
     val price = store.settings.profit.fuelPrice.coerceAtLeast(0.5)
     val fuelWithOdo = store.entries
-        .filter { isFuelCat(it.cat) && (it.odo ?: 0) > 0 && it.amount > 0L }
-        .sortedWith(compareBy<Entry> { it.odo!! }.thenBy { it.date })
+        .filter { it.type != "income" && isFuelCat(it.cat) && (it.odo ?: 0) > 0 && it.amount > 0L }
+        .sortedWith(compareBy<Entry> { it.date }.thenBy { it.odo!! }.thenBy { it.loggedAt.ifBlank { it.updated } })
     val rolling5 = if (fuelWithOdo.size >= 3) {
         val window = fuelWithOdo.takeLast(6) // 5 intervals = 6 anchor fills (or fewer if 3..5 exist)
-        val deltaKm = window.last().odo!! - window.first().odo!!
-        val litres = window.drop(1).sumOf { (it.amount / 100.0) / price }
+        val firstAnchor = window.first()
+        val lastAnchor = window.last()
+        val deltaKm = lastAnchor.odo!! - firstAnchor.odo!!
+        val firstStamp = firstAnchor.loggedAt.ifBlank { firstAnchor.updated }
+        val lastStamp = lastAnchor.loggedAt.ifBlank { lastAnchor.updated }
+        val fillsInWindow = store.entries.filter { e ->
+            if (e.type == "income" || !isFuelCat(e.cat) || e.amount <= 0L || e.id == firstAnchor.id) return@filter false
+            if (e.id == lastAnchor.id) return@filter true
+            if (e.date < firstAnchor.date || e.date > lastAnchor.date) return@filter false
+            val stamp = e.loggedAt.ifBlank { e.updated }
+            val afterStart = e.date > firstAnchor.date || (firstStamp.isNotEmpty() && stamp.isNotEmpty() && stamp >= firstStamp)
+            val beforeEnd = e.date < lastAnchor.date || lastStamp.isEmpty() || stamp.isEmpty() || stamp <= lastStamp
+            afterStart && beforeEnd
+        }
+        val litres = fillsInWindow.sumOf { (it.amount / 100.0) / price }
         if (deltaKm >= 50 && litres > 2.0) deltaKm / litres else null
     } else null
     val kmlDrift = if (allTime != null && rolling5 != null && allTime > 1.0) {
         (((rolling5 - allTime) / allTime) * 100.0).roundToInt()
     } else null
 
-    // 3. Actual maintenance/wear spend per covered km vs Profit.wearPerKm
-    val allOdoSorted = buildList {
-        store.entries.filter { (it.odo ?: 0) > 0 }.forEach { add(it.odo!!) }
-        store.odometerReadings.filter { it.km > 0 }.forEach { add(it.km) }
-        store.shifts.filter { (it.odoEnd ?: 0.0) > 0.0 }.forEach { add(it.odoEnd!!.toInt()) }
-    }.sorted()
-    val coveredKm = if (allOdoSorted.size >= 2) (allOdoSorted.last() - allOdoSorted.first()).toDouble() else 0.0
-    val wearSpendRm = store.entries
-        .filter { it.type == "expense" && it.cat in setOf("maintenance", "service", "repair", "tyre", "tyres") }
-        .sumOf { it.amount } / 100.0
+    // 3. Actual maintenance/wear spend per covered km vs Profit.wearPerKm (bracketed to odo span)
+    val allOdoDated = buildList {
+        store.entries.filter { (it.odo ?: 0) > 0 }.forEach { add(it.date to it.odo!!) }
+        store.odometerReadings.filter { it.km > 0 }.forEach { add(it.date to it.km) }
+        store.shifts.filter { (it.odoEnd ?: 0.0) > 0.0 }.forEach { add(it.date to it.odoEnd!!.toInt()) }
+    }.sortedWith(compareBy<Pair<String, Int>> { it.first }.thenBy { it.second })
+    val firstOdoDate = allOdoDated.firstOrNull()?.first
+    val lastOdoDate = allOdoDated.lastOrNull()?.first
+    val coveredKm = if (allOdoDated.size >= 2) (allOdoDated.last().second - allOdoDated.first().second).toDouble() else 0.0
+    val wearSpendRm = if (firstOdoDate != null && lastOdoDate != null) {
+        store.entries
+            .filter {
+                it.type == "expense" &&
+                    it.cat in setOf("maintenance", "service", "repair", "tyre", "tyres") &&
+                    it.date >= firstOdoDate && it.date <= lastOdoDate
+            }
+            .sumOf { it.amount } / 100.0
+    } else 0.0
     val actualWear = if (coveredKm >= 500.0 && wearSpendRm > 0.0) wearSpendRm / coveredKm else null
     val cfgWear = store.settings.profit.wearPerKm.coerceAtLeast(0.01)
     val wearDrift = actualWear?.let { (((it - cfgWear) / cfgWear) * 100.0).roundToInt() }
@@ -490,10 +518,10 @@ fun computeStatementTrends(store: Store): StatementTrendReport? {
     if (sorted.isEmpty()) return null
 
     val rows = sorted.map { st ->
-        val gsfPct = if (st.netGsfRate > 0.0) {
-            if (st.netGsfRate <= 1.0) st.netGsfRate * 100.0 else st.netGsfRate
-        } else {
-            (abs(st.deductions) / st.income) * 100.0
+        val gsfPct = when {
+            st.netGsfRate > 0.0 -> if (st.netGsfRate <= 1.0) st.netGsfRate * 100.0 else st.netGsfRate
+            st.netGsf > 0.0 -> (st.netGsf / st.income) * 100.0
+            else -> 0.0
         }
         val promoRm = (st.incentives + st.deliveryIncentive + st.tips).coerceAtLeast(0.0)
         val promoPct = (promoRm / st.income * 100.0).coerceIn(0.0, 100.0)
@@ -501,9 +529,14 @@ fun computeStatementTrends(store: Store): StatementTrendReport? {
         val weekEnd = addDays(st.weekStart, 6)
         val weekShifts = store.shifts.filter { it.date >= st.weekStart && it.date <= weekEnd }
         val weekHours = weekShifts.sumOf { it.hours }
+        // Subtract explicit Shift.incentive from statement incentives (standing invariant: avoid double counting).
+        val shiftIncentivesRm = weekShifts.sumOf { it.incentive } / 100.0
+        val unloggedPromoRm = (st.incentives - shiftIncentivesRm).coerceAtLeast(0.0) +
+            st.deliveryIncentive.coerceAtLeast(0.0) +
+            st.tips.coerceAtLeast(0.0)
         val allInHr = if (weekHours >= 1.0) {
             val opNet = weekShifts.sumOf { operatingMetrics(store, it).net }
-            (opNet + promoRm) / weekHours
+            (opNet + unloggedPromoRm) / weekHours
         } else null
 
         StatementWeekTrend(

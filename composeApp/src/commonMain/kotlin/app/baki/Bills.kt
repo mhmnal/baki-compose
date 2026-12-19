@@ -75,7 +75,7 @@ object Bills {
         val linked = store.billPayments.filter { it.active }.map { it.entryId }.toSet()
         val month = if (bill.cadence == "annual") period.take(4) else period.take(7)
         return store.entries
-            .filter { it.type != "income" && it.id !in linked }
+            .filter { it.type != "income" && !isDerivedCategory(it.cat) && it.id !in linked }
             .filter { it.date.startsWith(month) }
             .filter { it.amount == bill.amount || it.cat == bill.category }
             .sortedByDescending { it.date }

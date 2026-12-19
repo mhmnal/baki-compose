@@ -45,9 +45,20 @@ data class CashFlowDay(
 fun cashFlowDay(store: Store, iso: String): CashFlowDay {
     val entries = store.entries.filter { it.date == iso }
     val shifts = store.shifts.filter { it.date == iso }
+    val dayOfMonth = iso.takeLast(2).trimStart('0').toIntOrNull()
+    val monthNum = iso.substring(5, 7).toIntOrNull()
+    val yearNum = iso.take(4).toIntOrNull()
+    val maxDayInMonth = if (yearNum != null && monthNum != null) {
+        when (monthNum) {
+            1, 3, 5, 7, 8, 10, 12 -> 31
+            4, 6, 9, 11 -> 30
+            2 -> if ((yearNum % 4 == 0 && yearNum % 100 != 0) || yearNum % 400 == 0) 29 else 28
+            else -> 31
+        }
+    } else 31
     val bills = store.bills.filter { bill ->
-        bill.active && bill.dueDay == iso.takeLast(2).trimStart('0').toIntOrNull() &&
-            (bill.cadence == "monthly" || bill.anchorMonth == iso.substring(5, 7).toIntOrNull())
+        bill.active && bill.dueDay?.coerceIn(1, maxDayInMonth) == dayOfMonth &&
+            (bill.cadence == "monthly" || bill.anchorMonth == monthNum)
     }
     val payoutCents = store.shifts.sumOf { shift ->
         shift.payouts.filter { p ->

@@ -23,6 +23,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.min
@@ -81,11 +84,15 @@ fun odometerWear(store: Store): OdometerWear {
         val at = shiftStartMs(noon.copy(date = baseOn))
         if (at > 0L) anchors += Anchor(at, baseOn, base.toDouble())
     }
+    val tz = TimeZone.currentSystemDefault()
     for (e in store.entries) {
         val km = e.odo ?: continue
         if (!isFuelCat(e.cat) || km <= 0) continue
-        val loggedClock = e.loggedAt.takeIf { it.length >= 16 && it.startsWith(e.date) }?.substring(11, 16)
-        val at = shiftStartMs(noon.copy(date = e.date, start = loggedClock ?: "12:00"))
+        val loggedClock = runCatching {
+            val local = Instant.parse(e.loggedAt).toLocalDateTime(tz)
+            if (local.date.toString() == e.date) "%02d:%02d".format(local.hour, local.minute) else null
+        }.getOrNull()
+        val at = shiftStartMs(noon.copy(date = e.date, start = loggedClock ?: "12:00"), tz)
         if (at > 0L) anchors += Anchor(at, e.date, km.toDouble())
     }
     val ordered = anchors
@@ -300,7 +307,7 @@ fun ManualOdometerDialog(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(
-                enabled = (km.toIntOrNull() ?: 0) > 0 && date.length == 10,
+                enabled = (km.toIntOrNull() ?: 0) > 0 && isValidIsoDate(date),
                 onClick = { onSave(date, km.toIntOrNull() ?: 0) },
             ) { Text("Save reading", color = scheme.primary) }
         },
