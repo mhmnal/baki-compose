@@ -1,5 +1,26 @@
 # Baki — current status
 
+## Release — 0.142.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.142.0** |
+| versionCode | **368** |
+| APK | `dist/baki-compose-0.142.0.apk` · R8 · **8624164 bytes** |
+| SHA-256 | `44d15e98040a22517dda839b63492617f9904c7d06884867b5e8eb5ff0f9ab38` |
+| Tests | **329 tests, 0 failures** |
+| Phone | **0.142.0 R8 installed on Nothing Phone 3a** |
+| Desktop | **0.142.0 installed** |
+| Handoff | `feat/0.142-bug-sweep-fixes` |
+
+### Changed
+
+- fix(core): Wave 1 critical data-loss, crash, mutex, and +Fare Option A fixes
+- fix(domain): Wave 2 money math, statement parsing, cover, and date bugs
+- fix(sync): Wave 3 server integrity, merge precedence, pairing, and outbox fixes
+- fix(ui): Wave 4 phone interaction, state reset, read-only guards, and Bills header alignment
+- fix(platform): Wave 5 Android widgets/services, crypto, export, audit, and desktop fixes
+
 ## Release — 0.141.0 (2026-12-18)
 
 | | |
