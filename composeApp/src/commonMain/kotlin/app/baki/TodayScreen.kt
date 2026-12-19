@@ -115,6 +115,7 @@ fun TodayScreen(
     onQuickAdd: (String, Long) -> Unit,
     onEditEntry: (Entry) -> Unit,
     onDeleteEntry: (Entry) -> Unit,
+    onEditShift: (Shift) -> Unit = {},
     onPreset: (String) -> Unit,
     onSeeAll: () -> Unit,
     onAdd: () -> Unit,
@@ -557,6 +558,7 @@ fun TodayScreen(
                 reduceMotion = LocalReducedMotion.current,
                 onEditEntry = onEditEntry,
                 onDeleteEntry = onDeleteEntry,
+                onEditShift = onEditShift,
             )
         }
         if (shifts.isEmpty() && entries.isEmpty()) item {
@@ -783,6 +785,7 @@ private fun DayReceipt(
     reduceMotion: Boolean,
     onEditEntry: (Entry) -> Unit,
     onDeleteEntry: (Entry) -> Unit,
+    onEditShift: (Shift) -> Unit = {},
 ) {
     // Render settled on initial composition to avoid a cold-start frame burst under the backdrop.
     val linesIn = true
@@ -794,19 +797,21 @@ private fun DayReceipt(
             trailingHeaderText = "RM ${rm(netCents)}",
         ) {
         shifts.forEachIndexed { index, sh ->
-            val m = shiftMetrics(sh, cfg, overheadPerHour(store, sh.date.take(7)))
-            StaggeredReceiptRow(index, reduceMotion, linesIn) {
-                RowCardIcon(
-                    icon = BakiIcons.Car,
-                    title = "Shift ${sh.start.ifEmpty { sh.date }}",
-                    sub = "${"%.1f".format(sh.hours)}h · ${"%.0f".format(m.km)} km",
-                    amount = "RM ${rm(m.net)}",
-                    tint = bakiSuccessColor(),
-                    receipt = true,
-                    shape = m3eGroupShape(index, shifts.size + entries.size),
-                    onEdit = { onEditEntry(Entry(sh.id, sh.date, "shift", "shift", 0)) },
-                    compact = compactRows,
-                )
+            key(sh.id) {
+                val m = shiftMetrics(sh, cfg, overheadPerHour(store, sh.date.take(7)))
+                StaggeredReceiptRow(index, reduceMotion, linesIn) {
+                    RowCardIcon(
+                        icon = BakiIcons.Car,
+                        title = "Shift ${sh.start.ifEmpty { sh.date }}",
+                        sub = "${"%.1f".format(sh.hours)}h · ${"%.0f".format(m.km)} km",
+                        amount = "RM ${rm(m.net)}",
+                        tint = bakiSuccessColor(),
+                        receipt = true,
+                        shape = m3eGroupShape(index, shifts.size + entries.size),
+                        onEdit = { onEditShift(sh) },
+                        compact = compactRows,
+                    )
+                }
             }
         }
         entries.forEachIndexed { index, e ->

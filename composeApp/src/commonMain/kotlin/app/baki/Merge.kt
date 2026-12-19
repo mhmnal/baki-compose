@@ -127,6 +127,16 @@ fun mergeStores(
                 } else {
                     a.settings.coverAnchorMs ?: b.settings.coverAnchorMs
                 },
+                dailyNetTargetCents = if (remoteIsNewer) {
+                    b.settings.dailyNetTargetCents ?: a.settings.dailyNetTargetCents
+                } else {
+                    a.settings.dailyNetTargetCents ?: b.settings.dailyNetTargetCents
+                },
+                vehicleTrackers = if (remoteIsNewer) {
+                    b.settings.vehicleTrackers.ifEmpty { a.settings.vehicleTrackers }
+                } else {
+                    a.settings.vehicleTrackers.ifEmpty { b.settings.vehicleTrackers }
+                },
             )
         },
         // bills merge by id (newest wins); a payment is unique per bill+period

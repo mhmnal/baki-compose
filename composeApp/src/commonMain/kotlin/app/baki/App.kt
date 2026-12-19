@@ -596,6 +596,7 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onEditEntry = { editingEntry = it; entryType = it.type; adding = 2 },
                     onDeleteEntry = { entry -> deleteEntryWithUndo(entry) },
+                    onEditShift = { sh -> editingShift = sh; adding = 3 },
                     onPreset = { catId ->
                         if (catId == "fuel") {
                             QuickCaptureRequest.open(

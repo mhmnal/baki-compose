@@ -29,18 +29,19 @@ class WidgetActions : BroadcastReceiver() {
         AppCtx.ctx = ctx.applicationContext
         LocalStore.attach(ctx.filesDir)
 
-        val live = loadLive() ?: return
         val now = nowMillis()
-        val next = if (isPaused(live)) {
-            live.copy(
-                pauses = live.pauses.mapIndexed { i, p ->
-                    if (i == live.pauses.lastIndex && p.to == null) p.copy(to = now) else p
-                },
-            )
-        } else {
-            live.copy(pauses = live.pauses + LivePause(from = now))
-        }
-        saveLive(next)
+        val next = updateLive { cur ->
+            if (cur == null) return@updateLive null
+            if (isPaused(cur)) {
+                cur.copy(
+                    pauses = cur.pauses.mapIndexed { i, p ->
+                        if (i == cur.pauses.lastIndex && p.to == null) p.copy(to = now) else p
+                    },
+                )
+            } else {
+                cur.copy(pauses = cur.pauses + LivePause(from = now))
+            }
+        } ?: return
         ActiveRepoHolder.current?.refreshLiveFromDisk()
         PlatformEffects.haptic(Haptic.Tick)
         // the notification and all widgets must agree with the new state
@@ -57,18 +58,15 @@ class WidgetActions : BroadcastReceiver() {
 
         val raw = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_PAYOUT_AMOUNT)?.toString().orEmpty()
         val cents = parseInlineRinggitToCents(raw)
-        val live = loadLive() ?: return
         if (cents != null) {
-            val next = live.copy(payouts = live.payouts + Payout(cents, nowMillis()))
-            saveLive(next)
+            val next = updateLive { cur ->
+                cur?.copy(payouts = cur.payouts + Payout(cents, nowMillis()))
+            } ?: return
             ActiveRepoHolder.current?.refreshLiveFromDisk()
             PlatformEffects.haptic(Haptic.Confirm)
             PlatformEffects.liveChanged(next.start, liveTotalCents(next))
-            BakiLiveWidget.refresh(ctx)
-            BakiWidget.refresh(ctx)
-            BakiPebbleWidget.refresh(ctx)
-            BakiPulseWidget.refresh(ctx)
         } else {
+            val live = loadLive() ?: return
             // Re-post current notification so Android clears the RemoteInput spinner cleanly.
             PlatformEffects.liveChanged(live.start, liveTotalCents(live))
         }

@@ -53,6 +53,29 @@ fun saveLive(l: LiveShift?) {
         LocalStore.writeText(LIVE_FILE, BakiJson.encodeToString(LiveShift.serializer(), l))
 }
 
+/**
+ * Atomic read-modify-write for `live.json` under the per-filename lock so GPS km writes,
+ * notification/widget pauses, and payouts never overwrite each other with stale snapshots.
+ */
+fun updateLive(transform: (LiveShift?) -> LiveShift?): LiveShift? {
+    var result: LiveShift? = null
+    runCatching {
+        LocalStore.updateText(LIVE_FILE) { raw ->
+            val current = raw?.takeIf { it.isNotBlank() }?.let {
+                runCatching { BakiJson.decodeFromString<LiveShift>(it) }.getOrNull()
+            }
+            val next = transform(current)
+            result = next
+            when {
+                next == current -> null
+                next == null -> ""
+                else -> BakiJson.encodeToString(LiveShift.serializer(), next)
+            }
+        }
+    }
+    return result
+}
+
 private const val WIDGET_SUMMARY_FILE = "widget-summary.json"
 
 /**

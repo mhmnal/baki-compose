@@ -279,7 +279,10 @@ object DistanceTracker {
         if (farEnough && now - lastPersistMs >= 3_000) {
             lastPersistMs = now
             lastPersistedKm = km
-            saveLive(live.copy(km = km))
+            val expectedId = live.id
+            updateLive { cur ->
+                if (cur == null || cur.id != expectedId) cur else cur.copy(km = km)
+            }
         }
     }
 

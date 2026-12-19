@@ -4,16 +4,15 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.RemoteInput
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
-import androidx.core.app.RemoteInput as CompatRemoteInput
 import androidx.core.content.ContextCompat
 
 /**
@@ -29,6 +28,7 @@ class LiveShiftService : Service() {
         const val EXTRA_TOTAL = "total"
 
         fun update(ctx: Context, startMs: Long, totalCents: Long) {
+            if (!DistanceTracker.hasPermission(ctx)) return
             val i = Intent(ctx, LiveShiftService::class.java)
                 .putExtra(EXTRA_START, startMs)
                 .putExtra(EXTRA_TOTAL, totalCents)
@@ -68,8 +68,20 @@ class LiveShiftService : Service() {
         val start = intent?.getLongExtra(EXTRA_START, 0L) ?: stored?.start ?: 0L
         val total = intent?.getLongExtra(EXTRA_TOTAL, 0L) ?: stored?.let { liveTotalCents(it) } ?: 0L
         ensureChannel()
-        // a location-typed FGS needs the permission at this moment, or the start is refused
-        runCatching { startForeground(NOTIF_ID, build(start, total)) }
+        val notif = build(start, total)
+        // a location-typed FGS needs the permission at this moment, or Android throws SecurityException;
+        // if startForeground fails we must stopSelf() immediately or risk ForegroundServiceDidNotStartInTimeException.
+        val started = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        }.isSuccess
+        if (!started) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startRefresh()
         if (DistanceTracker.hasPermission(this)) {
             DistanceTracker.start(this)
@@ -97,15 +109,6 @@ class LiveShiftService : Service() {
                 },
             )
         }
-    }
-
-    private fun inlinePayoutPendingIntent(): PendingIntent {
-        val i = Intent(this, WidgetActions::class.java).apply {
-            action = WidgetActions.ACTION_ADD_PAYOUT
-        }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-        return PendingIntent.getBroadcast(this, WidgetActions.ACTION_ADD_PAYOUT.hashCode(), i, flags)
     }
 
     private fun togglePausePendingIntent(): PendingIntent {
@@ -189,31 +192,13 @@ class LiveShiftService : Service() {
                     .setContentIntent(open)
                     .setColor(getColor(android.R.color.system_accent1_400))
                     .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-                    .addAction(
-                        Notification.Action.Builder(null, "+ Fare", inlinePayoutPendingIntent())
-                            .addRemoteInput(
-                                RemoteInput.Builder(WidgetActions.KEY_PAYOUT_AMOUNT)
-                                    .setLabel("Fare RM (e.g. 18.50)")
-                                    .build(),
-                            )
-                            .setAllowGeneratedReplies(false)
-                            .build(),
-                    )
+                    .addAction(Notification.Action.Builder(null, "+ Fare", action("payout")).build())
                     .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", togglePausePendingIntent()).build())
                     .addAction(Notification.Action.Builder(null, "+ Expense", action("quick_add")).build())
                 b.build()
             }.getOrNull()
             if (promoted != null) return promoted
         }
-
-        val compatInlineFare = NotificationCompat.Action.Builder(0, "+ Fare", inlinePayoutPendingIntent())
-            .addRemoteInput(
-                CompatRemoteInput.Builder(WidgetActions.KEY_PAYOUT_AMOUNT)
-                    .setLabel("Fare RM (e.g. 18.50)")
-                    .build(),
-            )
-            .setAllowGeneratedReplies(false)
-            .build()
 
         val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_widget_play)
@@ -228,8 +213,8 @@ class LiveShiftService : Service() {
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
-            // Android renders at most 3 actions; tapping the notification opens the live card / wrap-up.
-            .addAction(compatInlineFare)
+            // Android renders at most 3 actions; tapping + Fare opens the payout sheet so it stays visible on Live Updates.
+            .addAction(0, "+ Fare", action("payout"))
             .addAction(0, if (paused) "Resume" else "Pause", togglePausePendingIntent())
             .addAction(0, "+ Expense", action("quick_add"))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

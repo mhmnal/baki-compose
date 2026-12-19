@@ -29,6 +29,8 @@ expect object LocalStore {
     /** Small side files (client config) that are never pushed to the server. */
     fun readText(name: String): String?
     fun writeText(name: String, text: String)
+    /** Atomic read-modify-write under the per-filename lock; returns the text left on disk. */
+    fun updateText(name: String, transform: (String?) -> String?): String?
 
     /** Move an unreadable file aside so it can be inspected instead of overwritten. */
     fun quarantine(name: String): String?
