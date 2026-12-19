@@ -565,14 +565,14 @@ private fun WeekPickerSheet(
 internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekCloseView, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var received by remember(initial.received) { mutableStateOf(centsDigits(initial.received)) }
+    var received by remember(weekStart) { mutableStateOf(centsDigits(initial.received)) }
     var saving by remember { mutableStateOf(false) }
     var breakdownOpen by remember { mutableStateOf(false) }
-    var bIncentives by remember(initial.statement) { mutableStateOf(initial.statement?.let { centsDigits((it.incentives * 100).roundToLong()) } ?: "") }
-    var bTips by remember(initial.statement) { mutableStateOf(initial.statement?.let { centsDigits((it.tips * 100).roundToLong()) } ?: "") }
-    var bNetGsf by remember(initial.statement) { mutableStateOf(initial.statement?.let { centsDigits((it.netGsf * 100).roundToLong()) } ?: "") }
-    var bRate by remember(initial.statement) { mutableStateOf(initial.statement?.let { if (it.netGsfRate > 0) "%.1f".format(it.netGsfRate) else "" } ?: "") }
-    var bDelivery by remember(initial.statement) { mutableStateOf(initial.statement?.let { centsDigits((it.deliveryIncentive * 100).roundToLong()) } ?: "") }
+    var bIncentives by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.incentives * 100).roundToLong()) } ?: "") }
+    var bTips by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.tips * 100).roundToLong()) } ?: "") }
+    var bNetGsf by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.netGsf * 100).roundToLong()) } ?: "") }
+    var bRate by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { if (it.netGsfRate > 0) "%.1f".format(it.netGsfRate) else "" } ?: "") }
+    var bDelivery by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.deliveryIncentive * 100).roundToLong()) } ?: "") }
     var allocateConfirm by remember { mutableStateOf(false) }
     var setAsideOpen by remember { mutableStateOf(false) }
     var setAsideText by remember { mutableStateOf(repo.store.settings.setAsidePercent.toString()) }
@@ -1021,8 +1021,9 @@ private fun MonthInkChart(store: Store, month: String, range: Int, onOpenDay: ((
     val runningTotal = runningPoints.lastOrNull() ?: 0L
     val active = shown.filter { it.active }
     val cfg = store.settings.profit
-    val hours = remember(store, month) {
-        store.shifts.filter { it.date.startsWith(month) }.sumOf { it.hours }
+    val hours = remember(store, month, range, shown) {
+        val shownDates = shown.mapTo(HashSet()) { it.iso }
+        store.shifts.filter { if (range == 7) it.date in shownDates else it.date.startsWith(month) }.sumOf { it.hours }
     }
     val targetPerDay = if (range == 7 && active.isNotEmpty()) cfg.targetRate * hours / active.size else 0.0
     val maxAbs = maxOf(1.0, shown.maxOfOrNull { abs(it.net) / 100.0 } ?: 1.0)

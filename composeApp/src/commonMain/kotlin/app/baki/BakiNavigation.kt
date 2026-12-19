@@ -257,31 +257,35 @@ private fun LiquidGlassNavBar(
             .clip(CircleShape)
             .then(dockGlassModifier)
             .border(1.dp, rimBrush, CircleShape)
-            .pointerInput(labels.size) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        if (barWidthPx > 0f && labels.isNotEmpty()) {
-                            val idx = ((offset.x / barWidthPx) * labels.size).toInt().coerceIn(0, labels.lastIndex)
-                            lastDragIdx = idx
-                            dragFraction = ((offset.x / barWidthPx) * labels.size - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
-                            if (idx != selected) onSelect(idx)
-                        }
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        if (barWidthPx > 0f && labels.isNotEmpty()) {
-                            val x = change.position.x.coerceIn(0f, barWidthPx)
-                            val idx = ((x / barWidthPx) * labels.size).toInt().coerceIn(0, labels.lastIndex)
-                            dragFraction = ((x / barWidthPx) * labels.size - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
-                            if (idx != lastDragIdx) {
+            .let { mod ->
+                val curSelected by androidx.compose.runtime.rememberUpdatedState(selected)
+                val curOnSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
+                mod.pointerInput(labels.size) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            if (barWidthPx > 0f && labels.isNotEmpty()) {
+                                val idx = ((offset.x / barWidthPx) * labels.size).toInt().coerceIn(0, labels.lastIndex)
                                 lastDragIdx = idx
-                                onSelect(idx)
+                                dragFraction = ((offset.x / barWidthPx) * labels.size - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
+                                if (idx != curSelected) curOnSelect(idx)
                             }
-                        }
-                    },
-                    onDragEnd = { dragFraction = null },
-                    onDragCancel = { dragFraction = null },
-                )
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            if (barWidthPx > 0f && labels.isNotEmpty()) {
+                                val x = change.position.x.coerceIn(0f, barWidthPx)
+                                val idx = ((x / barWidthPx) * labels.size).toInt().coerceIn(0, labels.lastIndex)
+                                dragFraction = ((x / barWidthPx) * labels.size - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
+                                if (idx != lastDragIdx) {
+                                    lastDragIdx = idx
+                                    curOnSelect(idx)
+                                }
+                            }
+                        },
+                        onDragEnd = { dragFraction = null },
+                        onDragCancel = { dragFraction = null },
+                    )
+                }
             },
     ) {
         // Sliding M3E spring-driven active pill (adopts tertiary green-tinted role like Pixel Widgets pill)

@@ -153,7 +153,7 @@ fun LiveCard(
     val total = liveTotalCents(live)
     val be = liveBreakEven(repo.store, live, now)
     val net = be.earned - be.costs
-    val netCents = (net * 100).toLong()
+    val netCents = (net * 100).roundToLong()
     val accent = if (onBreak) scheme.secondary else scheme.primary
 
     val cockpitBg = scheme.surfaceContainerHigh
@@ -488,7 +488,7 @@ fun LiveCard(
                             }
                         }
                     } else {
-                        val coverUntil = remember(repo.store, now) { coverPaidUntil(repo.store) }
+                        val coverUntil = remember(repo.store) { coverPaidUntil(repo.store) }
                         if (coverUntil != null) {
                             val coverRemMin = ((coverUntil - now) / 60_000L).toInt()
                             if (coverRemMin in 91..180) {

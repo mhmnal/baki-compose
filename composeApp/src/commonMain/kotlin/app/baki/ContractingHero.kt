@@ -73,7 +73,7 @@ internal fun M3eContractingHeroScaffold(
     val scope = rememberCoroutineScope()
     val maxCollapsePx = with(density) { 104.dp.toPx() }
     var collapsePx by remember(resetKey) { mutableStateOf(0f) }
-    val heroCollapsed by remember(maxCollapsePx, listState) {
+    val heroCollapsed by remember(maxCollapsePx, listState, resetKey) {
         derivedStateOf { collapsePx >= maxCollapsePx * 0.45f || listState.firstVisibleItemIndex > 0 }
     }
     val collapseFraction = if (maxCollapsePx > 0f) (collapsePx / maxCollapsePx).coerceIn(0f, 1f) else 0f
@@ -96,7 +96,7 @@ internal fun M3eContractingHeroScaffold(
             hasScrolledPastTop = false
         }
     }
-    val heroNestedScroll = remember(maxCollapsePx, listState) {
+    val heroNestedScroll = remember(maxCollapsePx, listState, resetKey) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y

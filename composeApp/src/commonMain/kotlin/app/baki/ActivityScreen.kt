@@ -193,9 +193,11 @@ internal fun ActivityScreen(
 
     LaunchedEffect(initialFilter, initialCat, initialAllTime) {
         filter = initialFilter
-        catFilter = initialCat ?: "all"
         allTime = initialAllTime
-        onConsumedPresets()
+        if (initialCat != null) {
+            catFilter = initialCat
+            onConsumedPresets()
+        }
     }
 
     val items = remember(store, month, allTime, filter, catFilter, query) {
@@ -507,6 +509,7 @@ internal fun ActivityScreen(
                         items = dayItems,
                         store = store,
                         reduceMotion = LocalReducedMotion.current,
+                        readOnly = repo.readOnly,
                         onEditShift = onEditShift,
                         onPayouts = onPayouts,
                         onDeleteShift = onDeleteShift,
@@ -539,6 +542,7 @@ private fun ActivityDayReceipt(
     items: List<ActivityItem>,
     store: Store,
     reduceMotion: Boolean,
+    readOnly: Boolean,
     onEditShift: (Shift) -> Unit,
     onPayouts: (Shift) -> Unit,
     onDeleteShift: (Shift) -> Unit,
@@ -569,7 +573,7 @@ private fun ActivityDayReceipt(
                         val truth = payoutTruth(sh)
                         val hrStr = m.netHr?.let { " · RM ${rm(it)}/hr" } ?: ""
                         key("s-${sh.id}") {
-                            ReceiptLine(index, reduceMotion, true, onDelete = { onDeleteShift(sh) }) { requestDelete ->
+                            ReceiptLine(index, reduceMotion, true, onDelete = if (readOnly) null else ({ onDeleteShift(sh) })) { requestDelete ->
                                 RowCard(
                                     title = "Shift ${sh.start.ifBlank { sh.date }}",
                                     sub = "${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h$hrStr",

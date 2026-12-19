@@ -79,6 +79,9 @@ fun PayoutsSheet(
     val scheme = MaterialTheme.colorScheme
     var editing by remember { mutableStateOf<Int?>(null) }
     var adding by remember { mutableStateOf(false) }
+    LaunchedEffect(payouts.size) {
+        if (editing != null && editing !in payouts.indices) editing = null
+    }
     val total = payouts.sumOf { it.c }
 
     BakiSheet(

@@ -147,25 +147,28 @@ fun RouteMap(
         }
 
         val boardFace = LocalBakiBoard.current.face
+        val curZoom by androidx.compose.runtime.rememberUpdatedState(zoomScale)
+        val curPan by androidx.compose.runtime.rememberUpdatedState(panOffset)
+        val curOnZoomPan by androidx.compose.runtime.rememberUpdatedState(onZoomPanChange)
         val interactionMod = if (interactive && onZoomPanChange != null) {
             Modifier
-                .pointerInput(zoomScale, panOffset) {
+                .pointerInput(interactive) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        val nextScale = (zoomScale * zoom).coerceIn(1f, 6f)
-                        val nextPan = if (nextScale <= 1.01f) Offset.Zero else panOffset + pan
-                        onZoomPanChange(nextScale, nextPan)
+                        val nextScale = (curZoom * zoom).coerceIn(1f, 6f)
+                        val nextPan = if (nextScale <= 1.01f) Offset.Zero else curPan + pan
+                        curOnZoomPan?.invoke(nextScale, nextPan)
                     }
                 }
-                .pointerInput(zoomScale, panOffset) {
+                .pointerInput(interactive) {
                     detectTapGestures(
                         onDoubleTap = {
                             PlatformEffects.haptic(Haptic.Tick)
-                            if (zoomScale > 1.3f) onZoomPanChange(1f, Offset.Zero)
-                            else onZoomPanChange(2.4f, Offset.Zero)
+                            if (curZoom > 1.3f) curOnZoomPan?.invoke(1f, Offset.Zero)
+                            else curOnZoomPan?.invoke(2.4f, Offset.Zero)
                         },
                     )
                 }
-                .pointerInput(zoomScale, panOffset) {
+                .pointerInput(interactive) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -173,9 +176,9 @@ fun RouteMap(
                                 val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                                 if (delta != 0f) {
                                     val factor = if (delta < 0f) 1.15f else 1f / 1.15f
-                                    val next = (zoomScale * factor).coerceIn(1f, 6f)
-                                    val nextPan = if (next <= 1.01f) Offset.Zero else panOffset
-                                    onZoomPanChange(next, nextPan)
+                                    val next = (curZoom * factor).coerceIn(1f, 6f)
+                                    val nextPan = if (next <= 1.01f) Offset.Zero else curPan
+                                    curOnZoomPan?.invoke(next, nextPan)
                                     event.changes.forEach { it.consume() }
                                 }
                             }

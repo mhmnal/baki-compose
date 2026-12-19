@@ -792,9 +792,14 @@ internal fun MoreScreen(
                 onDismiss = { dataHealthOpen = false },
             )
         }
-        SectionTitle("Bills")
-        Spacer(Modifier.height(Space.s))
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.m)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SectionTitle("Bills") }
+            if (repo.store.bills.isEmpty() && !repo.readOnly) {
+                TextButton(onClick = { addingBill = true }) { Text("Add", color = scheme.primary, style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+        Spacer(Modifier.height(Space.xs))
+        Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
             val current = Bills.monthPeriod(todayIso())
             val target = Bills.nextOpenMonth(repo.store, current)
             val committed = Bills.due(repo.store, current)
@@ -803,7 +808,8 @@ internal fun MoreScreen(
                 BlankLedger(
                     stamp = "No bills",
                     title = "No bills loaded yet",
-                    hint = "Bills sync from the server. Tap the status pill above to sync.",
+                    hint = if (repo.readOnly) "Bills sync from the server. Tap the status pill above to sync."
+                    else "Add a recurring bill or tap the status pill above to sync.",
                 )
             } else {
                 val committedTotal = Bills.committed(repo.store, current)
@@ -819,7 +825,9 @@ internal fun MoreScreen(
                         )
                     }
                     TextButton(onClick = { historyOpen = true }) { Text("History", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
-                    TextButton(onClick = { addingBill = true }) { Text("Add", color = scheme.primary, style = MaterialTheme.typography.labelLarge) }
+                    if (!repo.readOnly) {
+                        TextButton(onClick = { addingBill = true }) { Text("Add", color = scheme.primary, style = MaterialTheme.typography.labelLarge) }
+                    }
                 }
             }
             if (repo.store.bills.isNotEmpty()) {
@@ -1029,10 +1037,16 @@ internal fun MoreScreen(
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = {
-                            scope.launch { repo.unlinkBillPayment(bill.id, period) }
-                            unlinkTarget = null
-                        }) { Text("Unlink", color = scheme.error) }
+                        TextButton(
+                            enabled = !repo.readOnly,
+                            onClick = {
+                                scope.launch {
+                                    val ok = repo.unlinkBillPayment(bill.id, period)
+                                    if (!ok) ActionFeedback.show("Could not unlink — enable Allow writes")
+                                }
+                                unlinkTarget = null
+                            },
+                        ) { Text("Unlink", color = if (repo.readOnly) scheme.onSurfaceVariant else scheme.error) }
                     },
                     dismissButton = { TextButton(onClick = { unlinkTarget = null }) { Text("Cancel") } },
                 )
@@ -1041,11 +1055,14 @@ internal fun MoreScreen(
                 val existing = editingBill
                 BillEditorDialog(
                     existing = existing,
-                    categories = repo.store.settings.cats.catsOut,
+                    categories = repo.store.settings.cats.catsOut.filterNot { isDerivedCategory(it.id) },
                     scheme = scheme,
                     canDelete = existing != null && !repo.readOnly,
                     onSave = { bill ->
-                        scope.launch { repo.saveBill(bill) }
+                        scope.launch {
+                            val ok = repo.saveBill(bill)
+                            if (!ok) ActionFeedback.show("Could not save bill — enable Allow writes")
+                        }
                         addingBill = false
                         editingBill = null
                     },
@@ -1119,6 +1136,7 @@ internal fun MoreScreen(
                     var skipped = 0
                     var conflicts = 0
                     var duplicates = 0
+                    var blocked = 0
                     files.forEach { bytes ->
                         val parsed = withContext(Dispatchers.Default) {
                             PdfText.extract(bytes)?.let { StatementParse.parse(it) }
@@ -1134,10 +1152,12 @@ internal fun MoreScreen(
                                     duplicates++
                                 }
                                 StatementImportOutcome.CONFLICT -> conflicts++
+                                StatementImportOutcome.BLOCKED -> blocked++
                             }
                         }
                     }
                     importMsg = when {
+                        blocked > 0 && imported == 0 && conflicts == 0 -> "Could not import — enable Allow writes."
                         imported == 0 && conflicts == 0 && duplicates == 0 -> "None of those looked like Grab statements."
                         conflicts > 0 -> "Imported $imported · needs replace $conflicts · already imported $duplicates · skipped $skipped."
                         duplicates > 0 -> "Imported $imported · already imported $duplicates · skipped $skipped."
@@ -1573,45 +1593,6 @@ internal fun MoreScreen(
 
     if (statementHistoryOpen) {
         StatementHistorySheet(repo = repo, onDismiss = { statementHistoryOpen = false })
-    }
-
-    StatementReview.pendingWeek?.let { week ->
-        WeekCloseSheet(
-            repo = repo,
-            weekStart = week,
-            initial = weekCloseView(repo.store, week),
-            onDismiss = { StatementReview.pendingWeek = null },
-        )
-    }
-
-    StatementImportGate.queue.firstOrNull()?.let { conflict ->
-        BakiAlertDialog(
-            onDismissRequest = { StatementImportGate.pop() },
-            title = { Text("Replace week ${conflict.incoming.weekStart}?") },
-            text = {
-                Column {
-                    Text("That week is already imported. Compare the incoming statement before replacing it.")
-                    Spacer(Modifier.height(Space.m))
-                    conflict.changes.forEach { change ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            Text(change.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Text("${change.before} → ${change.after}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        repo.saveStatement(conflict.incoming)
-                        StatementImportGate.pop()
-                        StatementReview.pendingWeek = conflict.incoming.weekStart
-                        ActionFeedback.show("Statement replaced")
-                    }
-                }) { Text("Replace", color = MaterialTheme.colorScheme.primary) }
-            },
-            dismissButton = { TextButton(onClick = { StatementImportGate.pop() }) { Text("Keep existing") } },
-        )
     }
 
     backupPassMode?.let { mode ->

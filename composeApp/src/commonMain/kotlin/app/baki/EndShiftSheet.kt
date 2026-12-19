@@ -257,11 +257,11 @@ fun EndShiftSheet(
                     Text("Breaks · ${breakMin}m", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(
                         enabled = breakMin >= 15,
-                        onClick = { PlatformEffects.haptic(Haptic.Tick); breakOffsetMin -= 15 },
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); breakOffsetMin = (breakMin - 15 - autoBreakMin).coerceAtLeast(-autoBreakMin) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) { Text("-15m", style = MaterialTheme.typography.labelMedium) }
                     TextButton(
-                        onClick = { PlatformEffects.haptic(Haptic.Tick); breakOffsetMin += 15 },
+                        onClick = { PlatformEffects.haptic(Haptic.Tick); breakOffsetMin = (breakMin + 15 - autoBreakMin).coerceAtLeast(-autoBreakMin) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) { Text("+15m", style = MaterialTheme.typography.labelMedium) }
                 }

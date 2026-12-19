@@ -914,6 +914,7 @@ fun RowCardIcon(
             if (onDelete != null) add(CustomAccessibilityAction("Delete") { onDelete(); true })
         }
     }
+    val currentOnEdit by androidx.compose.runtime.rememberUpdatedState(onEdit)
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth()
@@ -921,8 +922,8 @@ fun RowCardIcon(
                     Modifier.clip(rowShape).background(if (receipt) scheme.surfaceContainerHigh else scheme.surfaceContainerLow)
                 )
                 .then(
-                    if (editable) Modifier.pointerInput(title) {
-                        detectTapGestures(onTap = { onEdit() }, onLongPress = { onEdit() })
+                    if (editable) Modifier.pointerInput(editable) {
+                        detectTapGestures(onTap = { currentOnEdit() }, onLongPress = { currentOnEdit() })
                     } else Modifier,
                 )
                 .semantics { customActions = a11yActions }

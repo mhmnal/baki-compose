@@ -229,7 +229,7 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
     var showHotspots by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(store.shifts.size, today) {
+    LaunchedEffect(store, today, lowColor, midColor, highColor) {
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val cutoff = addDays(today, -30)
             val map = LinkedHashMap<String, ShiftRoute>()

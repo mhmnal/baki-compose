@@ -158,6 +158,7 @@ fun App(initialRepo: BakiRepo? = null) {
                     PlatformEffects.notice("That week is already imported")
                 }
                 StatementImportOutcome.CONFLICT -> PlatformEffects.notice("Review replacing week of ${parsed.weekStart}")
+                StatementImportOutcome.BLOCKED -> PlatformEffects.notice("Could not import — enable Allow writes")
             }
         }
     }
@@ -397,14 +398,14 @@ private fun AppContent(repo: BakiRepo) {
                     repo.startLive()
                 }
             }
-            "payout" -> if (repo.live != null) adding = 4
+            "payout" -> if (repo.live != null && !repo.readOnly) adding = 4
             "qr" -> {
                 moreInitialTab = MoreTab.SHIFT
                 activityOpen = false
                 settingsOpen = true
             }
-            "end" -> if (repo.live != null) { PlatformEffects.tapFeedback(); endingShift = true }
-            "pause" -> repo.live?.let { live ->
+            "end" -> if (repo.live != null && !repo.readOnly) { PlatformEffects.tapFeedback(); endingShift = true }
+            "pause" -> if (!repo.readOnly) repo.live?.let { live ->
                 PlatformEffects.tapFeedback()
                 if (isPaused(live)) repo.resumeLive() else repo.pauseLive()
             }
@@ -424,7 +425,16 @@ private fun AppContent(repo: BakiRepo) {
         onBack = {
             predictiveBackProgress = 0f
             when {
-                adding != 0 -> { adding = 0; editingEntry = null; editingShift = null; presetCat = null; presetOdo = null }
+                adding != 0 -> {
+                    adding = 0
+                    editingEntry = null
+                    editingShift = null
+                    presetCat = null
+                    presetAmount = null
+                    presetNote = null
+                    presetOdo = null
+                    editingBudgets = false
+                }
                 settingsOpen -> settingsOpen = false
                 activityOpen -> activityOpen = false
                 tab != 0 -> tab = 0
@@ -583,6 +593,9 @@ private fun AppContent(repo: BakiRepo) {
                         editingEntry = null
                         entryType = "expense"
                         presetCat = null
+                        presetAmount = null
+                        presetNote = null
+                        presetOdo = null
                         adding = 2
                     },
                     onPayout = { adding = 4 },
@@ -628,6 +641,7 @@ private fun AppContent(repo: BakiRepo) {
                         presetCat = catId
                         presetAmount = "%.2f".format(amountCents / 100.0)
                         presetNote = null
+                        presetOdo = null
                         adding = 2
                     },
                     onSeeAll = { openActivity(ActivityFilter.ALL) },
@@ -683,14 +697,18 @@ private fun AppContent(repo: BakiRepo) {
                     onEditShift = { editingShift = it; adding = 3 },
                     onPayouts = { payoutsTarget = PayoutsTarget.Stored(it.id) },
                     onDeleteShift = { shift ->
-                        scope.launch {
-                            val savedRoute = repo.deleteShift(shift.id)
-                            val res = snackbar.showSnackbar(
-                                "Deleted shift ${shift.date} ${shift.start}",
-                                actionLabel = "Undo", duration = SnackbarDuration.Short,
-                            )
-                            if (res == SnackbarResult.ActionPerformed) {
-                                repo.restoreShift(shift, savedRoute)
+                        if (repo.readOnly) {
+                            ActionFeedback.show("Could not delete — enable Allow writes")
+                        } else {
+                            scope.launch {
+                                val savedRoute = repo.deleteShift(shift.id)
+                                val res = snackbar.showSnackbar(
+                                    "Deleted shift ${shift.date} ${shift.start}",
+                                    actionLabel = "Undo", duration = SnackbarDuration.Short,
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    repo.restoreShift(shift, savedRoute)
+                                }
                             }
                         }
                     },
@@ -701,6 +719,7 @@ private fun AppContent(repo: BakiRepo) {
                         presetCat = entry.cat
                         presetAmount = "%.2f".format(entry.amount / 100.0)
                         presetNote = entry.note
+                        presetOdo = null
                         adding = 2
                     },
                     onDeleteEntry = { entry -> deleteEntryWithUndo(entry) },
@@ -722,6 +741,7 @@ private fun AppContent(repo: BakiRepo) {
                         presetCat = "maintenance"
                         presetAmount = null
                         presetNote = null
+                        presetOdo = null
                         adding = 2
                     },
                 )
@@ -744,7 +764,15 @@ private fun AppContent(repo: BakiRepo) {
             onToggle = { wideRailExpanded = !wideRailExpanded },
             onSelect = { i -> PlatformEffects.haptic(Haptic.Tick); addMenuOpen = false; settingsOpen = false; activityOpen = false; tab = i },
             showAdd = tab == 0 && !settingsOpen && !activityOpen && !repo.readOnly && repo.live == null,
-            onAdd = { editingEntry = null; entryType = "expense"; presetCat = null; adding = 2 },
+            onAdd = {
+                editingEntry = null
+                entryType = "expense"
+                presetCat = null
+                presetAmount = null
+                presetNote = null
+                presetOdo = null
+                adding = 2
+            },
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .onSizeChanged { railWidthPx = it.width }
@@ -888,6 +916,9 @@ private fun AppContent(repo: BakiRepo) {
                         editingEntry = null
                         entryType = "expense"
                         presetCat = null
+                        presetAmount = null
+                        presetNote = null
+                        presetOdo = null
                         adding = 2
                     },
                     onIncome = {
@@ -895,6 +926,9 @@ private fun AppContent(repo: BakiRepo) {
                         editingEntry = null
                         entryType = "income"
                         presetCat = null
+                        presetAmount = null
+                        presetNote = null
+                        presetOdo = null
                         adding = 2
                     },
                     onShift = {
@@ -954,14 +988,18 @@ private fun AppContent(repo: BakiRepo) {
                             overrideBreakMinutes = breakMin,
                             markSettled = markSettled,
                         )
-                        val split = if (splitGoals) computeShiftGoalSplit(repo.store.settings.goals) else null
-                        if (split != null && split.totalCents > 0L) {
-                            repo.saveGoals(split.updatedGoals)
-                            ActionFeedback.show("Shift saved · +RM ${rmCompact(split.totalCents)} split to goals")
+                        if (savedShift == null) {
+                            ActionFeedback.show("Could not save shift — enable Allow writes")
                         } else {
-                            ActionFeedback.show("Shift saved")
+                            val split = if (splitGoals) computeShiftGoalSplit(repo.store.settings.goals) else null
+                            if (split != null && split.totalCents > 0L) {
+                                repo.saveGoals(split.updatedGoals)
+                                ActionFeedback.show("Shift saved · +RM ${rmCompact(split.totalCents)} split to goals")
+                            } else {
+                                ActionFeedback.show("Shift saved")
+                            }
+                            debriefShift = savedShift
                         }
-                        if (savedShift != null) debriefShift = savedShift
                     }
                 },
                 onDiscard = {
@@ -1004,6 +1042,9 @@ private fun AppContent(repo: BakiRepo) {
         val liveShift = repo.live
         val stored = (target as? PayoutsTarget.Stored)
             ?.let { t -> repo.store.shifts.firstOrNull { it.id == t.shiftId } }
+        if (target is PayoutsTarget.Stored && stored == null) {
+            LaunchedEffect(target.shiftId) { payoutsTarget = null }
+        } else {
         val payouts = when (target) {
             PayoutsTarget.Live -> liveShift?.payouts.orEmpty()
             is PayoutsTarget.Stored -> stored?.payouts.orEmpty()
@@ -1069,6 +1110,50 @@ private fun AppContent(repo: BakiRepo) {
                 }
             },
             onDismiss = { payoutsTarget = null },
+        )
+        }
+    }
+
+    StatementReview.pendingWeek?.let { week ->
+        WeekCloseSheet(
+            repo = repo,
+            weekStart = week,
+            initial = weekCloseView(repo.store, week),
+            onDismiss = { StatementReview.pendingWeek = null },
+        )
+    }
+
+    StatementImportGate.queue.firstOrNull()?.let { conflict ->
+        BakiAlertDialog(
+            onDismissRequest = { StatementImportGate.pop() },
+            title = { Text("Replace week ${conflict.incoming.weekStart}?") },
+            text = {
+                Column {
+                    Text("That week is already imported. Compare the incoming statement before replacing it.")
+                    Spacer(Modifier.height(Space.m))
+                    conflict.changes.forEach { change ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(change.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text("${change.before} → ${change.after}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val saved = repo.saveStatement(conflict.incoming)
+                        StatementImportGate.pop()
+                        if (saved) {
+                            StatementReview.pendingWeek = conflict.incoming.weekStart
+                            ActionFeedback.show("Statement replaced")
+                        } else {
+                            ActionFeedback.show("Could not replace — enable Allow writes")
+                        }
+                    }
+                }) { Text("Replace", color = MaterialTheme.colorScheme.primary) }
+            },
+            dismissButton = { TextButton(onClick = { StatementImportGate.pop() }) { Text("Keep existing") } },
         )
     }
 
@@ -1203,7 +1288,12 @@ private fun AppContent(repo: BakiRepo) {
                 }
             },
             onDelete = { entry ->
-                adding = 0; editingEntry = null
+                adding = 0
+                editingEntry = null
+                presetCat = null
+                presetAmount = null
+                presetNote = null
+                presetOdo = null
                 deleteEntryWithUndo(entry)
             },
         )
@@ -1250,15 +1340,19 @@ private fun AppContent(repo: BakiRepo) {
             onCalibrate = { factor -> scope.launch { repo.setGpsCorrection(factor) } },
             onDelete = { shift ->
                 adding = 0; editingShift = null
-                scope.launch {
-                    val savedRoute = repo.deleteShift(shift.id)
-                    val res = snackbar.showSnackbar(
-                        message = "Deleted shift ${shift.date} ${shift.start}",
-                        actionLabel = "Undo",
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (res == SnackbarResult.ActionPerformed) {
-                        repo.restoreShift(shift, savedRoute)
+                if (repo.readOnly) {
+                    ActionFeedback.show("Could not delete — enable Allow writes")
+                } else {
+                    scope.launch {
+                        val savedRoute = repo.deleteShift(shift.id)
+                        val res = snackbar.showSnackbar(
+                            message = "Deleted shift ${shift.date} ${shift.start}",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (res == SnackbarResult.ActionPerformed) {
+                            repo.restoreShift(shift, savedRoute)
+                        }
                     }
                 }
             },
@@ -1709,6 +1803,8 @@ fun RowCard(
         if (onAction != null && actionLabel != null) add(CustomAccessibilityAction(actionLabel) { onAction(); true })
         if (onDelete != null) add(CustomAccessibilityAction("Delete") { onDelete(); true })
     }
+    val curOnClick by androidx.compose.runtime.rememberUpdatedState(onClick)
+    val curOnLongPress by androidx.compose.runtime.rememberUpdatedState(onLongPress)
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth()
@@ -1718,10 +1814,10 @@ fun RowCard(
                     )
                 )
                 .then(
-                    if (onClick != null || onLongPress != null) Modifier.pointerInput(title) {
+                    if (onClick != null || onLongPress != null) Modifier.pointerInput(onClick != null || onLongPress != null) {
                         detectTapGestures(
-                            onTap = { (onClick ?: onLongPress)?.invoke() },
-                            onLongPress = { onLongPress?.invoke() },
+                            onTap = { (curOnClick ?: curOnLongPress)?.invoke() },
+                            onLongPress = { curOnLongPress?.invoke() },
                         )
                     } else Modifier
                 )
@@ -1964,7 +2060,10 @@ private fun EntryDialog(
     // Grab insurance is derived from the shift timeline; manual entry would double-charge it.
     val cats = (if (type == "income") settings.cats.catsIn else settings.cats.catsOut)
         .filterNot { isDerivedCategory(it.id) }
-    var cat by remember(type) { mutableStateOf(existing?.cat ?: initialCat ?: cats.firstOrNull()?.id ?: "other") }
+    var cat by remember {
+        val initial = existing?.cat ?: initialCat
+        mutableStateOf(if (initial != null && cats.any { it.id == initial }) initial else (cats.firstOrNull()?.id ?: if (type == "income") "otherin" else "other"))
+    }
     val cents = centsFromDigits(amountDigits)
 
     BakiSheet(
@@ -2025,9 +2124,9 @@ private fun EntryDialog(
                     onSelect = { choice ->
                         type = if (choice == "Spending") "expense" else "income"
                         cat = if (type == "expense") {
-                            settings.cats.catsOut.firstOrNull()?.id ?: "other"
+                            settings.cats.catsOut.firstOrNull { !isDerivedCategory(it.id) }?.id ?: "other"
                         } else {
-                            settings.cats.catsIn.firstOrNull()?.id ?: "otherin"
+                            settings.cats.catsIn.firstOrNull { !isDerivedCategory(it.id) }?.id ?: "otherin"
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
