@@ -5,8 +5,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-echo "==> gate 1/3: full JVM suite (caged test-safe.sh)"
+echo "==> gate 1/3: full JVM suite (caged test-safe.sh) + server tests"
 ./scripts/test-safe.sh :composeApp:desktopTest --offline
+if [ -f server/server.test.mjs ] && [ -d server/node_modules ]; then
+  node --test server/server.test.mjs
+fi
 
 echo "==> gate 2/3: Android verification lane"
 ./scripts/android-test.sh
