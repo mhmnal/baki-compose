@@ -37,9 +37,7 @@ class BakiTile : TileService() {
             }
             ActiveRepoHolder.current?.refreshLiveFromDisk()
             BakiLiveWidget.refresh(this)
-            BakiWidget.refresh(this)
             BakiPebbleWidget.refresh(this)
-            BakiPulseWidget.refresh(this)
             refresh()
         }
         if (isLocked) unlockAndRun(action) else action.run()

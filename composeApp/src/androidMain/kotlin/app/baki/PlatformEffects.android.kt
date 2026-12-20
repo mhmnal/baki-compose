@@ -60,9 +60,7 @@ actual object PlatformEffects {
         }
         // the live widget mirrors the shift: start, pause, payout and end all land here
         BakiLiveWidget.refresh(ctx)
-        BakiWidget.refresh(ctx)
         BakiPebbleWidget.refresh(ctx)
-        BakiPulseWidget.refresh(ctx)
     }
 
     actual fun exportFile(name: String, mime: String, content: String): Boolean {
@@ -119,10 +117,8 @@ actual object PlatformEffects {
 
     actual fun dataChanged() {
         AppCtx.ctx?.let {
-            BakiWidget.refresh(it)
             BakiLiveWidget.refresh(it)
             BakiPebbleWidget.refresh(it)
-            BakiPulseWidget.refresh(it)
         }
     }
     actual fun log(msg: String) { android.util.Log.i("BakiLive", msg) }

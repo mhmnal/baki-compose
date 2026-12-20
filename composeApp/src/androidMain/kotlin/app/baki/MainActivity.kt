@@ -19,7 +19,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 
-private const val ACTION_OPEN_QR = "app.baki.OPEN_QR"
 private const val ACTION_QUICK_ADD = "app.baki.QUICK_ADD"
 
 class MainActivity : ComponentActivity() {
@@ -199,15 +198,6 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        // an old shortcut may still point at MainActivity until the next launch; never expose the ledger
-        if (intent?.action == ACTION_OPEN_QR) {
-            startActivity(
-                Intent(this, QrActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-            )
-            finish()
-            return
-        }
         val act = intent?.getStringExtra("scheme.action")
         android.util.Log.i("BakiLive", "drainIntent: $act (intent=${intent?.action})")
         if (act == "quick_add") {
@@ -218,7 +208,7 @@ class MainActivity : ComponentActivity() {
         readStatement(intent)
     }
 
-    /** Long-press the launcher icon: one capture path, plus the existing payment QR. */
+    /** Long-press the launcher icon: fast shift start and quick capture paths. */
     private fun installShortcuts() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
         runCatching {
@@ -248,17 +238,10 @@ class MainActivity : ComponentActivity() {
                     },
                 )
                 .build()
-            val qr = ShortcutInfo.Builder(this, "payment_qr")
-                .setShortLabel("My QR")
-                .setLongLabel("Show payment QR")
-                .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_qr))
-                .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_OPEN_QR))
-                .build()
             manager.dynamicShortcuts = listOf(
                 startShift,
                 quick("quick_fuel", "Fuel", "fuel", R.drawable.ic_shortcut_fuel),
                 quick("quick_expense", "Expense", null, R.drawable.ic_shortcut_expense),
-                qr,
             )
         }
     }

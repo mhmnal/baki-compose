@@ -50,13 +50,6 @@
                 <data android:scheme="baki" android:host="pair" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".QrActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop"
-            android:taskAffinity="app.baki.qr"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -67,17 +60,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <receiver
-            android:name=".BakiWidget"
-            android:label="Baki Money Bar"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/baki_widget_info" />
-        </receiver>
-        <receiver
             android:name=".BakiPebbleWidget"
             android:label="Baki Today Pebble"
             android:exported="false">
@@ -87,28 +69,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/baki_pebble_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".BakiPulseWidget"
-            android:label="Baki Daily Pulse"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/baki_pulse_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".BakiQuickWidget"
-            android:label="Baki Quick Add"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/baki_quick_widget_info" />
         </receiver>
         <receiver
             android:name=".BakiLiveWidget"
