@@ -1,5 +1,27 @@
 # Baki — current status
 
+## Release — 0.146.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.146.0** |
+| versionCode | **372** |
+| APK | `dist/baki-compose-0.146.0.apk` · R8 · **8632916 bytes** |
+| SHA-256 | `33278f578bf02bf35d91b8080ce17e6551996443260e5612d3e7b57fa2328810` |
+| Tests | **334 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.146.0 installed** |
+| Handoff | `feat/0.146-statement-parse-dsh-bridge` |
+
+### Changed
+
+- chore(bridge): add locked one-way Neon -> dsh automation bridge
+- chore(bridge): wire deepseek-account patch overlay for headless bridge
+- fix(ship): make --dry-run purely read-only by deferring mktemp
+- fix(statements): parse split-column Grab PDFs, delivery net, and other payments
+- feat(week-review): include standalone earnings and auto-posted statement extras in reconciliation
+- chore(bridge): add --fresh session mode for lock-free handoffs alongside dsh web
+
 ## Release — 0.145.0 (2026-12-20)
 
 | | |
