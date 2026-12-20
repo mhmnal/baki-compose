@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#161614</color>
+    <!-- Clean light-plate fallback for API < 31 -->
+    <color name="ic_launcher_background">#F0EDE5</color>
+    <color name="ic_launcher_ring">#D7D3C9</color>
+    <color name="ic_launcher_monogram">#1A1A18</color>
+    <color name="ic_launcher_dot">#D94516</color>
 </resources>

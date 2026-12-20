@@ -5,14 +5,14 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Matte Braun Carbon plate -->
+    <!-- Dynamic Color / Chalk tonal plate -->
     <path
-        android:fillColor="#161614"
+        android:fillColor="@color/ic_launcher_background"
         android:pathData="M0,0 H108 V108 H0 Z" />
 
-    <!-- Machined hairline dial ring inside the 66dp safe circle -->
+    <!-- Subtle hairline dial ring inside the 66dp safe circle -->
     <path
         android:pathData="M54,21 A33,33 0 1,0 54,87 A33,33 0 1,0 54,21 Z"
-        android:strokeColor="#3A3A35"
+        android:strokeColor="@color/ic_launcher_ring"
         android:strokeWidth="1.2" />
 </vector>
