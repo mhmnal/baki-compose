@@ -1,5 +1,25 @@
 # Baki — current status
 
+## Release — 0.147.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.147.0** |
+| versionCode | **373** |
+| APK | `dist/baki-compose-0.147.0.apk` · R8 · **8649300 bytes** |
+| SHA-256 | `6d1db27027e592e82fab26f8b56d83d2bbe4a267c51833442c20670b797599c9` |
+| Tests | **336 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.147.0 installed** |
+| Handoff | `feat/0.147-splash-sheet-hd-map` |
+
+### Changed
+
+- fix(splash): hold Android 12+ dynamic splash until ledger opens and align StartupGate
+- fix(sheets): add Android 17 frosted blur to BakiSheet and fix CentsField placeholder contrast
+- feat(map): stream HD street-level OSM tiles on zoom with sleek strokes and + / - buttons
+- fix(map): use MaterialTheme.shapes.extraLarge for zoom pill to satisfy DesignTokensTest
+
 ## Release — 0.146.0 (2026-12-20)
 
 | | |
