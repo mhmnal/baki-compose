@@ -51,7 +51,7 @@ class PhoneShot {
     )
 
     private val desktopViews = listOf(
-        "overview", "entries", "shifts", "routes",
+        "overview", "command", "entries", "shifts", "routes",
         "compare", "year", "audit", "settings",
     )
 

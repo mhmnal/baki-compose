@@ -98,6 +98,8 @@ internal val LocalDeskTextInputFocus = androidx.compose.runtime.staticCompositio
 @Composable
 fun DeskApp(repo: BakiRepo) {
     LaunchedEffect(Unit) { repo.start() }
+    val previewMode = PhonePreview.desktopView != null
+    val initialWorkspace = remember { repo.config.deskWorkspace.normalized() }
     var screen by remember {
         mutableStateOf(
             when (PhonePreview.desktopView) {
@@ -107,26 +109,60 @@ fun DeskApp(repo: BakiRepo) {
                 "compare", "year" -> DeskScreen.YEAR
                 "audit" -> DeskScreen.AUDIT
                 "settings" -> DeskScreen.SETTINGS
-                else -> DeskScreen.OVERVIEW
+                "command" -> DeskScreen.OVERVIEW
+                else -> if (previewMode) DeskScreen.OVERVIEW else deskScreenFromName(initialWorkspace.screen)
             },
         )
     }
-    var yearSubTab by remember { mutableStateOf(if (PhonePreview.desktopView == "compare") "compare" else "year") }
-    var month by remember { mutableStateOf(todayIso().take(7)) }
+    var yearSubTab by remember {
+        mutableStateOf(
+            when {
+                PhonePreview.desktopView == "compare" -> "compare"
+                previewMode -> "year"
+                else -> initialWorkspace.yearSubTab
+            },
+        )
+    }
+    var month by remember { mutableStateOf(if (previewMode) todayIso().take(7) else initialWorkspace.month) }
     var ledgerInitCat by remember { mutableStateOf<String?>(null) }
     var ledgerInitQuery by remember { mutableStateOf<String?>(null) }
+    var ledgerInitEntry by remember { mutableStateOf<String?>(null) }
     var ledgerFocusTick by remember { mutableStateOf(0) }
-    var shiftInitId by remember { mutableStateOf<String?>(null) }
-    var routeInitId by remember { mutableStateOf<String?>(null) }
-    var auditWeek by remember { mutableStateOf(weekStartOf(todayIso())) }
-    var yearState by remember(month) { mutableStateOf(month.take(4).toIntOrNull() ?: todayIso().take(4).toIntOrNull() ?: 2026) }
-    var railPrefCollapsed by remember { mutableStateOf(false) }
+    var shiftInitId by remember { mutableStateOf(if (previewMode) null else initialWorkspace.lastShiftId) }
+    var routeInitId by remember { mutableStateOf(if (previewMode) null else initialWorkspace.lastRouteId) }
+    var auditWeek by remember { mutableStateOf(if (previewMode) weekStartOf(todayIso()) else initialWorkspace.auditWeek) }
+    var yearState by remember { mutableStateOf(if (previewMode) (todayIso().take(4).toIntOrNull() ?: 2026) else initialWorkspace.year) }
+    var railPrefCollapsed by remember { mutableStateOf(if (previewMode) false else initialWorkspace.railCollapsed) }
     var shortcutsOpen by remember { mutableStateOf(false) }
+    var commandOpen by remember { mutableStateOf(PhonePreview.desktopView == "command") }
+    var paletteRoutes by remember { mutableStateOf<List<ShiftRoute>>(emptyList()) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(toastMsg) {
         if (toastMsg != null) {
             kotlinx.coroutines.delay(2400)
             toastMsg = null
+        }
+    }
+    LaunchedEffect(previewMode, screen, month, yearState, yearSubTab, auditWeek, railPrefCollapsed, shiftInitId, routeInitId) {
+        if (!previewMode) {
+            repo.setDeskWorkspace(
+                DeskWorkspace(
+                    screen = screen.name,
+                    month = month,
+                    year = yearState,
+                    yearSubTab = yearSubTab,
+                    auditWeek = auditWeek,
+                    railCollapsed = railPrefCollapsed,
+                    lastShiftId = shiftInitId,
+                    lastRouteId = routeInitId,
+                ).normalized(),
+            )
+        }
+    }
+    LaunchedEffect(commandOpen) {
+        if (commandOpen) {
+            shortcutsOpen = false
+            paletteRoutes = runCatching { RouteStore.allRoutes() }.getOrDefault(emptyList())
         }
     }
 
@@ -136,6 +172,7 @@ fun DeskApp(repo: BakiRepo) {
                 if (m != null) month = m
                 ledgerInitCat = cat
                 ledgerInitQuery = q
+                ledgerInitEntry = null
                 screen = DeskScreen.LEDGER
             },
             openShift = { m, id ->
@@ -160,11 +197,70 @@ fun DeskApp(repo: BakiRepo) {
     val scope = rememberCoroutineScope()
     val monthScoped = screen == DeskScreen.OVERVIEW || screen == DeskScreen.LEDGER || screen == DeskScreen.SHIFTS || screen == DeskScreen.ROUTES
     val reduceMotion = LocalReducedMotion.current
+    val desktopSync = repo.deskSyncState()
     var deskTextFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(screen) {
-        deskTextFocused = false
-        if (screen != DeskScreen.SHIFTS) shiftInitId = null
-        if (screen != DeskScreen.ROUTES) routeInitId = null
+    LaunchedEffect(screen) { deskTextFocused = false }
+
+    val openSearchHit: (DeskSearchHit) -> Unit = { hit ->
+        commandOpen = false
+        when (hit.kind) {
+            DeskSearchKind.SECTION -> screen = hit.screen ?: DeskScreen.OVERVIEW
+            DeskSearchKind.ENTRY -> {
+                month = hit.month ?: month
+                ledgerInitCat = null
+                ledgerInitQuery = null
+                ledgerInitEntry = hit.entryId
+                screen = DeskScreen.LEDGER
+            }
+            DeskSearchKind.SHIFT -> {
+                month = hit.month ?: month
+                shiftInitId = hit.shiftId
+                screen = DeskScreen.SHIFTS
+            }
+            DeskSearchKind.ROUTE -> {
+                month = hit.month ?: month
+                routeInitId = hit.routeId
+                screen = DeskScreen.ROUTES
+            }
+            DeskSearchKind.STATEMENT -> {
+                auditWeek = hit.auditWeek ?: auditWeek
+                screen = DeskScreen.AUDIT
+            }
+            DeskSearchKind.SETTING -> screen = DeskScreen.SETTINGS
+            DeskSearchKind.ACTION -> when (hit.action) {
+                "sync" -> {
+                    scope.launch { runCatching { repo.sync() }; toastMsg = "Sync requested" }
+                }
+                "export_csv" -> {
+                    val file = "baki-${todayStamp()}-entries.csv"
+                    val ok = PlatformEffects.exportFile(file, "text/csv", exportCsv(repo.store))
+                    toastMsg = if (ok) "Exported $file" else "Could not export $file"
+                }
+                "export_gpx" -> scope.launch {
+                    val routes = runCatching { RouteStore.allRoutes() }.getOrDefault(emptyList())
+                    val file = "baki-${todayStamp()}-routes.gpx"
+                    val ok = PlatformEffects.exportFile(file, "application/gpx+xml", exportGpx(todayIso(), routes))
+                    toastMsg = if (ok) "Exported ${routes.size} routes" else "Could not export routes"
+                }
+                "month_prev" -> {
+                    month = addDays("$month-01", -1).take(7)
+                    if (!monthScoped) screen = DeskScreen.OVERVIEW
+                }
+                "month_next" -> {
+                    month = addDays("$month-01", 32).take(7)
+                    if (!monthScoped) screen = DeskScreen.OVERVIEW
+                }
+                "month_today" -> {
+                    month = todayIso().take(7)
+                    if (!monthScoped) screen = DeskScreen.OVERVIEW
+                }
+                "audit_prev" -> { auditWeek = addDays(auditWeek, -7); screen = DeskScreen.AUDIT }
+                "audit_next" -> { auditWeek = addDays(auditWeek, 7); screen = DeskScreen.AUDIT }
+                "year_prev" -> { yearState = (yearState - 1).coerceAtLeast(2000); yearSubTab = "year"; screen = DeskScreen.YEAR }
+                "year_next" -> { yearState = (yearState + 1).coerceAtMost(2100); yearSubTab = "year"; screen = DeskScreen.YEAR }
+                "shortcuts" -> shortcutsOpen = true
+            }
+        }
     }
 
     DeskTypography {
@@ -173,6 +269,9 @@ fun DeskApp(repo: BakiRepo) {
         Modifier.fillMaxSize().background(scheme.surface).onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
+                ev.isCtrlPressed && ev.key == Key.K -> { commandOpen = !commandOpen; shortcutsOpen = false; true }
+                commandOpen && ev.key == Key.Escape -> { commandOpen = false; true }
+                commandOpen -> false
                 ev.isCtrlPressed && ev.key == Key.One -> { screen = DeskScreen.OVERVIEW; true }
                 ev.isCtrlPressed && ev.key == Key.Two -> { screen = DeskScreen.LEDGER; true }
                 ev.isCtrlPressed && ev.key == Key.Three -> { screen = DeskScreen.SHIFTS; true }
@@ -220,7 +319,7 @@ fun DeskApp(repo: BakiRepo) {
             )
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 DeskHeader(
-                    repo = repo,
+                    sync = desktopSync,
                     screen = screen,
                     month = month,
                     onMonth = { month = it },
@@ -237,18 +336,20 @@ fun DeskApp(repo: BakiRepo) {
                     label = "desk-screen",
                 ) { current ->
                     when (current) {
-                        DeskScreen.OVERVIEW -> DeskOverview(repo, month, nav)
+                        DeskScreen.OVERVIEW -> DeskOverview(repo, month, nav, sync = desktopSync)
                         DeskScreen.LEDGER -> DeskLedger(
                             repo = repo,
                             month = month,
                             nav = nav,
                             initCat = ledgerInitCat,
                             initQuery = ledgerInitQuery,
+                            initialEntryId = ledgerInitEntry,
                             focusTick = ledgerFocusTick,
                             onConsumeInit = { ledgerInitCat = null; ledgerInitQuery = null },
+                            onConsumeEntryInit = { ledgerInitEntry = null },
                         )
-                        DeskScreen.SHIFTS -> DeskShifts(repo, month, nav, initialShiftId = shiftInitId)
-                        DeskScreen.ROUTES -> DeskRoutes(repo, month, nav, initialShiftId = routeInitId)
+                        DeskScreen.SHIFTS -> DeskShifts(repo, month, nav, initialShiftId = shiftInitId, onShiftSelected = { shiftInitId = it })
+                        DeskScreen.ROUTES -> DeskRoutes(repo, month, nav, initialShiftId = routeInitId, onRouteSelected = { routeInitId = it })
                         DeskScreen.YEAR -> DeskYear(
                             repo = repo,
                             month = month,
@@ -260,7 +361,7 @@ fun DeskApp(repo: BakiRepo) {
                             onOpenMonth = { month = it; screen = DeskScreen.OVERVIEW },
                         )
                         DeskScreen.AUDIT -> DeskAudit(repo, auditWeek, { auditWeek = it }, nav)
-                        DeskScreen.SETTINGS -> DeskSettings(repo, nav)
+                        DeskScreen.SETTINGS -> DeskSettings(repo, nav, sync = desktopSync)
                     }
                 }
             }
@@ -289,6 +390,15 @@ fun DeskApp(repo: BakiRepo) {
             }
         }
 
+        if (commandOpen) {
+            DeskCommandPalette(
+                store = repo.store,
+                routes = paletteRoutes,
+                onDismiss = { commandOpen = false },
+                onOpen = openSearchHit,
+            )
+        }
+
         if (shortcutsOpen) {
             BakiAlertDialog(
                 onDismissRequest = { shortcutsOpen = false },
@@ -297,6 +407,7 @@ fun DeskApp(repo: BakiRepo) {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         listOf(
                             "Ctrl+1 – 7" to "Switch desk section",
+                            "Ctrl+K" to "Search everything and run safe commands",
                             "Ctrl+B" to "Collapse or expand sidebar",
                             "Ctrl+F / /" to "Search Ledger",
                             "Ctrl+R / F5" to "Sync with server",
@@ -437,7 +548,7 @@ private fun DeskRailItem(item: DeskScreen, active: Boolean, collapsed: Boolean, 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DeskHeader(
-    repo: BakiRepo,
+    sync: DeskSyncState,
     screen: DeskScreen,
     month: String,
     onMonth: (String) -> Unit,
@@ -484,19 +595,26 @@ private fun DeskHeader(
                 .clickable(onClick = onSync)
                 .semantics {
                     role = Role.Button
-                    contentDescription = "Sync now, currently ${repo.status}"
+                    contentDescription = "Sync now, ${sync.label}"
                 },
         ) {
             Row(Modifier.padding(horizontal = Space.m, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                if (repo.status == "syncing") {
+                if (sync.kind == DeskSyncKind.SYNCING) {
                     LoadingIndicator(
                         modifier = Modifier.size(14.dp),
                         color = scheme.primary,
                     )
                 } else {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (repo.status == "offline") scheme.error else scheme.tertiary))
+                    val dot = when (sync.kind) {
+                        DeskSyncKind.SYNCED -> scheme.tertiary
+                        DeskSyncKind.PENDING_PUSH -> scheme.secondary
+                        DeskSyncKind.CACHED, DeskSyncKind.ERROR -> scheme.error
+                        DeskSyncKind.NOT_SYNCED -> scheme.onSurfaceVariant
+                        DeskSyncKind.SYNCING -> scheme.primary
+                    }
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
                 }
-                Text(repo.status, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                Text(sync.label, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

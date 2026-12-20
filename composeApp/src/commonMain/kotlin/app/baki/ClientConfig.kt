@@ -45,6 +45,8 @@ data class ClientConfig(
     val deskQuery: String = "",
     val deskCategory: String = "all",
     val deskSort: String = "Newest",
+    /** Restorable Desktop workspace (devices/window/section/date). Never synced. */
+    val deskWorkspace: DeskWorkspace = DeskWorkspace(),
     /** Desk-local statement matching hints; never synced. */
     /**
      * Durable outbox bit: a local mutation has not reached the server yet. Default true so the first

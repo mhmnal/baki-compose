@@ -29,8 +29,8 @@ object PhonePreview {
     var motionMode: String by androidx.compose.runtime.mutableStateOf("expressive")
 
     /**
-     * Desktop shell surface to open: overview, entries, shifts, routes, compare, year,
-     * statement, settings. Null falls back to the `BAKI_VIEW` environment variable.
+     * Desktop shell surface to open: overview, command, entries, shifts, routes, compare,
+     * year, statement, settings. Null falls back to the `BAKI_VIEW` environment variable.
      */
     var desktopView: String? = null
 }

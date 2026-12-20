@@ -83,12 +83,25 @@ fun main(args: Array<String>) {
     val screen = java.awt.Toolkit.getDefaultToolkit().screenSize
     val savedW = prefs.getInt("w", 1280).coerceIn(1080, (screen.width - 80).coerceAtLeast(1080))
     val savedH = prefs.getInt("h", 820).coerceIn(700, (screen.height - 100).coerceAtLeast(700))
-    // XWayland can report a larger virtual screen than the visible desktop. Centering is the
-    // only reliable way to keep the frame on-screen across Wayland, X11 and HiDPI scaling.
+    // XWayland can report a larger virtual screen than the visible desktop. Only reuse a saved
+    // position if it still intersects a real display; otherwise clamp it into the primary one.
+    val bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { device ->
+        val b = device.defaultConfiguration.bounds
+        ScreenBounds(b.x, b.y, b.width, b.height)
+    }
+    val savedX = prefs.getInt("x", Int.MIN_VALUE)
+    val savedY = prefs.getInt("y", Int.MIN_VALUE)
+    val restored = if (savedX != Int.MIN_VALUE && savedY != Int.MIN_VALUE) {
+        clampWindowPosition(savedX, savedY, savedW, savedH, bounds)
+    } else null
 
     val state = rememberWindowState(
         size = DpSize(savedW.dp, savedH.dp),
-        position = WindowPosition.Absolute(80.dp, 40.dp),
+        position = if (restored != null) {
+            WindowPosition.Absolute(restored.first.dp, restored.second.dp)
+        } else {
+            WindowPosition.Absolute(80.dp, 40.dp)
+        },
     )
 
     if (preview) {
@@ -137,6 +150,8 @@ fun main(args: Array<String>) {
             onCloseRequest = {
                 prefs.putInt("w", state.size.width.value.toInt())
                 prefs.putInt("h", state.size.height.value.toInt())
+                prefs.putInt("x", state.position.x.value.toInt())
+                prefs.putInt("y", state.position.y.value.toInt())
                 exitApplication()
             },
             title = "Baki — shift logbook",

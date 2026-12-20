@@ -1838,6 +1838,13 @@ class BakiRepo(
         persistConfig(config)
     }
 
+    /** Persist the Desktop workspace locally; this never enters the synced Store. */
+    fun setDeskWorkspace(workspace: DeskWorkspace) {
+        if (config.deskWorkspace == workspace) return
+        config = config.copy(deskWorkspace = workspace)
+        persistConfig(config)
+    }
+
     suspend fun setServiceBaseline(km: Int?, date: String?) {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false

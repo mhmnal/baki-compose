@@ -280,7 +280,7 @@ private fun DeskTableRow(
 // ---------------------------------------------------------------------------
 
 @Composable
-internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
+internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator, sync: DeskSyncState) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
@@ -407,7 +407,7 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator) {
                     }
                     Spacer(Modifier.height(Space.xs))
                     Text(
-                        "last sync ${repo.lastSyncAt?.let { clockOf(it) } ?: "not yet"}",
+                        sync.label,
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(Space.m))
@@ -773,8 +773,10 @@ internal fun DeskLedger(
     nav: DeskNavigator,
     initCat: String? = null,
     initQuery: String? = null,
+    initialEntryId: String? = null,
     focusTick: Int = 0,
     onConsumeInit: () -> Unit = {},
+    onConsumeEntryInit: () -> Unit = {},
 ) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
@@ -793,6 +795,17 @@ internal fun DeskLedger(
             if (initCat != null) cat = initCat
             if (initQuery != null) query = initQuery
             onConsumeInit()
+        }
+    }
+    LaunchedEffect(initialEntryId, month) {
+        if (initialEntryId != null) {
+            query = ""
+            cat = "all"
+            kindFilter = "all"
+            flowFilter = "all"
+            allMonths = false
+            expandedKey = "e-$initialEntryId"
+            onConsumeEntryInit()
         }
     }
     LaunchedEffect(focusTick) {
@@ -1099,6 +1112,7 @@ internal fun DeskShifts(
     month: String,
     nav: DeskNavigator,
     initialShiftId: String? = null,
+    onShiftSelected: (String) -> Unit = {},
 ) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
@@ -1111,6 +1125,7 @@ internal fun DeskShifts(
         if (initialShiftId != null && shifts.any { it.id == initialShiftId }) selectedId = initialShiftId
     }
     val selected = shifts.firstOrNull { it.id == selectedId } ?: shifts.firstOrNull()
+    LaunchedEffect(selected?.id) { selected?.id?.let(onShiftSelected) }
 
     if (shifts.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.m)) {
@@ -1414,6 +1429,7 @@ internal fun DeskRoutes(
     month: String,
     nav: DeskNavigator,
     initialShiftId: String? = null,
+    onRouteSelected: (String) -> Unit = {},
 ) {
     val store = repo.store
     val scheme = MaterialTheme.colorScheme
@@ -1483,6 +1499,7 @@ internal fun DeskRoutes(
 
     val selectedShift = shifts.firstOrNull { it.id == selectedId }
     val selectedRoute = selectedId?.let { routes[it] }
+    LaunchedEffect(selectedId) { selectedId?.let(onRouteSelected) }
 
     Row(Modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         Surface(Modifier.width(340.dp).fillMaxHeight(), shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow) {
@@ -2562,7 +2579,7 @@ internal fun DeskStatementPaper(
 // ---------------------------------------------------------------------------
 
 @Composable
-internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
+internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator, sync: DeskSyncState) {
     val scheme = MaterialTheme.colorScheme
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val onTextFocus = LocalDeskTextInputFocus.current
@@ -2676,9 +2693,17 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 TextButton(onClick = { scope.launch { runCatching { repo.sync() }; note("Sync requested") } }) { Text("Sync now") }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${repo.status} · ${repo.lastSyncAt?.let { clockOf(it) } ?: "not synced"}" +
+                    sync.label +
                         if (repo.lastMergeConflicts > 0) " · ${repo.lastMergeConflicts} overlaps" else "",
                     color = if (repo.lastMergeConflicts > 0) scheme.secondary else scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (sync.detail.isNotBlank()) {
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    sync.detail,
+                    color = if (sync.kind == DeskSyncKind.ERROR) scheme.error else scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
