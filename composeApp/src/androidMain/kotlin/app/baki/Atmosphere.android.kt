@@ -53,6 +53,50 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
+ * Apply or clear Android 12+ hardware window frost (`FLAG_BLUR_BEHIND` + `setBackgroundBlurRadius`)
+ * and immediately nudge SurfaceFlinger via `updateViewLayout` + `invalidate` so the blur appears
+ * on frame 1 instead of waiting for the user's first touch/scroll.
+ */
+internal fun applyHardwareWindowBlur(
+    window: android.view.Window,
+    enabled: Boolean,
+    blurPx: Int,
+    includeWallpaper: Boolean,
+) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    runCatching {
+        if (enabled) {
+            if (includeWallpaper) {
+                window.setFormat(PixelFormat.TRANSLUCENT)
+                window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            }
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.setBackgroundBlurRadius(blurPx)
+            val lp = window.attributes
+            lp.blurBehindRadius = blurPx
+            window.attributes = lp
+        } else {
+            window.setBackgroundBlurRadius(0)
+            val lp = window.attributes
+            lp.blurBehindRadius = 0
+            window.attributes = lp
+            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        }
+        val decor = window.decorView
+        decor.post {
+            runCatching {
+                if (decor.isAttachedToWindow) {
+                    window.windowManager.updateViewLayout(decor, window.attributes)
+                    decor.requestLayout()
+                    decor.invalidate()
+                }
+            }
+        }
+    }
+}
+
+/**
  * Fullscreen wallpaper atmosphere.
  *
  * - **API 31+ (Android 12–17, Pixel 8a & Nothing 3a):** Uses Android's native SurfaceFlinger
@@ -103,36 +147,21 @@ internal actual fun AtmosphereBackdrop(
     DisposableEffect(activity, useHardwareWallpaperFrost, blurPx) {
         val window = activity?.window
         if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (useHardwareWallpaperFrost) {
-                runCatching {
-                    window.setFormat(PixelFormat.TRANSLUCENT)
-                    window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    window.setBackgroundBlurRadius(blurPx)
-                    val lp = window.attributes
-                    lp.blurBehindRadius = blurPx
-                    window.attributes = lp
-                }
-            } else {
-                runCatching {
-                    window.setBackgroundBlurRadius(0)
-                    val lp = window.attributes
-                    lp.blurBehindRadius = 0
-                    window.attributes = lp
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
+            applyHardwareWindowBlur(
+                window = window,
+                enabled = useHardwareWallpaperFrost,
+                blurPx = blurPx,
+                includeWallpaper = true,
+            )
         }
         onDispose {
             if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && useHardwareWallpaperFrost) {
-                runCatching {
-                    window.setBackgroundBlurRadius(0)
-                    val lp = window.attributes
-                    lp.blurBehindRadius = 0
-                    window.attributes = lp
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
+                applyHardwareWindowBlur(
+                    window = window,
+                    enabled = false,
+                    blurPx = 0,
+                    includeWallpaper = true,
+                )
             }
         }
     }

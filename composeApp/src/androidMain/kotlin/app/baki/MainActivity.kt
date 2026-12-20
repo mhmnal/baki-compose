@@ -81,6 +81,18 @@ class MainActivity : ComponentActivity() {
         AppCtx.ctx = applicationContext
         lastPaletteFingerprint = paletteFingerprint()
         LocalStore.attach(filesDir)
+        // Pre-apply hardware live-wallpaper frost before the first Compose frame draws so
+        // SurfaceFlinger composites the frosted wallpaper immediately on launch (no scroll needed).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val cfg = loadConfig()
+                val wm = getSystemService(android.view.WindowManager::class.java)
+                if (cfg.atmosphere && !cfg.highContrast && wm?.isCrossWindowBlurEnabled == true) {
+                    val blurPx = (34f * resources.displayMetrics.density).toInt().coerceIn(48, 120)
+                    applyHardwareWindowBlur(window, enabled = true, blurPx = blurPx, includeWallpaper = true)
+                }
+            }
+        }
         seedVerifyStatements()
         installShortcuts()
         if (savedInstanceState == null) {

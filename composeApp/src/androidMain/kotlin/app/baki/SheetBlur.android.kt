@@ -31,21 +31,21 @@ actual fun PlatformApplySheetBlur(enabled: Boolean, blurRadiusDp: Float) {
     DisposableEffect(view, enabled, blurPx) {
         val window = (view.parent as? DialogWindowProvider)?.window
         if (window != null) {
-            runCatching {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                val lp = window.attributes
-                lp.blurBehindRadius = blurPx
-                window.attributes = lp
-            }
+            applyHardwareWindowBlur(
+                window = window,
+                enabled = true,
+                blurPx = blurPx,
+                includeWallpaper = false,
+            )
         }
         onDispose {
             if (window != null) {
-                runCatching {
-                    val lp = window.attributes
-                    lp.blurBehindRadius = 0
-                    window.attributes = lp
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
+                applyHardwareWindowBlur(
+                    window = window,
+                    enabled = false,
+                    blurPx = 0,
+                    includeWallpaper = false,
+                )
             }
         }
     }
