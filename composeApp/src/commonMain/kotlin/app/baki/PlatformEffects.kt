@@ -67,9 +67,9 @@ object BakiIntents {
     fun deliver(action: String) { pending = action }
 }
 
-/** Update platform system bar icon brightness to match the resolved theme. */
+/** Update platform system bar icon brightness and recent-apps task surface color to match the resolved theme. */
 @androidx.compose.runtime.Composable
-expect fun PlatformSystemBars(dark: Boolean)
+expect fun PlatformSystemBars(dark: Boolean, surfaceArgb: Int = 0)
 
 /** True when the OS itself requests reduced/disabled animations (e.g. Android ANIMATOR_DURATION_SCALE == 0). */
 @androidx.compose.runtime.Composable

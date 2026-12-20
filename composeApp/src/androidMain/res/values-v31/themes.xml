@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Baki" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/system_accent1_50</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_accent1_50</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_baki</item>
+    </style>
+    <color name="shortcut_bg">@android:color/system_accent1_100</color>
+    <color name="shortcut_fg">@android:color/system_accent1_700</color>
+</resources>

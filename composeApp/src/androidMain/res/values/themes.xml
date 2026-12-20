@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Baki" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/baki_splash_bg</item>
+    </style>
+    <color name="baki_splash_bg">#F0EDE5</color>
+    <color name="shortcut_bg">#E5E2DA</color>
+    <color name="shortcut_fg">#1A1A18</color>
+</resources>

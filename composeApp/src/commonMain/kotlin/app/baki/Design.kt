@@ -477,15 +477,16 @@ fun desktopTypography(base: Typography): Typography = base.copy(
     titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp),
 )
 
-/** Geometric Dieter Rams / Braun brand mark: matte carbon/chalk square with Signal Vermilion indicator dot. */
+/** Geometric Dieter Rams / Braun brand mark; adopts wallpaper dynamic tokens when Dynamic Color is active. */
 @Composable
 fun BakiBrandMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 24.dp) {
     val scheme = MaterialTheme.colorScheme
+    val dynamic = LocalBakiDynamicColor.current
     Box(
         modifier
             .size(size)
             .clip(MaterialTheme.shapes.extraSmall)
-            .background(scheme.onSurface),
+            .background(if (dynamic) scheme.primaryContainer else scheme.onSurface),
     ) {
         Box(
             Modifier
@@ -493,7 +494,7 @@ fun BakiBrandMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.
                 .padding(4.dp)
                 .size(6.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(BraunSignalVermilionDark),
+                .background(if (dynamic) scheme.primary else BraunSignalVermilionDark),
         )
     }
 }

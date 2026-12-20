@@ -56,6 +56,29 @@ class MainActivity : ComponentActivity() {
         current = WeakReference(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splashView ->
+                val animScale = runCatching {
+                    android.provider.Settings.Global.getFloat(
+                        contentResolver,
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f,
+                    )
+                }.getOrDefault(1f)
+                if (animScale == 0f) {
+                    splashView.remove()
+                } else {
+                    splashView.animate()
+                        .alpha(0f)
+                        .scaleX(1.06f)
+                        .scaleY(1.06f)
+                        .setDuration(180L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .withEndAction { splashView.remove() }
+                        .start()
+                }
+            }
+        }
         AppCtx.ctx = applicationContext
         lastPaletteFingerprint = paletteFingerprint()
         LocalStore.attach(filesDir)
@@ -78,6 +101,7 @@ class MainActivity : ComponentActivity() {
         val next = paletteFingerprint()
         if (lastPaletteFingerprint != 0 && next != lastPaletteFingerprint) {
             AtmosphereRefresh.version++
+            installShortcuts()
         }
         lastPaletteFingerprint = next
     }
@@ -180,7 +204,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
         runCatching {
             val manager = getSystemService(ShortcutManager::class.java) ?: return
-            fun quick(id: String, label: String, category: String?): ShortcutInfo {
+            fun quick(id: String, label: String, category: String?, iconRes: Int): ShortcutInfo {
                 val intent = Intent(this, MainActivity::class.java).apply {
                     action = ACTION_QUICK_ADD
                     putExtra("baki.type", "expense")
@@ -190,14 +214,14 @@ class MainActivity : ComponentActivity() {
                 return ShortcutInfo.Builder(this, id)
                     .setShortLabel(label)
                     .setLongLabel(if (category != null) "Add $label" else "Add expense")
-                    .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                    .setIcon(Icon.createWithResource(this, iconRes))
                     .setIntent(intent)
                     .build()
             }
             val startShift = ShortcutInfo.Builder(this, "start_shift")
                 .setShortLabel("Start shift")
                 .setLongLabel("Start live shift")
-                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_shift))
                 .setIntent(
                     Intent(this, MainActivity::class.java).apply {
                         action = "start_shift"
@@ -208,13 +232,13 @@ class MainActivity : ComponentActivity() {
             val qr = ShortcutInfo.Builder(this, "payment_qr")
                 .setShortLabel("My QR")
                 .setLongLabel("Show payment QR")
-                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_qr))
                 .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_OPEN_QR))
                 .build()
             manager.dynamicShortcuts = listOf(
                 startShift,
-                quick("quick_fuel", "Fuel", "fuel"),
-                quick("quick_expense", "Expense", null),
+                quick("quick_fuel", "Fuel", "fuel", R.drawable.ic_shortcut_fuel),
+                quick("quick_expense", "Expense", null, R.drawable.ic_shortcut_expense),
                 qr,
             )
         }

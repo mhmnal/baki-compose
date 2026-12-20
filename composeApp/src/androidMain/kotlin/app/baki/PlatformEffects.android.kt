@@ -231,13 +231,27 @@ actual object PlatformEffects {
 }
 
 @androidx.compose.runtime.Composable
-actual fun PlatformSystemBars(dark: Boolean) {
+actual fun PlatformSystemBars(dark: Boolean, surfaceArgb: Int) {
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     androidx.compose.runtime.SideEffect {
         val act = activity ?: return@SideEffect
         val c = androidx.core.view.WindowCompat.getInsetsController(act.window, act.window.decorView)
         c.isAppearanceLightStatusBars = !dark
         c.isAppearanceLightNavigationBars = !dark
+        if (surfaceArgb != 0) {
+            runCatching {
+                val opaque = surfaceArgb or (0xFF shl 24)
+                val desc = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    android.app.ActivityManager.TaskDescription.Builder()
+                        .setPrimaryColor(opaque)
+                        .build()
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.app.ActivityManager.TaskDescription(null, 0, opaque)
+                }
+                act.setTaskDescription(desc)
+            }
+        }
     }
 }
 
