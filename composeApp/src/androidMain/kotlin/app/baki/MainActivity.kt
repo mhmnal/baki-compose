@@ -94,6 +94,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             App()
         }
+        // Hold the native Android 12+ dynamic splash until the encrypted ledger finishes opening
+        // (with a 1.5 s safety cap) so there is zero intermediate loading-screen flash.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !AppStartupState.ready) {
+            val contentView = findViewById<android.view.View>(android.R.id.content)
+            val bootStartMs = android.os.SystemClock.uptimeMillis()
+            contentView?.viewTreeObserver?.addOnPreDrawListener(
+                object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        val ready = AppStartupState.ready ||
+                            (android.os.SystemClock.uptimeMillis() - bootStartMs >= 1_500L)
+                        if (ready) {
+                            contentView.viewTreeObserver.removeOnPreDrawListener(this)
+                            return true
+                        }
+                        return false
+                    }
+                },
+            )
+        }
     }
 
     override fun onResume() {

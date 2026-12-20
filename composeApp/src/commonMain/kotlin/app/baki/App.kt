@@ -118,6 +118,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Tracks when the encrypted store has finished opening so Android 12+ can hold its native splash. */
+object AppStartupState {
+    @Volatile
+    var ready: Boolean = false
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(initialRepo: BakiRepo? = null) {
@@ -131,6 +137,7 @@ fun App(initialRepo: BakiRepo? = null) {
         StartupGate()
         return
     }
+    SideEffect { AppStartupState.ready = true }
     val repo = loadedRepo!!
     androidx.compose.runtime.DisposableEffect(repo) {
         ActiveRepoHolder.attach(repo)
@@ -244,10 +251,10 @@ private fun PairServerDialog(
     )
 }
 
-/** Static first frame while the encrypted ledger opens off the UI thread. */
+/** Fallback loading frame while the encrypted ledger opens off the UI thread (Desktop / API < 31). */
 @Composable
 private fun StartupGate() {
-    BakiTheme(mode = "auto") {
+    BakiTheme(mode = "auto", dynamicColor = supportsDynamicColor()) {
         Box(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center,
@@ -257,12 +264,7 @@ private fun StartupGate() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(
-                        Modifier.size(30.dp).clip(MaterialTheme.shapes.extraSmall).background(BraunCarbon),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(BraunSignalVermilion))
-                    }
+                    BakiBrandMark(size = 30.dp)
                     Text(
                         "Baki",
                         color = MaterialTheme.colorScheme.onSurface,
@@ -2083,7 +2085,12 @@ private fun EntryDialog(
                 Button(
                     enabled = cents > 0 && dateValid,
                     onClick = { onSave(type, cents, cat, note, date, odo.toIntOrNull()) },
-                    colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = scheme.primary,
+                        contentColor = scheme.onPrimary,
+                        disabledContainerColor = scheme.surfaceContainerHighest,
+                        disabledContentColor = scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                    ),
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
@@ -2147,17 +2154,7 @@ private fun EntryDialog(
                     filled = true,
                     contentDescription = "Amount in Malaysian ringgit",
                     focusRequester = amountFocus,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = scheme.primaryContainer,
-                        unfocusedContainerColor = scheme.surfaceContainerHigh,
-                        focusedTextColor = scheme.onPrimaryContainer,
-                        unfocusedTextColor = scheme.onSurface,
-                        focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                        unfocusedLabelColor = scheme.onSurfaceVariant,
-                        cursorColor = scheme.onPrimaryContainer,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
+                    colors = bakiHeroAmountColors(),
                 )
                 val recentAmounts = remember(entries, type, cat) {
                     recentCategoryAmounts(entries, type, cat, limit = 3)
@@ -2679,17 +2676,7 @@ private fun AddPayoutDialog(onDismiss: () -> Unit, onAdd: (Long) -> Unit) {
                 textStyle = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"),
                 shape = MaterialTheme.shapes.extraLarge,
                 filled = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = scheme.primaryContainer,
-                    unfocusedContainerColor = scheme.surfaceContainerHigh,
-                    focusedTextColor = scheme.onPrimaryContainer,
-                    unfocusedTextColor = scheme.onSurface,
-                    focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                    unfocusedLabelColor = scheme.onSurfaceVariant,
-                    cursorColor = scheme.onPrimaryContainer,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
+                colors = bakiHeroAmountColors(),
             )
         }
 }
