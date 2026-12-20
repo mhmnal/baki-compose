@@ -65,11 +65,11 @@ fun loadConfig(): ClientConfig {
         runCatching { LocalStore.quarantine(CONFIG_FILE) }
         StoreHealth.loadError = "Client config could not be read; defaults restored."
         null
-    } ?: return ClientConfig()
+    } ?: return ClientConfig(allowWrites = !Caps.isDesktop)
     val cfg = runCatching { BakiJson.decodeFromString<ClientConfig>(raw) }.getOrElse {
         runCatching { LocalStore.quarantine(CONFIG_FILE) }
         StoreHealth.loadError = "Client config could not be parsed; defaults restored."
-        ClientConfig()
+        ClientConfig(allowWrites = !Caps.isDesktop)
     }
     val migrated = migrateStorageEngine(cfg)
     if (migrated != cfg) {

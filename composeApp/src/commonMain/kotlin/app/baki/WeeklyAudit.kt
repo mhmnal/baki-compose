@@ -90,44 +90,40 @@ fun WeeklyAuditPage(
                     ReceiptCard(reduceMotion = LocalReducedMotion.current) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                PhoneSectionLabel("week close", color = scheme.primary)
+                                PhoneSectionLabel("weekly review", color = scheme.primary)
                                 Text(
                                     "${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}",
                                     color = scheme.onSurface,
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                             }
-                            BakiStamp(
-                                if (view.isClosed) "CLOSED" else "OPEN",
-                                tone = if (view.isClosed) StampTone.Lime else StampTone.Outline,
-                            )
+                            if (view.statement != null) {
+                                BakiStamp(
+                                    if (view.statementReconciled) "RECONCILED" else "STATEMENT",
+                                    tone = if (view.statementReconciled) StampTone.Lime else StampTone.Outline,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(Space.s))
                         val largeType = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+                        val stmtLabel = view.statement?.let { "RM ${rm((it.weekly * 100).roundToLong())}" } ?: "Not imported"
+                        val gapLabel = view.grossGap?.let(::signedMoney) ?: "—"
                         if (largeType) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                                 AuditMetric("Operating net", "RM ${rm(view.recordedNet)}", Modifier.fillMaxWidth(), emphasis = true)
-                                AuditMetric("Received", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}", Modifier.fillMaxWidth())
-                                AuditMetric(
-                                    "Gross variance",
-                                    if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross),
-                                    Modifier.fillMaxWidth(),
-                                )
+                                AuditMetric("Statement", stmtLabel, Modifier.fillMaxWidth())
+                                AuditMetric("Gross gap", gapLabel, Modifier.fillMaxWidth())
                             }
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                                 AuditMetric("Operating net", "RM ${rm(view.recordedNet)}", Modifier.weight(1.2f), emphasis = true)
-                                AuditMetric("Received", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}", Modifier.weight(1f))
-                                AuditMetric(
-                                    "Gross variance",
-                                    if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross),
-                                    Modifier.weight(0.9f),
-                                )
+                                AuditMetric("Statement", stmtLabel, Modifier.weight(1f))
+                                AuditMetric("Gross gap", gapLabel, Modifier.weight(0.9f))
                             }
                         }
                         Spacer(Modifier.height(Space.s))
                         Text(
-                            if (view.isClosed) "Closed ${view.closeDate?.take(10) ?: "—"}" else "Open · Monday–Sunday",
+                            "Monday–Sunday · ${view.shiftCount} shift${if (view.shiftCount == 1) "" else "s"} · ${"%.1f".format(hours)}h",
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -190,14 +186,16 @@ fun WeeklyAuditPage(
                 }
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = Space.s)) {
-                        Button(
-                            onClick = onQuickClose,
-                            enabled = !repo.readOnly,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                            shape = CircleShape,
-                        ) {
-                            Text(if (view.isClosed) "Review close" else "Close week", style = MaterialTheme.typography.labelLargeEmphasized)
+                        if (statement != null) {
+                            Button(
+                                onClick = onQuickClose,
+                                enabled = !repo.readOnly,
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                                shape = CircleShape,
+                            ) {
+                                Text("Statement & breakdown", style = MaterialTheme.typography.labelLargeEmphasized)
+                            }
                         }
                         TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                             Text("Done", color = scheme.onSurfaceVariant)

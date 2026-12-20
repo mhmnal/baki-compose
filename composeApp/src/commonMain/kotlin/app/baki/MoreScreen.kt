@@ -372,10 +372,6 @@ internal fun MoreScreen(
         Spacer(Modifier.height(Space.m))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(moreScroll)) {
         if (moreTab == MoreTab.SHIFT) {
-        SectionTitle("Payment QR")
-        Spacer(Modifier.height(Space.s))
-        PaymentQrSection()
-        Spacer(Modifier.height(Space.l))
         SectionTitle("Vehicle")
         Spacer(Modifier.height(Space.s))
         Surface(
@@ -768,7 +764,7 @@ internal fun MoreScreen(
 
         if (moreTab == MoreTab.MONEY) {
         val portableBackup = remember(repo.config.lastBackupAt) { PlatformEffects.portableBackupExists() }
-        val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, repo.config.lastBackupShifts, repo.config.lastBackupStatements, portableBackup) {
+        val healthReport = remember(repo.store, repo.config.lastBackupAt, repo.config.lastBackupEntries, repo.config.lastBackupShifts, repo.config.lastBackupStatements, repo.config.serverUrl, portableBackup) {
             dataHealth(
                 repo.store,
                 repo.config.lastBackupAt,
@@ -777,6 +773,7 @@ internal fun MoreScreen(
                 lastBackupStatements = repo.config.lastBackupStatements,
                 lastBackupCommitments = repo.config.lastBackupCommitments,
                 portableBackupExists = portableBackup,
+                serverSyncConfigured = repo.config.serverUrl.isNotBlank(),
             )
         }
         DataHealthCard(healthReport, onOpen = { dataHealthOpen = true })
@@ -1237,16 +1234,6 @@ internal fun MoreScreen(
         }
 
         if (moreTab == MoreTab.APP) {
-        SectionTitle("Safety")
-        Spacer(Modifier.height(Space.s))
-        SwitchRow(
-            title = "Allow writes",
-            sub = if (repo.readOnly) "off — this app only reads your data" else "on — changes here reach the real ledger",
-            checked = !repo.readOnly,
-            warn = !repo.readOnly,
-            onChange = { repo.setAllowWrites(it) },
-        )
-        Spacer(Modifier.height(Space.l))
         SectionTitle("Appearance")
         Spacer(Modifier.height(Space.s))
         ConnectedChoiceGroup(
@@ -1299,20 +1286,6 @@ internal fun MoreScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        Spacer(Modifier.height(Space.l))
-        SectionTitle("Motion")
-        Spacer(Modifier.height(Space.s))
-        SwitchRow(
-            title = "Reduce motion",
-            sub = if (repo.config.reducedMotion) "on — snaps transitions, disables sweeps"
-            else "off — smooth springs and sweeps",
-            checked = repo.config.reducedMotion,
-            onChange = { repo.setReducedMotion(it) },
-        )
-        Text(
-            "Android also applies the system animation scale.",
-            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-        )
         }
 
         if (moreTab == MoreTab.MONEY) {
@@ -1447,26 +1420,13 @@ internal fun MoreScreen(
             shape = CircleShape, modifier = Modifier.fillMaxWidth(),
         ) { Text("Export routes (GPX · 30 days)", style = MaterialTheme.typography.labelLarge ) }
         Spacer(Modifier.height(Space.l))
-        SectionTitle("Home screen")
-        Spacer(Modifier.height(Space.s))
-        Text(
-            "The live shift widget mirrors the clock and payouts. Add it from the launcher; it never writes ledger records.",
-            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(Space.s))
-        Button(
-            onClick = { PlatformEffects.requestLiveWidget() },
-            colors = ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
-            shape = CircleShape, modifier = Modifier.fillMaxWidth(),
-        ) { Text("Add the live widget", style = MaterialTheme.typography.labelLarge ) }
+        SectionTitle("On this device")
         Spacer(Modifier.height(Space.s))
         Button(
             onClick = { confirmReset = true },
             colors = ButtonDefaults.buttonColors(containerColor = scheme.surfaceContainerHigh, contentColor = scheme.error),
             shape = CircleShape, modifier = Modifier.fillMaxWidth(),
         ) { Text("Reset local device", style = MaterialTheme.typography.labelLarge ) }
-        Spacer(Modifier.height(Space.l))
-        SectionTitle("On this device")
         Spacer(Modifier.height(Space.s))
         ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
             listOf(

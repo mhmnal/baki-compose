@@ -42,8 +42,19 @@ class DataHealthTest {
         assertEquals(2, report.fuelFills)
         assertTrue(report.needsOdometer)
         assertTrue(report.backupStale)
-        assertEquals(1, report.openWeek?.shiftCount)
+        assertNull(report.openWeek)
         assertTrue(report.hasIssues)
+
+        // When server sync is configured, local phone Downloads backup staleness is suppressed.
+        val syncedReport = dataHealth(
+            store = store,
+            lastBackupAt = null,
+            lastBackupEntries = 0,
+            now = 1_800_000_000_000L,
+            today = day,
+            serverSyncConfigured = true,
+        )
+        assertFalse(syncedReport.backupStale)
     }
 
     @Test

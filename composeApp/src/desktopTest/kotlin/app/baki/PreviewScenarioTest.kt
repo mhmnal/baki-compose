@@ -40,7 +40,6 @@ class PreviewScenarioTest {
         val store = PreviewScenario.generate(end, 7L)
         val report = dataHealth(store, lastBackupAt = null, lastBackupEntries = 0, today = end.toString())
         assertTrue(report.payoutGapTotal > 0)
-        assertNotNull(report.openWeek)
         assertTrue(report.backupStale)
     }
 }

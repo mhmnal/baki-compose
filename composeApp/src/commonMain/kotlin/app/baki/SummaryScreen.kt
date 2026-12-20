@@ -405,23 +405,18 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     PhoneSectionLabel(
-                        "week close",
+                        "weekly review",
                         color = scheme.primary,
                         style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     )
                     Text("${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}", color = scheme.onSurface, style = MaterialTheme.typography.titleSmall)
                 }
-                BakiStamp(
-                    if (view.isClosed) "CLOSED" else "OPEN",
-                    tone = if (view.isClosed) StampTone.Lime else StampTone.Outline,
-                )
-            }
-            if (view.isClosed) {
-                Spacer(Modifier.height(Space.s))
-                FoilSecurityStrip(
-                    leading = "WEEK CLOSED · RECONCILED",
-                    trailing = "RM ${rm(view.recordedNet)}",
-                )
+                if (view.statement != null) {
+                    BakiStamp(
+                        if (view.statementReconciled) "RECONCILED" else "STATEMENT",
+                        tone = if (view.statementReconciled) StampTone.Lime else StampTone.Outline,
+                    )
+                }
             }
             Spacer(Modifier.height(Space.s))
             val stackClose = LocalDensity.current.fontScale >= 1.3f
@@ -430,20 +425,22 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                 fontFeatureSettings = "tnum",
                 fontWeight = FontWeight.Bold,
             )
+            val rightLabel = if (view.statement != null) "Statement weekly" else "Logged gross"
+            val rightValue = view.statement?.let { "RM ${rm((it.weekly * 100).roundToLong())}" } ?: "RM ${rm(view.reconciledGross)}"
             if (stackClose) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Column {
-                        Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text("Operating net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = recordedNetStyle)
                     }
                     Column {
-                        Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(rightLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Text(
-                            if (!view.isClosed && view.received == 0L) "Not entered" else "RM ${rm(view.received)}",
-                            color = if (!view.isClosed && view.received == 0L) scheme.onSurfaceVariant else scheme.onSurface,
+                            rightValue,
+                            color = scheme.onSurface,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFeatureSettings = "tnum",
-                                fontWeight = if (!view.isClosed && view.received == 0L) FontWeight.Normal else FontWeight.Bold,
+                                fontWeight = FontWeight.Bold,
                             ),
                         )
                     }
@@ -451,17 +448,17 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        Text("Recorded net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text("Operating net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = recordedNetStyle)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("Received", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(rightLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         Text(
-                            if (!view.isClosed && view.received == 0L) "Not entered" else "RM ${rm(view.received)}",
-                            color = if (!view.isClosed && view.received == 0L) scheme.onSurfaceVariant else scheme.onSurface,
+                            rightValue,
+                            color = scheme.onSurface,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFeatureSettings = "tnum",
-                                fontWeight = if (!view.isClosed && view.received == 0L) FontWeight.Normal else FontWeight.Bold,
+                                fontWeight = FontWeight.Bold,
                             ),
                         )
                     }
@@ -470,10 +467,9 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
             Spacer(Modifier.height(Space.xs))
             Text(
                 when {
-                    view.isClosed -> "Closed ${view.closeDate?.take(10) ?: "—"} · review or reopen"
-                    view.statement == null -> "No statement imported · enter what you actually received"
-                    !view.statementReconciled -> "Statement is not reconciled"
-                    else -> "Ready to close"
+                    view.statement == null -> "${view.shiftCount} shift${if (view.shiftCount == 1) "" else "s"} · no statement imported yet"
+                    view.statementReconciled -> "Statement reconciled · gap ${signedMoney(view.grossGap ?: 0L)}"
+                    else -> "Statement imported · gap ${signedMoney(view.grossGap ?: 0L)}"
                 },
                 color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
             )
@@ -489,7 +485,7 @@ private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
                     contentColor = scheme.onPrimary,
                 ),
             ) {
-                Text(if (view.isClosed) "Review" else "Review week", style = MaterialTheme.typography.labelLargeEmphasized)
+                Text("Review week", style = MaterialTheme.typography.labelLargeEmphasized)
             }
             TextButton(onClick = { pickerOpen = true }, modifier = Modifier.heightIn(min = Control.primary).testTag("week-close-picker")) {
                 Text("Weeks", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
@@ -551,8 +547,8 @@ private fun WeekPickerSheet(
                         )
                     }
                     Text(
-                        if (option.isClosed) "CLOSED" else "OPEN",
-                        color = if (option.weekStart == selectedWeek) scheme.onPrimaryContainer else if (option.isClosed) scheme.tertiary else scheme.secondary,
+                        if (option.hasStatement) "STATEMENT" else "SHIFTS",
+                        color = if (option.weekStart == selectedWeek) scheme.onPrimaryContainer else if (option.hasStatement) scheme.tertiary else scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     )
                 }
@@ -565,85 +561,40 @@ private fun WeekPickerSheet(
 internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekCloseView, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var received by remember(weekStart) { mutableStateOf(centsDigits(initial.received)) }
     var saving by remember { mutableStateOf(false) }
-    var breakdownOpen by remember { mutableStateOf(false) }
+    var breakdownOpen by remember { mutableStateOf(initial.statement != null) }
     var bIncentives by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.incentives * 100).roundToLong()) } ?: "") }
     var bTips by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.tips * 100).roundToLong()) } ?: "") }
     var bNetGsf by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.netGsf * 100).roundToLong()) } ?: "") }
     var bRate by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { if (it.netGsfRate > 0) "%.1f".format(it.netGsfRate) else "" } ?: "") }
     var bDelivery by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.deliveryIncentive * 100).roundToLong()) } ?: "") }
     var bOtherPayments by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.otherPayments * 100).roundToLong()) } ?: "") }
-    var allocateConfirm by remember { mutableStateOf(false) }
-    var setAsideOpen by remember { mutableStateOf(false) }
-    var setAsideText by remember { mutableStateOf(repo.store.settings.setAsidePercent.toString()) }
-    val cents = centsFromDigits(received)
     val view = remember(repo.store, weekStart) { weekCloseView(repo.store, weekStart) }
-    val statementWeeklyCents = view.statement?.let { (it.weekly * 100).roundToLong() } ?: 0L
-    val allocationCapacity = remember(repo.store, weekStart) { statementAllocationCapacity(repo.store, weekStart) }
-    val alreadyAllocated = remember(repo.store, weekStart) {
-        repo.store.shifts.any { shift -> weekStartOf(shift.date) == weekStart && shift.payouts.any { it.source == "statement:$weekStart" } }
-    }
-    val setAside = remember(statementWeeklyCents, repo.store.settings.setAsidePercent) {
-        weeklySetAside(statementWeeklyCents, repo.store.settings.setAsidePercent)
-    }
-    val readiness = remember(view, cents, allocationCapacity, alreadyAllocated) {
-        weekReadiness(
-            view = view,
-            enteredReceivedCents = cents ?: 0L,
-            remainingCapacityCents = allocationCapacity,
-            alreadyAllocated = alreadyAllocated,
-            closedReceivedCents = if (view.isClosed) view.received else 0L,
-        )
-    }
     BakiSheet(
         onDismiss = onDismiss,
         footer = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (view.isClosed) {
-                    TextButton(
-                        modifier = Modifier.testTag("week-close-reopen"),
-                        enabled = !repo.readOnly && !saving,
-                        onClick = {
-                            scope.launch {
-                                saving = true
-                                repo.reopenWeek(weekStart)
-                                saving = false
-                                onDismiss()
-                            }
-                        },
-                    ) { Text("Reopen", color = scheme.onSurfaceVariant) }
-                }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
-                Spacer(Modifier.width(Space.s))
                 Button(
-                    modifier = Modifier.testTag("week-close-confirm"),
-                    enabled = !repo.readOnly && !saving && view.hasActivity,
-                    onClick = {
-                        scope.launch {
-                            saving = true
-                            if (repo.closeWeek(weekStart, if (received.isBlank()) view.received else cents)) onDismiss()
-                            saving = false
-                        }
-                    },
-                ) { Text(if (view.isClosed) "Save close" else "Close week") }
+                    onClick = onDismiss,
+                    enabled = !saving,
+                    shape = CircleShape,
+                ) { Text("Done") }
             }
         },
     ) {
-        Text("WEEK CLOSE", color = scheme.onSurfaceVariant, letterSpacing = 1.2.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+        Text("WEEKLY REVIEW", color = scheme.onSurfaceVariant, letterSpacing = 1.2.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
         Text("${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-        Text("Monday–Sunday · no ledger lock", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text("Monday–Sunday · read-only summary & statement breakdown", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         WeekCloseRow("Shifts", "${view.shiftCount} · ${"%.1f".format(view.hours)}h")
-        WeekCloseRow("Recorded shift net", "RM ${rm(view.recordedNet)}")
-        WeekCloseRow("Recorded gross", "RM ${rm(view.recordedGross)}")
+        WeekCloseRow("Operating net", "RM ${rm(view.recordedNet)}")
+        WeekCloseRow("Logged shift gross", "RM ${rm(view.recordedGross)}")
         if (view.standaloneEarnings > 0L) {
             WeekCloseRow("Standalone earnings (${view.standaloneEarningsCount})", "RM ${rm(view.standaloneEarnings)}")
         }
         if (view.statementAutoIncome > 0L) {
             WeekCloseRow("Statement extras posted", "RM ${rm(view.statementAutoIncome)}")
         }
-        WeekCloseRow("Payouts already recorded", "RM ${rm(view.recordedPayouts)}")
         view.statement?.let { st ->
             Spacer(Modifier.height(Space.xs))
             Text("STATEMENT", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
@@ -658,59 +609,21 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
             if (st.incentives > 0 || st.tips > 0) {
                 WeekCloseRow("Incentives / tips", "RM ${rm((st.incentives * 100.0).roundToLong())} / ${rm((st.tips * 100.0).roundToLong())}")
             }
+            view.grossGap?.let { WeeklyVarianceRow("Logged gross vs statement gross", it) }
             WeekCloseRow("Reconciled", if (view.statementReconciled) "yes" else "no")
-            WeekCloseRow("Statement payout allocation", if (alreadyAllocated) "allocated" else "not allocated")
-            WeekCloseRow(
-                "Readiness",
-                when {
-                    view.isClosed -> "closed"
-                    readiness.readyToClose -> "ready to close"
-                    readiness.nextStep == WeekCloseStep.USE_STATEMENT -> "use statement amount"
-                    readiness.nextStep == WeekCloseStep.ALLOCATE -> "allocate payout"
-                    readiness.nextStep == WeekCloseStep.RECONCILE -> "mark reconciled"
-                    else -> "incomplete"
-                },
-            )
-            if (statementWeeklyCents > 0L) {
-                WeekCloseRow("Set aside · ${setAside.percent}%", "RM ${rm(setAside.amountCents)}")
-                WeekCloseRow("Available after set-aside", "RM ${rm(setAside.availableCents)}")
-                Text(
-                    "Planning only · no reserve movement",
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
-                )
+            if (!repo.readOnly) {
                 TextButton(
-                    onClick = { setAsideText = setAside.percent.toString(); setAsideOpen = true },
-                    enabled = !repo.readOnly,
+                    onClick = {
+                        scope.launch {
+                            saving = true
+                            val ok = repo.setStatementReconciled(weekStart, !view.statementReconciled)
+                            saving = false
+                            if (ok) ActionFeedback.show(if (view.statementReconciled) "Statement reopened" else "Statement reconciled")
+                        }
+                    },
+                    enabled = !saving,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                ) { Text("Edit set-aside", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
-            }
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                if (!view.isClosed && !repo.readOnly && statementWeeklyCents > 0L) {
-                    TextButton(
-                        onClick = { received = centsDigits(statementWeeklyCents) },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) { Text("Use statement amount", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
-                }
-                if (!repo.readOnly && allocationCapacity > 0L && !alreadyAllocated) {
-                    TextButton(
-                        onClick = { allocateConfirm = true },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) { Text("Allocate payout", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
-                }
-                if (!repo.readOnly) {
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                saving = true
-                                val ok = repo.setStatementReconciled(weekStart, !view.statementReconciled)
-                                saving = false
-                                if (ok) ActionFeedback.show(if (view.statementReconciled) "Statement reopened" else "Statement reconciled")
-                            }
-                        },
-                        enabled = !saving,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) { Text(if (view.statementReconciled) "Reopen statement" else "Mark reconciled", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
-                }
+                ) { Text(if (view.statementReconciled) "Reopen statement" else "Mark reconciled", color = scheme.primary, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
             }
             TextButton(
                 onClick = { breakdownOpen = !breakdownOpen },
@@ -720,7 +633,7 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
         } ?: Text("No statement imported for this week.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         if (breakdownOpen && view.statement != null) {
             Text("WEEKLY EARNINGS BREAKDOWN", color = scheme.onSurfaceVariant, letterSpacing = 1.sp, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-            Text("Saving posts incentives, tips and delivery incentives as income entries automatically. Net GSF is informational and is not deducted from total earnings. The PDF weekly payout stays authoritative.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text("Saving posts incentives, tips, delivery incentives and other payments as income entries automatically. Net GSF is informational and is not deducted from total earnings.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             CentsField(digits = bIncentives, onDigitsChange = { bIncentives = it }, label = "Incentives (from PDF)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
             CentsField(digits = bTips, onDigitsChange = { bTips = it }, label = "Tips (from PDF)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
             CentsField(digits = bDelivery, onDigitsChange = { bDelivery = it }, label = "Delivery incentive (app)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
@@ -760,105 +673,6 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Save breakdown") }
-        }
-        Spacer(Modifier.height(Space.s))
-        Text("ACTUAL PAYOUT RECEIVED", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-        CentsField(
-            digits = received,
-            onDigitsChange = { received = it },
-            label = "Received RM",
-            prefix = "",
-            colors = OutlinedTextFieldDefaults.colors(),
-            enabled = !repo.readOnly && !view.isClosed,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (view.statement != null) {
-            WeeklyVarianceRow("Statement weekly vs received", (cents ?: view.received) - (view.statement.weekly * 100).roundToLong())
-        }
-        WeeklyVarianceRow("Recorded payouts vs received", (cents ?: view.received) - view.recordedPayouts)
-        view.grossGap?.let { WeeklyVarianceRow("Logged gross vs statement gross", it) }
-        Text(
-            if (repo.readOnly) "Read-only: enable Allow writes in More → App."
-            else if (view.isClosed) "Closed ${view.closeDate?.take(16)?.replace('T', ' ') ?: "—"}. Reopen to edit."
-            else "Enter the amount that actually landed, then close.",
-            color = if (repo.readOnly) scheme.secondary else scheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        if (setAsideOpen) {
-            BakiAlertDialog(
-                onDismissRequest = { setAsideOpen = false },
-                title = { Text("Weekly set-aside") },
-                text = {
-                    Column {
-                        Text("Keep a planned share of the weekly payout for tax or insurance. This changes the plan only; it does not move cash or create a reserve entry.")
-                        Spacer(Modifier.height(Space.m))
-                        OutlinedTextField(
-                            value = setAsideText,
-                            onValueChange = { setAsideText = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Percent (0–50)") },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = !saving,
-                        onClick = {
-                            scope.launch {
-                                saving = true
-                                val ok = repo.setSetAsidePercent(setAsideText.toIntOrNull() ?: 0)
-                                saving = false
-                                setAsideOpen = false
-                                if (ok) ActionFeedback.show("Set-aside plan saved")
-                            }
-                        },
-                    ) { Text("Save", color = scheme.primary) }
-                },
-                dismissButton = { TextButton(onClick = { setAsideOpen = false }) { Text("Cancel") } },
-            )
-        }
-        if (allocateConfirm) {
-            val amount = minOf(statementWeeklyCents, allocationCapacity)
-            BakiAlertDialog(
-                onDismissRequest = { allocateConfirm = false },
-                title = { Text("Allocate statement payout?") },
-                text = {
-                    Column {
-                        Text(
-                            "Allocate RM ${rm(amount)} across this week's unpaid shift gaps. " +
-                                "These payouts are labelled statement-funded, not observed cash.",
-                        )
-                        Spacer(Modifier.height(Space.s))
-                        val preview = remember(repo.store, weekStart, amount) { statementAllocationPreview(repo.store, weekStart, amount) }
-                        Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                            preview.forEach { line ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                    Text(prettyDate(line.date), color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                    Text("RM ${rm(line.amountCents)}", color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
-                                }
-                            }
-                        }
-                        if (preview.isEmpty()) Text("No unpaid shift gaps remain.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = !saving && amount > 0L,
-                        onClick = {
-                            scope.launch {
-                                saving = true
-                                val n = repo.allocateStatementPayout(weekStart, amount)
-                                saving = false
-                                allocateConfirm = false
-                                if (n > 0) ActionFeedback.show("Allocated statement payout across $n shifts")
-                            }
-                        },
-                    ) { Text("Allocate", color = scheme.primary) }
-                },
-                dismissButton = { TextButton(onClick = { allocateConfirm = false }) { Text("Cancel") } },
-            )
         }
     }
 }

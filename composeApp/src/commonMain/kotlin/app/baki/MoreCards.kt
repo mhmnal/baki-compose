@@ -47,7 +47,7 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
     ) {
         BakiDialogHeader("Statement history", "the paper trail", "▤")
         Text(
-            "${rows.size} imported week${if (rows.size == 1) "" else "s"} · $allocated allocated · $reconciled reconciled · $closed closed",
+            "${rows.size} imported week${if (rows.size == 1) "" else "s"} · $reconciled reconciled",
             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
         rows.forEachIndexed { index, st ->
@@ -102,12 +102,8 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
                 val status = statuses.getValue(st.weekStart)
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
                     BakiStamp(
-                        if (status.allocated) "ALLOCATED" else "UNALLOCATED",
-                        tone = if (status.allocated) StampTone.Pine else StampTone.Outline,
-                    )
-                    BakiStamp(
-                        if (status.closed) "CLOSED" else if (status.reconciled) "RECONCILED" else "OPEN",
-                        tone = if (status.closed) StampTone.Lime else if (status.reconciled) StampTone.Pine else StampTone.Outline,
+                        if (status.reconciled) "RECONCILED" else "OPEN",
+                        tone = if (status.reconciled) StampTone.Pine else StampTone.Outline,
                     )
                 }
                 val matches = check.hasLoggedActivity && kotlin.math.abs(gap) < 1.0 && check.insuranceMatches

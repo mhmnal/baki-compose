@@ -45,10 +45,11 @@ data class DataHealthReport(
     val openWeek: WeekOption?,
     val weekVariances: List<WeekCloseView>,
     val coverMismatches: List<StatementCheck> = emptyList(),
+    val serverSyncConfigured: Boolean = false,
 ) {
     val payoutGapTotal: Long get() = payoutGaps.sumOf { it.gapCents }
     val needsOdometer: Boolean get() = fuelFills > 0 && odometerFills < 2
-    val backupStale: Boolean get() = backupAt == null || backupFileMissing || (backupAgeDays ?: 0) >= 7 || backupBehindEntries
+    val backupStale: Boolean get() = !serverSyncConfigured && (backupAt == null || backupFileMissing || (backupAgeDays ?: 0) >= 7 || backupBehindEntries)
     val issueCount: Int get() = payoutGaps.size + missingDueBills.size + inactiveBills.size +
         overdueCommitments.size + staleCommitments.size +
         (if (needsOdometer) 1 else 0) + (if (backupStale) 1 else 0) +
@@ -68,6 +69,7 @@ fun dataHealth(
     now: Long = nowMillis(),
     today: String = todayIso(),
     portableBackupExists: Boolean = true,
+    serverSyncConfigured: Boolean = false,
 ): DataHealthReport {
     val gaps = store.shifts
         .mapNotNull { shift ->
@@ -107,16 +109,9 @@ fun dataHealth(
             lastBackupCommitments < store.commitments.count { it.active }
         )
 
-    val currentWeek = weekStartOf(today)
-    // Only flag completed past weeks as open so Monday morning doesn't raise a false alarm.
-    val open = weekOptions(store, today).firstOrNull { it.weekStart < currentWeek && !it.isClosed && it.shiftCount > 0 }
-    val variances = store.weekCloses.keys
-        .filter { store.weekCloses[it]?.closedAt?.isNotBlank() == true }
-        .sortedDescending()
-        .mapNotNull { week ->
-            val view = weekCloseView(store, week)
-            if ((view.cashVariance ?: 0L) != 0L) view else null
-        }
+    // Manual Week Close ceremony was retired in 0.148 in favor of read-only Weekly Review + Statement checks.
+    val open: WeekOption? = null
+    val variances: List<WeekCloseView> = emptyList()
 
     val coverMismatches = store.statements.values
         .sortedByDescending { it.weekStart }
@@ -138,6 +133,7 @@ fun dataHealth(
         openWeek = open,
         weekVariances = variances,
         coverMismatches = coverMismatches,
+        serverSyncConfigured = serverSyncConfigured,
     )
 }
 

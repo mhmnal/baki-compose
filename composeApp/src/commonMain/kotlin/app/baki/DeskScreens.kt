@@ -1908,8 +1908,10 @@ internal fun DeskAudit(
                     clipboard.setText(AnnotatedString(summary))
                     nav.toast("Week summary copied")
                 }) { Text("Copy summary", color = scheme.primary, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.width(Space.m))
-                BakiStamp(if (view.isClosed) "CLOSED" else "OPEN", tone = if (view.isClosed) StampTone.Lime else StampTone.Outline)
+                if (statement != null) {
+                    Spacer(Modifier.width(Space.m))
+                    BakiStamp(if (view.statementReconciled) "RECONCILED" else "STATEMENT", tone = if (view.statementReconciled) StampTone.Lime else StampTone.Outline)
+                }
             }
         }
         item {
@@ -1924,8 +1926,8 @@ internal fun DeskAudit(
                         ReceiptRule()
                         Spacer(Modifier.height(Space.m))
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-                            DeskMetric("RECEIVED", if (view.received == 0L && !view.isClosed) "Not entered" else "RM ${rm(view.received)}")
-                            DeskMetric("GROSS VAR", if (view.received == 0L && !view.isClosed) "—" else signedMoney(view.received - view.recordedGross))
+                            DeskMetric("STATEMENT", statement?.let { "RM ${rm((it.weekly * 100).roundToLong())}" } ?: "Not imported")
+                            DeskMetric("GROSS GAP", view.grossGap?.let(::signedMoney) ?: "—")
                             DeskMetric("NET/HR", "RM ${"%.2f".format(netHr)}")
                         }
                         Spacer(Modifier.height(Space.m))
@@ -2019,7 +2021,7 @@ internal fun DeskAudit(
                                 ) {
                                     Text(prettyDateShort(st.weekStart), color = scheme.primary, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
                                     Text(
-                                        "RM ${rm((st.income * 100).roundToLong())} · ${if (stStatus.closed) "closed" else if (stStatus.reconciled) "reconciled" else "open"}",
+                                        "RM ${rm((st.income * 100).roundToLong())} · ${if (stStatus.reconciled) "reconciled" else "open"}",
                                         color = scheme.onSurface,
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                                     )
@@ -2028,7 +2030,7 @@ internal fun DeskAudit(
                         }
                     }
                     val svc = remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
-                    val health = remember(store, repo.config.lastBackupAt) {
+                    val health = remember(store, repo.config.lastBackupAt, repo.config.serverUrl) {
                         dataHealth(
                             store = store,
                             lastBackupAt = repo.config.lastBackupAt,
@@ -2037,6 +2039,7 @@ internal fun DeskAudit(
                             lastBackupStatements = repo.config.lastBackupStatements,
                             lastBackupCommitments = repo.config.lastBackupCommitments,
                             portableBackupExists = PlatformEffects.portableBackupExists(),
+                            serverSyncConfigured = repo.config.serverUrl.isNotBlank(),
                         )
                     }
                     DeskAuditPlate(
