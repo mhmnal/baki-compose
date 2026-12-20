@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.145.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.145.0** |
+| versionCode | **371** |
+| APK | `dist/baki-compose-0.145.0.apk` · R8 · **8632916 bytes** |
+| SHA-256 | `d04b4e3c9465e5555f55e5ac4fa803c78943fa96307f61860c0e0600c3c02a81` |
+| Tests | **330 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.145.0 installed** |
+| Handoff | `feat/0.145-reliability-widgets-envelope-spec` |
+
+### Changed
+
+- fix(reliability): QrActivity async/tabs, Repo SQLite close & statement/commitment sync, Discovery IPv6/mDNS, Desktop polish, and server reserveTxns tombstones
+- fix(widgets): harden remaining 4 widget XML layouts for large font scales and narrow bounds
+- docs(plan): add Envelope + Reserve consolidation spec and refresh backlog
+
 ## Release — 0.144.0 (2026-12-20)
 
 | | |
