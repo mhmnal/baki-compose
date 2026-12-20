@@ -160,6 +160,13 @@ fun WeeklyAuditPage(
                             AuditLine("Gross", "RM ${rm((statement.income * 100).roundToLong())}")
                             AuditLine("Deductions", "RM ${rm((abs(statement.deductions) * 100).roundToLong())}")
                             AuditLine("Weekly payout", "RM ${rm((statement.weekly * 100).roundToLong())}")
+                            if (view.standaloneEarnings > 0L) {
+                                AuditLine("Standalone earnings (${view.standaloneEarningsCount})", "RM ${rm(view.standaloneEarnings)}")
+                            }
+                            if (view.statementAutoIncome > 0L) {
+                                AuditLine("Statement extras posted", "RM ${rm(view.statementAutoIncome)}")
+                            }
+                            view.grossGap?.let { AuditLine("Gross gap", signedMoney(it)) }
                             AuditLine("Insurance", "${statement.insuranceCount ?: "—"}")
                         }
                     }

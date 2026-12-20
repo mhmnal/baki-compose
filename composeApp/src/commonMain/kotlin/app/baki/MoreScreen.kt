@@ -1203,15 +1203,16 @@ internal fun MoreScreen(
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 )
                 val check = statementCheck(repo.store, latest)
-                val gap = check.loggedGross / 100.0 - latest.income
-                if (check.loggedShifts == 0) {
+                val gap = check.totalLoggedGross / 100.0 - latest.income
+                if (!check.hasLoggedActivity) {
                     Text(
-                        "no shifts logged for this week (Grab RM ${rm(latest.income)})",
+                        "no shifts or standalone earnings logged for this week (Grab RM ${rm(latest.income)})",
                         color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     )
                 } else {
+                    val countNote = if (check.standaloneCount > 0) "${check.loggedShifts} shifts + ${check.standaloneCount} standalone" else "${check.loggedShifts} shifts"
                     Text(
-                        "logged ${check.loggedShifts} shifts · RM ${rm(check.loggedGross / 100.0)} · Grab RM ${rm(latest.income)} · gap RM ${rm(gap)}",
+                        "logged $countNote · RM ${rm(check.totalLoggedGross / 100.0)} · Grab RM ${rm(latest.income)} · gap RM ${rm(gap)}",
                         color = if (kotlin.math.abs(gap) < 1.0) scheme.tertiary else scheme.secondary,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     )

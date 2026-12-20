@@ -681,7 +681,14 @@ data class StatementCheck(
     val appInsurance: Int,
     /** Null when the import predates insurance-count capture. */
     val statementInsurance: Int?,
+    /** Standalone driving income logged under `earnings` outside shifts in the same week. */
+    val standaloneEarnings: Long = 0L,
+    val standaloneCount: Int = 0,
+    /** Statement incentives/tips/other payments already auto-posted for this week. */
+    val statementAutoIncome: Long = 0L,
 ) {
+    val totalLoggedGross: Long get() = loggedGross + standaloneEarnings + statementAutoIncome
+    val hasLoggedActivity: Boolean get() = loggedShifts > 0 || standaloneCount > 0
     val insuranceKnown: Boolean get() = statementInsurance != null
     val insuranceMatches: Boolean get() = insuranceKnown && appInsurance == statementInsurance
 }
@@ -690,6 +697,14 @@ fun statementCheck(store: Store, statement: Statement): StatementCheck {
     val start = statement.weekStart
     val end = addDays(start, 7)
     val week = store.shifts.filter { it.date >= start && it.date < end }
+    val autoIds = autoStatementEntryIds(start)
+    val standalone = store.entries.filter {
+        it.date >= start && it.date < end && it.type == "income" &&
+            it.cat == "earnings" && it.id !in autoIds
+    }
+    val statementAuto = store.entries
+        .filter { it.id in autoIds && it.type == "income" }
+        .sumOf { it.amount }
     val windows = coverWindows(store.shifts, anchorMs = store.settings.coverAnchorMs)
     val appInsurance = week.sumOf { windows[it.id] ?: 0 }
     return StatementCheck(
@@ -697,6 +712,9 @@ fun statementCheck(store: Store, statement: Statement): StatementCheck {
         loggedShifts = week.size,
         appInsurance = appInsurance,
         statementInsurance = statement.insuranceCount,
+        standaloneEarnings = standalone.sumOf { it.amount },
+        standaloneCount = standalone.size,
+        statementAutoIncome = statementAuto,
     )
 }
 

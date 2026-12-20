@@ -1983,6 +1983,13 @@ internal fun DeskAudit(
                         } else {
                             DeskAuditLine("Weekly payout", "RM ${rm((statement.weekly * 100).roundToLong())}")
                             DeskAuditLine("Gross", "RM ${rm((statement.income * 100).roundToLong())}")
+                            if (view.standaloneEarnings > 0L) {
+                                DeskAuditLine("Standalone earnings (${view.standaloneEarningsCount})", "RM ${rm(view.standaloneEarnings)}")
+                            }
+                            if (view.statementAutoIncome > 0L) {
+                                DeskAuditLine("Statement extras posted", "RM ${rm(view.statementAutoIncome)}")
+                            }
+                            view.grossGap?.let { DeskAuditLine("Gross gap", signedMoney(it)) }
                             DeskAuditLine("Insurance", "${statement.insuranceCount ?: "—"}")
                         }
                     }

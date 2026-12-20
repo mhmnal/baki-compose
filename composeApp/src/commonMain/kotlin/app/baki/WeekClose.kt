@@ -19,8 +19,12 @@ data class WeekCloseView(
     val grossGap: Long?,
     val payoutVariance: Long,
     val cashVariance: Long?,
+    val standaloneEarnings: Long = 0L,
+    val standaloneEarningsCount: Int = 0,
+    val statementAutoIncome: Long = 0L,
 ) {
-    val hasActivity: Boolean get() = shiftCount > 0 || statement != null
+    val reconciledGross: Long get() = recordedGross + standaloneEarnings + statementAutoIncome
+    val hasActivity: Boolean get() = shiftCount > 0 || standaloneEarningsCount > 0 || statement != null
     val closeDate: String? get() = close?.closedAt?.takeIf { it.isNotBlank() }
 }
 
@@ -31,10 +35,20 @@ fun weekCloseView(store: Store, weekStart: String): WeekCloseView {
     val close = store.weekCloses[weekStart]
     val net = shifts.sumOf { operatingMetrics(store, it).net * 100 }.roundToLong()
     val gross = shifts.sumOf { it.gross + it.incentive }
+    val autoIds = autoStatementEntryIds(weekStart)
+    val standaloneEntries = store.entries.filter {
+        it.date >= weekStart && it.date < end && it.type == "income" &&
+            it.cat == "earnings" && it.id !in autoIds
+    }
+    val standaloneEarnings = standaloneEntries.sumOf { it.amount }
+    val statementAutoIncome = store.entries
+        .filter { it.id in autoIds && it.type == "income" }
+        .sumOf { it.amount }
     val payouts = shifts.sumOf { sh -> sh.payouts.sumOf { it.c } }
     val received = close?.receivedCents ?: payouts
     val statementWeekly = statement?.let { (it.weekly * 100).roundToLong() }
     val statementGross = statement?.let { (it.income * 100).roundToLong() }
+    val reconciledGross = gross + standaloneEarnings + statementAutoIncome
     return WeekCloseView(
         weekStart = weekStart,
         weekEnd = addDays(weekStart, 6),
@@ -48,9 +62,12 @@ fun weekCloseView(store: Store, weekStart: String): WeekCloseView {
         close = close,
         received = received,
         isClosed = close?.closedAt?.isNotBlank() == true,
-        grossGap = statementGross?.let { gross - it },
+        grossGap = statementGross?.let { reconciledGross - it },
         payoutVariance = received - payouts,
         cashVariance = statementWeekly?.let { received - it },
+        standaloneEarnings = standaloneEarnings,
+        standaloneEarningsCount = standaloneEntries.size,
+        statementAutoIncome = statementAutoIncome,
     )
 }
 
@@ -66,6 +83,11 @@ data class WeekOption(
 fun weekOptions(store: Store, today: String): List<WeekOption> {
     val weeks = linkedSetOf(weekStartOf(today))
     for (sh in store.shifts) weeks += weekStartOf(sh.date)
+    for (e in store.entries) {
+        if (e.type == "income" && e.cat == "earnings" && !e.id.startsWith("statement-auto-")) {
+            weeks += weekStartOf(e.date)
+        }
+    }
     for (week in store.statements.keys) weeks += week
     for (week in store.weekCloses.keys) weeks += week
     return weeks

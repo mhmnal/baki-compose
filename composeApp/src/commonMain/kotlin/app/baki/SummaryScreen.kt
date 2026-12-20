@@ -573,6 +573,7 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
     var bNetGsf by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.netGsf * 100).roundToLong()) } ?: "") }
     var bRate by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { if (it.netGsfRate > 0) "%.1f".format(it.netGsfRate) else "" } ?: "") }
     var bDelivery by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.deliveryIncentive * 100).roundToLong()) } ?: "") }
+    var bOtherPayments by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.otherPayments * 100).roundToLong()) } ?: "") }
     var allocateConfirm by remember { mutableStateOf(false) }
     var setAsideOpen by remember { mutableStateOf(false) }
     var setAsideText by remember { mutableStateOf(repo.store.settings.setAsidePercent.toString()) }
@@ -636,6 +637,12 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
         WeekCloseRow("Shifts", "${view.shiftCount} · ${"%.1f".format(view.hours)}h")
         WeekCloseRow("Recorded shift net", "RM ${rm(view.recordedNet)}")
         WeekCloseRow("Recorded gross", "RM ${rm(view.recordedGross)}")
+        if (view.standaloneEarnings > 0L) {
+            WeekCloseRow("Standalone earnings (${view.standaloneEarningsCount})", "RM ${rm(view.standaloneEarnings)}")
+        }
+        if (view.statementAutoIncome > 0L) {
+            WeekCloseRow("Statement extras posted", "RM ${rm(view.statementAutoIncome)}")
+        }
         WeekCloseRow("Payouts already recorded", "RM ${rm(view.recordedPayouts)}")
         view.statement?.let { st ->
             Spacer(Modifier.height(Space.xs))
@@ -643,9 +650,11 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
             WeekCloseRow("Gross", "RM ${rm((st.income * 100).roundToLong())}")
             WeekCloseRow("Deductions", "− RM ${rm((kotlin.math.abs(st.deductions) * 100).roundToLong())}")
             WeekCloseRow("Weekly payout", "RM ${rm((st.weekly * 100).roundToLong())}")
+            if (st.deliveryNet > 0) WeekCloseRow("Delivery net · PDF", "RM ${rm((st.deliveryNet * 100.0).roundToLong())}")
             if (st.netGsf > 0) WeekCloseRow("Net GSF · informational", "RM ${rm((st.netGsf * 100.0).roundToLong())}")
             if (st.netGsfRate > 0) WeekCloseRow("Net GSF rate", "${"%.1f".format(st.netGsfRate)}%")
             if (st.deliveryIncentive > 0) WeekCloseRow("Delivery incentive · app", "RM ${rm((st.deliveryIncentive * 100.0).roundToLong())}")
+            if (st.otherPayments > 0) WeekCloseRow("Other payments · PDF", "RM ${rm((st.otherPayments * 100.0).roundToLong())}")
             if (st.incentives > 0 || st.tips > 0) {
                 WeekCloseRow("Incentives / tips", "RM ${rm((st.incentives * 100.0).roundToLong())} / ${rm((st.tips * 100.0).roundToLong())}")
             }
@@ -715,6 +724,7 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
             CentsField(digits = bIncentives, onDigitsChange = { bIncentives = it }, label = "Incentives (from PDF)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
             CentsField(digits = bTips, onDigitsChange = { bTips = it }, label = "Tips (from PDF)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
             CentsField(digits = bDelivery, onDigitsChange = { bDelivery = it }, label = "Delivery incentive (app)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
+            CentsField(digits = bOtherPayments, onDigitsChange = { bOtherPayments = it }, label = "Other payments (from PDF)", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
             CentsField(digits = bNetGsf, onDigitsChange = { bNetGsf = it }, label = "Net GSF · not deducted", prefix = "RM", colors = OutlinedTextFieldDefaults.colors(), modifier = Modifier.fillMaxWidth(), enabled = !repo.readOnly)
             OutlinedTextField(
                 value = bRate,
@@ -737,6 +747,7 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
                             netGsfCents = centsFromDigits(bNetGsf),
                             netGsfRate = (bRate.replace(',', '.').toDoubleOrNull() ?: 0.0),
                             deliveryIncentiveCents = centsFromDigits(bDelivery),
+                            otherPaymentsCents = centsFromDigits(bOtherPayments),
                         )
                         saving = false
                         if (ok) {

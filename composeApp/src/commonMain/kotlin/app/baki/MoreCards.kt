@@ -52,7 +52,7 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
         )
         rows.forEachIndexed { index, st ->
             val check = statementCheck(store, st)
-            val gap = check.loggedGross / 100.0 - st.income
+            val gap = check.totalLoggedGross / 100.0 - st.income
             Column(
                 Modifier.fillMaxWidth().padding(vertical = Space.m),
             ) {
@@ -78,14 +78,25 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
                     color = if (check.insuranceKnown && check.insuranceMatches) scheme.tertiary else scheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                if (check.loggedShifts == 0) {
-                    Text("no shifts logged for this week", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                if (!check.hasLoggedActivity) {
+                    Text("no shifts or standalone earnings logged for this week", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     Text(
-                        "gross logged RM ${rm(check.loggedGross / 100.0)} · statement RM ${rm(st.income)} · gap RM ${rm(gap)}",
+                        "gross logged RM ${rm(check.totalLoggedGross / 100.0)} · statement RM ${rm(st.income)} · gap RM ${rm(gap)}",
                         color = if (kotlin.math.abs(gap) < 1.0) scheme.tertiary else scheme.secondary,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     )
+                    val breakdownParts = buildList {
+                        if (check.standaloneEarnings > 0L) add("RM ${rm(check.standaloneEarnings)} standalone (${check.standaloneCount})")
+                        if (check.statementAutoIncome > 0L) add("RM ${rm(check.statementAutoIncome)} statement extras")
+                    }
+                    if (breakdownParts.isNotEmpty()) {
+                        Text(
+                            "incl. ${breakdownParts.joinToString(" · ")}",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
                 }
                 val mark = store.statementMarks[st.weekStart]
                 val status = statuses.getValue(st.weekStart)
@@ -99,11 +110,11 @@ fun StatementHistorySheet(repo: BakiRepo, onDismiss: () -> Unit) {
                         tone = if (status.closed) StampTone.Lime else if (status.reconciled) StampTone.Pine else StampTone.Outline,
                     )
                 }
-                val matches = check.loggedShifts > 0 && kotlin.math.abs(gap) < 1.0 && check.insuranceMatches
+                val matches = check.hasLoggedActivity && kotlin.math.abs(gap) < 1.0 && check.insuranceMatches
                 Text(
                     when {
                         matches -> "MATCHED · gross and insurance counts agree"
-                        check.loggedShifts == 0 -> "NOT LOGGED · import has no matching shifts yet"
+                        !check.hasLoggedActivity -> "NOT LOGGED · import has no matching shifts yet"
                         !check.insuranceKnown -> "DIFFERENCE · compare gross above; re-import for insurance count"
                         else -> "DIFFERENCE · compare the gross and insurance lines above"
                     },
