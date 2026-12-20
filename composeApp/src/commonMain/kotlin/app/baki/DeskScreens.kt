@@ -1580,7 +1580,10 @@ internal fun DeskRoutes(
                     val dayShifts = remember(shifts, selectedShift.date) {
                         shifts.filter { it.date == selectedShift.date }
                     }
-                    val overlayRoutes = remember(dayOverlay, dayShifts, routes, selectedShift, selectedRoute) {
+                    val overlayRoutes = remember(
+                        dayOverlay, dayShifts, routes, selectedShift, selectedRoute,
+                        scheme.tertiary, scheme.primary, scheme.secondary,
+                    ) {
                         if (!dayOverlay) {
                             listOf(MapRoute(selectedRoute, scheme.tertiary, "Shift ${selectedShift.start}"))
                         } else {
@@ -2438,16 +2441,26 @@ private fun DeskStatementPreview(store: Store, month: String, onDismiss: () -> U
             Modifier.fillMaxSize().padding(Space.xl),
             verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(
-                    onClick = { PlatformEffects.printStatement(statementHtml(store, month)) },
-                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                ) { Text("Print / PDF") }
-                Spacer(Modifier.width(Space.s))
-                TextButton(onClick = onDismiss) { Text("Close") }
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        onClick = { PlatformEffects.printStatement(statementHtml(store, month)) },
+                        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    ) { Text("Print / PDF") }
+                    Spacer(Modifier.width(Space.s))
+                    TextButton(onClick = onDismiss) { Text("Close") }
+                }
             }
             DeskStatementPaper(store = store, month = month, modifier = Modifier.weight(1f).fillMaxWidth())
         }

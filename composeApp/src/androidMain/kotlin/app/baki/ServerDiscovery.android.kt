@@ -281,7 +281,10 @@ private suspend fun discoverViaMdns(): DiscoveredServer? = withTimeoutOrNull(2_2
         return@withTimeoutOrNull null
     }
     try {
-        result.receive()
+        for (candidate in result) {
+            if (verifyPing(candidate)) return@withTimeoutOrNull candidate
+        }
+        null
     } finally {
         runCatching { nsd.stopServiceDiscovery(discoveryListener) }
         if (Build.VERSION.SDK_INT >= 34) {

@@ -161,7 +161,11 @@ fun DeskApp(repo: BakiRepo) {
     val monthScoped = screen == DeskScreen.OVERVIEW || screen == DeskScreen.LEDGER || screen == DeskScreen.SHIFTS || screen == DeskScreen.ROUTES
     val reduceMotion = LocalReducedMotion.current
     var deskTextFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(screen) { deskTextFocused = false }
+    LaunchedEffect(screen) {
+        deskTextFocused = false
+        if (screen != DeskScreen.SHIFTS) shiftInitId = null
+        if (screen != DeskScreen.ROUTES) routeInitId = null
+    }
 
     DeskTypography {
     androidx.compose.runtime.CompositionLocalProvider(LocalDeskTextInputFocus provides { deskTextFocused = it }) {

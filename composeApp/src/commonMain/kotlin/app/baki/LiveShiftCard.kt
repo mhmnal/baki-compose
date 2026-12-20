@@ -880,26 +880,32 @@ private fun DailyNetTargetDialog(
                         }
                     }
                 }
+                val targetCents = centsFromDigits(digits)
                 CentsField(
                     digits = digits,
                     onDigitsChange = { digits = it },
                     label = "Custom daily net target (RM)",
+                    isError = digits.isNotEmpty() && targetCents <= 0L,
+                    supportingText = if (digits.isNotEmpty() && targetCents <= 0L) "Enter an amount above RM 0.00" else null,
                 )
             }
         },
         confirmButton = {
+            val targetCents = centsFromDigits(digits)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 TextButton(onClick = {
                     PlatformEffects.haptic(Haptic.Confirm)
                     onSave(null)
                 }) { Text("Use Auto") }
-                TextButton(onClick = {
-                    val c = centsFromDigits(digits)
-                    if (c > 0L) {
-                        PlatformEffects.haptic(Haptic.Confirm)
-                        onSave(c)
-                    }
-                }) { Text("Save") }
+                TextButton(
+                    enabled = targetCents > 0L,
+                    onClick = {
+                        if (targetCents > 0L) {
+                            PlatformEffects.haptic(Haptic.Confirm)
+                            onSave(targetCents)
+                        }
+                    },
+                ) { Text("Save") }
             }
         },
         dismissButton = {

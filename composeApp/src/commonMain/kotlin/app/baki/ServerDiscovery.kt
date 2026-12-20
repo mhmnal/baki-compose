@@ -57,9 +57,15 @@ fun extractUrlHost(url: String): String {
  * *.ts.net) return false so remote sync continues working on 4G/5G.
  */
 fun isPrivateLanUrl(url: String): Boolean {
-    val host = extractUrlHost(url)
+    val host = extractUrlHost(url).substringBefore('%')
     if (host.isEmpty()) return false
     if (host == "localhost" || host == "::1" || host.endsWith(".local")) return true
+    if (host.contains(':')) {
+        val h = host.lowercase()
+        // RFC 4193 ULA (fc00::/7) and RFC 4291 link-local (fe80::/10)
+        return h.startsWith("fc") || h.startsWith("fd") ||
+            h.startsWith("fe8") || h.startsWith("fe9") || h.startsWith("fea") || h.startsWith("feb")
+    }
     val parts = host.split('.')
     if (parts.size != 4) return false
     val a = parts[0].toIntOrNull() ?: return false

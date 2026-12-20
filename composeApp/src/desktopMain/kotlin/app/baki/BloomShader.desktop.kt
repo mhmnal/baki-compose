@@ -129,6 +129,10 @@ half4 main(float2 fc) {
 }
 """
 
+private val CachedBloomEffect: RuntimeEffect? by lazy {
+    runCatching { RuntimeEffect.makeForShader(SKSL) }.getOrNull()
+}
+
 @Composable
 actual fun rememberPlatformTilt(enabled: Boolean): Offset = Offset.Zero
 
@@ -141,13 +145,12 @@ actual fun PlatformBloom(
     tilt: Offset,
     mood: BloomMood,
 ) {
-    val effect = remember(kind) { runCatching { RuntimeEffect.makeForShader(SKSL) }.getOrNull() }
-    val builder = remember(effect) { effect?.let { runCatching { RuntimeShaderBuilder(it) }.getOrNull() } }
+    val builder = remember { CachedBloomEffect?.let { runCatching { RuntimeShaderBuilder(it) }.getOrNull() } }
     if (builder == null) {
         CanvasBloom(kind, phase, board, modifier)
         return
     }
-    var failed by remember(kind) { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     if (failed) {
         CanvasBloom(kind, phase, board, modifier)
         return

@@ -16,6 +16,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +65,16 @@ class QrActivity : ComponentActivity() {
         const val EXTRA_QR_ID = "app.baki.QR_ID"
     }
 
+    private var requestedId by mutableStateOf<String?>(null)
+    private var refreshTick by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedId = intent.getStringExtra(EXTRA_QR_ID)
+        refreshTick++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -72,7 +84,7 @@ class QrActivity : ComponentActivity() {
             override fun handleOnBackPressed() = finishAndRemoveTask()
         })
 
-        val selectedId = intent?.getStringExtra(EXTRA_QR_ID)
+        requestedId = intent?.getStringExtra(EXTRA_QR_ID)
         setContent {
             BakiTheme(mode = "light") {
                 val view = LocalView.current
@@ -81,9 +93,11 @@ class QrActivity : ComponentActivity() {
                     bars.isAppearanceLightStatusBars = true
                     bars.isAppearanceLightNavigationBars = true
                 }
+                val liveNow = remember(refreshTick) { runCatching { loadLive() != null }.getOrDefault(false) }
                 QrCustomerScreen(
-                    initialId = selectedId,
-                    hasLiveShift = runCatching { loadLive() != null }.getOrDefault(false),
+                    initialId = requestedId,
+                    refreshTick = refreshTick,
+                    hasLiveShift = liveNow,
                     onLogFare = {
                         val i = Intent(this@QrActivity, MainActivity::class.java).apply {
                             action = "payout"
@@ -103,13 +117,14 @@ class QrActivity : ComponentActivity() {
 @Composable
 private fun QrCustomerScreen(
     initialId: String?,
+    refreshTick: Int,
     hasLiveShift: Boolean,
     onLogFare: () -> Unit,
     onClose: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var items by remember { mutableStateOf(loadQrIndex()) }
-    var selected by remember {
+    val items = remember(refreshTick) { loadQrIndex() }
+    var selected by remember(initialId, refreshTick, items.size) {
         mutableIntStateOf(items.indexOfFirst { it.id == initialId }.takeIf { it >= 0 } ?: 0)
     }
     val meta = items.getOrNull(selected)
@@ -128,7 +143,7 @@ private fun QrCustomerScreen(
             if (items.size > 1) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Space.m),
-                    modifier = Modifier.padding(top = Space.m),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Space.m),
                 ) {
                     items.forEachIndexed { index, item ->
                         val on = index == selected
@@ -154,7 +169,14 @@ private fun QrCustomerScreen(
                 if (meta == null) {
                     Text("No QR saved", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 } else {
-                    val bitmap = remember(meta.id) { loadQrBitmap(meta.id) }
+                    var loaded by remember(meta.id, refreshTick) { mutableStateOf(false) }
+                    var bitmap by remember(meta.id, refreshTick) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                    LaunchedEffect(meta.id, refreshTick) {
+                        bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            loadQrBitmap(meta.id)
+                        }
+                        loaded = true
+                    }
                     if (bitmap != null) {
                         // The QR stays a true white slip for camera contrast; the page around it is paper.
                         Box(
@@ -164,13 +186,13 @@ private fun QrCustomerScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Image(
-                                bitmap = bitmap.asImageBitmap(),
+                                bitmap = bitmap!!.asImageBitmap(),
                                 contentDescription = "Payment QR for ${meta.label}",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                    } else {
+                    } else if (loaded) {
                         Text("This QR could not be read", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                     }
                 }

@@ -464,8 +464,11 @@ export function mergeData(current, incoming, tombstones = {}) {
   }
 
   const txnById = new Map();
-  for (const tx of cleanReserveTxns(base.reserveTxns)) txnById.set(tx.id, tx);
+  for (const tx of cleanReserveTxns(base.reserveTxns)) {
+    if (!deletedIds.has(tx.id)) txnById.set(tx.id, tx);
+  }
   for (const tx of cleanReserveTxns(incoming.reserveTxns)) {
+    if (deletedIds.has(tx.id)) continue;
     const cur = txnById.get(tx.id);
     if (!cur || tx.updated >= cur.updated) txnById.set(tx.id, tx);
   }

@@ -334,6 +334,7 @@ private fun AppContent(repo: BakiRepo) {
             try {
                 if (repo.store.entries.none { it.id == entry.id }) return@launch
                 val linkedPayment = repo.store.billPayments.firstOrNull { it.entryId == entry.id && it.active }
+                val linkedCommitment = repo.store.commitments.firstOrNull { it.entryId == entry.id && it.paidAt.isNotBlank() }
                 if (!repo.deleteEntry(entry.id)) {
                     ActionFeedback.show("Could not delete — enable Allow writes")
                     return@launch
@@ -343,7 +344,7 @@ private fun AppContent(repo: BakiRepo) {
                     actionLabel = "Undo", duration = SnackbarDuration.Short,
                 )
                 if (res == SnackbarResult.ActionPerformed) {
-                    repo.restoreEntry(entry, linkedPayment)
+                    repo.restoreEntry(entry, linkedPayment, linkedCommitment)
                 }
             } finally {
                 deletingIds.remove(entry.id)

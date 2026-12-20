@@ -87,6 +87,7 @@ class BakiRepo(
         wifiDisposer = null
         scope.cancel()
         client.close()
+        runCatching { (storage as? NormalizedSqliteStorage)?.close() }
     }
 
     val readOnly: Boolean get() = !config.allowWrites
@@ -1292,8 +1293,12 @@ class BakiRepo(
         if (shouldPush) pushInBackground()
     }
 
-    /** Restore a deleted entry with its exact original fields (including odo and linked BillPayment). */
-    suspend fun restoreEntry(entry: Entry, linkedPayment: BillPayment? = null) {
+    /** Restore a deleted entry with its exact original fields (including odo and linked BillPayment/Commitment). */
+    suspend fun restoreEntry(
+        entry: Entry,
+        linkedPayment: BillPayment? = null,
+        linkedCommitment: Commitment? = null,
+    ) {
         val shouldPush = mutex.withLock {
             if (blocked()) return@withLock false
             val stamp = nowIso()
@@ -1305,10 +1310,18 @@ class BakiRepo(
                     } else it
                 }
             } else store.billPayments
-            val linkedChanged = nextPayments != store.billPayments
+            val nextCommitments = if (linkedCommitment != null) {
+                store.commitments.map {
+                    if (it.id == linkedCommitment.id) {
+                        it.copy(paidAt = linkedCommitment.paidAt, entryId = revived.id, updated = stamp)
+                    } else it
+                }
+            } else store.commitments
+            val linkedChanged = nextPayments != store.billPayments || nextCommitments != store.commitments
             store = store.copy(
                 entries = store.entries.filterNot { it.id == revived.id } + revived,
                 billPayments = nextPayments,
+                commitments = nextCommitments,
                 tomb = store.tomb.copy(ids = store.tomb.ids - revived.id),
                 updatedAt = stamp,
             )
@@ -1446,11 +1459,25 @@ class BakiRepo(
                 updatedAt = nowIso(),
             )
             store = recomputeCover(store).first
+            reconcileStatementsForDatesLocked(listOf(shift.date, date))
             persistLocal(store)
             PlatformEffects.haptic(Haptic.Confirm)
             true
         }
         if (shouldPush) pushInBackground()
+    }
+
+    private fun reconcileStatementsForDatesLocked(dates: List<String>) {
+        if (store.statements.isEmpty()) return
+        val prevTomb = store.tomb.ids
+        for (st in store.statements.values) {
+            val weekEnd = addDays(st.weekStart, 6)
+            if (dates.any { it in st.weekStart..weekEnd }) {
+                store = postStatementIncome(store, st)
+            }
+        }
+        val revived = prevTomb - store.tomb.ids.toSet()
+        if (revived.isNotEmpty()) queueUndelete(revived)
     }
 
     /** Vehicle costs and target rate — the numbers every shift calculation uses. */
@@ -1475,6 +1502,7 @@ class BakiRepo(
             if (blocked()) return@withLock Triple(false, null, "")
             PlatformEffects.haptic(Haptic.Warn)
             val route = runCatching { RouteStore.route(id) }.getOrNull()
+            val removedShift = store.shifts.firstOrNull { it.id == id }
             val fId = "fee-$id"
             val next = store.copy(
                 shifts = store.shifts.filter { it.id != id },
@@ -1483,6 +1511,7 @@ class BakiRepo(
                 updatedAt = nowIso(),
             )
             store = recomputeCover(next).first
+            if (removedShift != null) reconcileStatementsForDatesLocked(listOf(removedShift.date))
             persistLocal(store)
             runCatching { RouteStore.delete(id) }
             Triple(true, route, fId)
