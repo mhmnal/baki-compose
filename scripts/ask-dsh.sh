@@ -13,7 +13,11 @@ usage() {
   cat <<'EOF' >&2
 usage:
   scripts/ask-dsh.sh --init [--force]
-  scripts/ask-dsh.sh [--mode read-only|workspace-write|release] [--raw-json] [--add-dir PATH]... [--authorize-release] "<prompt>"
+  scripts/ask-dsh.sh [--fresh] [--mode read-only|workspace-write|release] [--raw-json] [--add-dir PATH]... [--authorize-release] "<prompt>"
+
+Flags:
+  --fresh         Start a fresh dedicated bridge session instead of resuming ~/.config/baki/dsh-bridge
+                  (avoids write-handle lock if dsh web has previously opened the bridge session).
 
 Modes:
   read-only       (default) Read-only sandbox, no writes. Audits, verification, dry-runs.
@@ -45,6 +49,7 @@ find_dsh() {
 
 INIT=0
 FORCE=0
+FRESH=0
 MODE="read-only"
 RAW_JSON=0
 AUTHORIZE_RELEASE=0
@@ -55,6 +60,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --init) INIT=1; shift ;;
     --force) FORCE=1; shift ;;
+    --fresh) FRESH=1; shift ;;
     --mode)
       [ $# -ge 2 ] || usage
       MODE="$2"; shift 2 ;;
@@ -171,16 +177,19 @@ fi
 
 [ ${#PROMPT_ARGS[@]} -gt 0 ] || usage
 
-if [ ! -f "$CONFIG_FILE" ]; then
-  echo "error: bridge not initialized. Run: scripts/ask-dsh.sh --init" >&2
-  exit 1
-fi
+SESSION_ID=""
+if [ "$FRESH" != 1 ]; then
+  if [ ! -f "$CONFIG_FILE" ]; then
+    echo "error: bridge not initialized. Run: scripts/ask-dsh.sh --init (or pass --fresh)" >&2
+    exit 1
+  fi
 
-# shellcheck disable=SC1090
-source "$CONFIG_FILE"
-if [ -z "${SESSION_ID:-}" ]; then
-  echo "error: SESSION_ID missing in $CONFIG_FILE" >&2
-  exit 1
+  # shellcheck disable=SC1090
+  source "$CONFIG_FILE"
+  if [ -z "${SESSION_ID:-}" ]; then
+    echo "error: SESSION_ID missing in $CONFIG_FILE" >&2
+    exit 1
+  fi
 fi
 
 PERM_MODE="$MODE"
@@ -204,7 +213,11 @@ fi
 CMD=(
   "$DSH" --profile headless
   --patch "$ROOT/scripts/dsh-headless-auth.patch.yml"
-  --session-id "$SESSION_ID"
+)
+if [ -n "$SESSION_ID" ]; then
+  CMD+=(--session-id "$SESSION_ID")
+fi
+CMD+=(
   --permission-mode "$PERM_MODE"
   --approval-policy never
 )
