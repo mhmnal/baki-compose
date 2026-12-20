@@ -96,6 +96,32 @@ class RouteTest {
         assertEquals(null, RouteStore.route(id))
     }
 
+    @Test
+    fun detailZoomAndVisibleTilesSharpenOnZoomIn() {
+        val points = listOf(
+            RoutePoint(3.02, 101.58, 0),
+            RoutePoint(3.16, 101.72, 1_000),
+        )
+        val size = Size(900f, 900f)
+        val proj = assertNotNull(mapProjectionForTest(points, size))
+        assertEquals(proj.zoom, proj.detailZoomFor(1.0f))
+        assertEquals((proj.zoom + 1).coerceAtMost(17), proj.detailZoomFor(2.0f))
+        assertEquals((proj.zoom + 2).coerceAtMost(17), proj.detailZoomFor(3.5f))
+        assertEquals((proj.zoom + 3).coerceAtMost(17), proj.detailZoomFor(8.0f))
+        assertTrue(proj.detailZoomFor(64f, maxZoom = 17) <= 17)
+
+        val detailZ = proj.detailZoomFor(4.0f)
+        val tiles = proj.visibleTilesAt(detailZ, zoomScale = 4.0f, panOffset = androidx.compose.ui.geometry.Offset.Zero)
+        assertTrue(tiles.isNotEmpty(), "zoomed viewport must resolve visible detail tiles")
+        assertTrue(tiles.all { it.first == detailZ })
+        // At 4x zoom with detailZ = zoom + 2, every detail tile maps to 256px in screen space.
+        val sampleTile = tiles.first()
+        val (tl, br) = proj.tileScreenBounds(sampleTile.first, sampleTile.second, sampleTile.third, 4.0f, androidx.compose.ui.geometry.Offset.Zero)
+        val expectedSpan = 256f * 4.0f / (1 shl (detailZ - proj.zoom))
+        assertTrue(abs((br.x - tl.x) - expectedSpan) < 0.5f, "tile width mismatch: ${br.x - tl.x} vs $expectedSpan")
+        assertTrue(abs((br.y - tl.y) - expectedSpan) < 0.5f, "tile height mismatch: ${br.y - tl.y} vs $expectedSpan")
+    }
+
     private fun mapProjectionForTest(points: List<RoutePoint>, size: Size): MapProjection? {
         // MapProjection.fit is the production entry point
         return MapProjection.fit(points, size)

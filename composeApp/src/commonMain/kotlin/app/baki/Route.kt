@@ -93,6 +93,76 @@ class MapProjection(
         y * 256f - (centerWorld.y - size.height / 2f),
     )
 
+    /**
+     * Picks the sharper integer OSM zoom level matching an interactive [zoomScale] so pinching in
+     * streams crisp street-level tiles instead of stretching low-zoom pixels.
+     */
+    fun detailZoomFor(zoomScale: Float, maxZoom: Int = 17): Int {
+        if (zoomScale <= 1.25f) return zoom
+        val delta = kotlin.math.round(ln(zoomScale.toDouble()) / ln(2.0)).toInt()
+        return (zoom + delta).coerceIn(zoom, maxZoom)
+    }
+
+    /**
+     * Visible tiles at [targetZoom] (`>= zoom`) for the current interactive `(zoomScale, panOffset)`
+     * viewport transform around canvas center.
+     */
+    fun visibleTilesAt(
+        targetZoom: Int,
+        zoomScale: Float,
+        panOffset: Offset,
+    ): List<Triple<Int, Int, Int>> {
+        val clampedZoom = targetZoom.coerceIn(zoom, 18)
+        val scale = zoomScale.coerceAtLeast(1f)
+        val factor = (1 shl (clampedZoom - zoom)).toFloat()
+        val halfW = size.width * 0.5f
+        val halfH = size.height * 0.5f
+        val wxMin = centerWorld.x - (halfW + panOffset.x) / scale
+        val wxMax = centerWorld.x + (halfW - panOffset.x) / scale
+        val wyMin = centerWorld.y - (halfH + panOffset.y) / scale
+        val wyMax = centerWorld.y + (halfH - panOffset.y) / scale
+        val maxIdx = (1 shl clampedZoom) - 1
+        val firstX = floor(wxMin * factor / 256f).toInt().coerceIn(0, maxIdx)
+        val lastX = floor(wxMax * factor / 256f).toInt().coerceIn(0, maxIdx)
+        val firstY = floor(wyMin * factor / 256f).toInt().coerceIn(0, maxIdx)
+        val lastY = floor(wyMax * factor / 256f).toInt().coerceIn(0, maxIdx)
+        if (firstX > lastX || firstY > lastY) return emptyList()
+        val count = (lastX - firstX + 1) * (lastY - firstY + 1)
+        val out = ArrayList<Triple<Int, Int, Int>>(count.coerceAtMost(64))
+        for (x in firstX..lastX) {
+            for (y in firstY..lastY) {
+                out += Triple(clampedZoom, x, y)
+            }
+        }
+        return out
+    }
+
+    /**
+     * Screen-space `(topLeft, bottomRight)` of tile `(x, y)` at [targetZoom] under `(zoomScale, panOffset)`.
+     * Computing directly in screen pixels avoids sub-pixel jitter when overlaying high-zoom tiles.
+     */
+    fun tileScreenBounds(
+        targetZoom: Int,
+        x: Int,
+        y: Int,
+        zoomScale: Float,
+        panOffset: Offset,
+    ): Pair<Offset, Offset> {
+        val factor = (1 shl (targetZoom - zoom).coerceAtLeast(0)).toFloat()
+        val span = 256f / factor
+        val halfW = size.width * 0.5f
+        val halfH = size.height * 0.5f
+        val bx0 = x * span - (centerWorld.x - halfW)
+        val by0 = y * span - (centerWorld.y - halfH)
+        val bx1 = bx0 + span
+        val by1 = by0 + span
+        val sx0 = (bx0 - halfW) * zoomScale + halfW + panOffset.x
+        val sy0 = (by0 - halfH) * zoomScale + halfH + panOffset.y
+        val sx1 = (bx1 - halfW) * zoomScale + halfW + panOffset.x
+        val sy1 = (by1 - halfH) * zoomScale + halfH + panOffset.y
+        return Offset(sx0, sy0) to Offset(sx1, sy1)
+    }
+
     companion object {
         /** Picks the largest zoom that keeps every point inside [size] minus padding. */
         fun fit(

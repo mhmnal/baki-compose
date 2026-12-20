@@ -74,7 +74,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -153,12 +159,32 @@ fun RouteMap(
         val curZoom by androidx.compose.runtime.rememberUpdatedState(zoomScale)
         val curPan by androidx.compose.runtime.rememberUpdatedState(panOffset)
         val curOnZoomPan by androidx.compose.runtime.rememberUpdatedState(onZoomPanChange)
+
+        val detailZoom = remember(projection, zoomScale) {
+            projection?.detailZoomFor(zoomScale) ?: 0
+        }
+        val panBucketX = (panOffset.x / 96f).roundToInt()
+        val panBucketY = (panOffset.y / 96f).roundToInt()
+        LaunchedEffect(projection, detailZoom, panBucketX, panBucketY) {
+            val proj = projection ?: return@LaunchedEffect
+            if (detailZoom <= proj.zoom) return@LaunchedEffect
+            delay(120L)
+            val needed = proj.visibleTilesAt(detailZoom, curZoom, curPan).take(36)
+            needed.chunked(4).forEach { batch ->
+                coroutineScope {
+                    batch.forEach { (z, x, y) ->
+                        launch { TileCache.load(z, x, y) }
+                    }
+                }
+            }
+        }
         val interactionMod = if (interactive && onZoomPanChange != null) {
             Modifier
                 .pointerInput(interactive) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        val nextScale = (curZoom * zoom).coerceIn(1f, 6f)
-                        val nextPan = if (nextScale <= 1.01f) Offset.Zero else curPan + pan
+                        val nextScale = (curZoom * zoom).coerceIn(1f, 12f)
+                        val ratio = if (curZoom > 0.01f) nextScale / curZoom else 1f
+                        val nextPan = if (nextScale <= 1.01f) Offset.Zero else curPan * ratio + pan
                         curOnZoomPan?.invoke(nextScale, nextPan)
                     }
                 }
@@ -166,8 +192,11 @@ fun RouteMap(
                     detectTapGestures(
                         onDoubleTap = {
                             PlatformEffects.haptic(Haptic.Tick)
-                            if (curZoom > 1.3f) curOnZoomPan?.invoke(1f, Offset.Zero)
-                            else curOnZoomPan?.invoke(2.4f, Offset.Zero)
+                            when {
+                                curZoom < 2.2f -> curOnZoomPan?.invoke(2.8f, curPan * (2.8f / curZoom))
+                                curZoom < 5.5f -> curOnZoomPan?.invoke(6f, curPan * (6f / curZoom))
+                                else -> curOnZoomPan?.invoke(1f, Offset.Zero)
+                            }
                         },
                     )
                 }
@@ -178,9 +207,9 @@ fun RouteMap(
                             if (event.type == PointerEventType.Scroll) {
                                 val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                                 if (delta != 0f) {
-                                    val factor = if (delta < 0f) 1.15f else 1f / 1.15f
-                                    val next = (curZoom * factor).coerceIn(1f, 6f)
-                                    val nextPan = if (next <= 1.01f) Offset.Zero else curPan
+                                    val factor = if (delta < 0f) 1.2f else 1f / 1.2f
+                                    val next = (curZoom * factor).coerceIn(1f, 12f)
+                                    val nextPan = if (next <= 1.01f) Offset.Zero else curPan * (next / curZoom)
                                     curOnZoomPan?.invoke(next, nextPan)
                                     event.changes.forEach { it.consume() }
                                 }
@@ -197,13 +226,7 @@ fun RouteMap(
             @Suppress("UNUSED_EXPRESSION")
             tileVersion // read so a tile arriving triggers a redraw
 
-            withTransform({
-                if (zoomScale != 1f || panOffset != Offset.Zero) {
-                    translate(panOffset.x, panOffset.y)
-                    scale(zoomScale, zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
-                }
-            }) {
-            // basemap
+            // basemap filter
             val darkBasemap = scheme.surface.luminance() < 0.5f
             // Desaturated luminance inversion maps OSM tiles into calm roast-charcoal cartography
             // (or wallpaper-tinted dark cartography when Dynamic Color is active).
@@ -237,15 +260,30 @@ fun RouteMap(
                 drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
                 gy += step
             }
-            for ((z, x, y) in proj.visibleTiles()) {
-                val bitmap = TileCache.peek(z, x, y) ?: continue
-                val topLeft = proj.tileTopLeft(x, y)
-                drawImage(
-                    image = bitmap,
-                    dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
-                    dstSize = IntSize(257, 257), // 1 px overlap hides sub-pixel seams between tiles
-                    colorFilter = darkFilter,
-                )
+            // Draw base tiles first (instant zero-flicker coverage), then overlay sharper cached zoom tiles
+            // directly in screen pixel space for sub-pixel exact alignment without seams or jitter.
+            fun drawTileLayer(layerZoom: Int) {
+                for ((z, x, y) in proj.visibleTilesAt(layerZoom, zoomScale, panOffset)) {
+                    val bitmap = TileCache.peek(z, x, y) ?: continue
+                    val (tl, br) = proj.tileScreenBounds(z, x, y, zoomScale, panOffset)
+                    val left = floor(tl.x).toInt()
+                    val top = floor(tl.y).toInt()
+                    val w = (ceil(br.x).toInt() - left + 1).coerceAtLeast(1)
+                    val h = (ceil(br.y).toInt() - top + 1).coerceAtLeast(1)
+                    drawImage(
+                        image = bitmap,
+                        dstOffset = IntOffset(left, top),
+                        dstSize = IntSize(w, h),
+                        colorFilter = darkFilter,
+                    )
+                }
+            }
+            drawTileLayer(proj.zoom)
+            if (detailZoom > proj.zoom + 1) {
+                drawTileLayer(detailZoom - 1)
+            }
+            if (detailZoom > proj.zoom) {
+                drawTileLayer(detailZoom)
             }
             // a faint veil keeps the paths readable over busy streets and harmonizes with Dynamic Color
             val veil = when {
@@ -256,8 +294,17 @@ fun RouteMap(
             }
             drawRect(veil)
 
+            val strokeInv = 1f / zoomScale.coerceAtLeast(1f).toDouble().pow(0.75).toFloat()
+            val markerInv = 1f / zoomScale.coerceAtLeast(1f).toDouble().pow(0.85).toFloat()
+
+            withTransform({
+                if (zoomScale != 1f || panOffset != Offset.Zero) {
+                    translate(panOffset.x, panOffset.y)
+                    scale(zoomScale, zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
+                }
+            }) {
             // routes: dark casing for bright strokes on light OSM tiles, white casing for dark strokes
-            val chevronSpacing = 72.dp.toPx()
+            val chevronSpacing = 72.dp.toPx() * markerInv
             routes.forEach { mapRoute ->
                 val points = mapRoute.route.points
                 if (points.size < 2) return@forEach
@@ -276,11 +323,11 @@ fun RouteMap(
                 if (showPins) {
                     drawPath(
                         path, casing,
-                        style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        style = Stroke(width = 8.5.dp.toPx() * strokeInv, cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
                 if (speedHeat) {
-                    val strokeW = 4.5.dp.toPx()
+                    val strokeW = 4.5.dp.toPx() * strokeInv
                     for (i in 1 until projected.size) {
                         val kmh = (points[i].speed * 3.6).toFloat().coerceIn(0f, 80f)
                         val segColor = when {
@@ -290,7 +337,7 @@ fun RouteMap(
                         drawLine(segColor, projected[i - 1], projected[i], strokeWidth = strokeW, cap = StrokeCap.Round)
                     }
                 } else {
-                    val strokeW = if (showPins) 4.5.dp.toPx() else 2.8.dp.toPx()
+                    val strokeW = (if (showPins) 4.5.dp.toPx() else 2.8.dp.toPx()) * strokeInv
                     drawPath(
                         path, mapRoute.color,
                         style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round),
@@ -312,13 +359,13 @@ fun RouteMap(
                             val ux = dx / segLen
                             val uy = dy / segLen
                             val mid = Offset((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f)
-                            val wing = 3.6.dp.toPx()
+                            val wing = 3.6.dp.toPx() * markerInv
                             val chev = Path().apply {
                                 moveTo(mid.x - ux * wing - uy * wing * 0.8f, mid.y - uy * wing + ux * wing * 0.8f)
                                 lineTo(mid.x + ux * wing * 0.6f, mid.y + uy * wing * 0.6f)
                                 lineTo(mid.x - ux * wing + uy * wing * 0.8f, mid.y - uy * wing - ux * wing * 0.8f)
                             }
-                            drawPath(chev, chevronColor, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            drawPath(chev, chevronColor, style = Stroke(width = 1.6.dp.toPx() * markerInv, cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                     }
                 }
@@ -331,8 +378,8 @@ fun RouteMap(
                 hotspots.forEach { h ->
                     val center = proj.project(RoutePoint(h.lat, h.lon, 0L))
                     val c = if (h.kind == HotspotKind.FARE_YIELD) yieldColor else trapColor
-                    val outerR = (14f + 16f * h.intensity).dp.toPx()
-                    val innerR = (5f + 4f * h.intensity).dp.toPx()
+                    val outerR = (14f + 16f * h.intensity).dp.toPx() * markerInv
+                    val innerR = (5f + 4f * h.intensity).dp.toPx() * markerInv
                     drawCircle(c.copy(alpha = 0.14f + 0.14f * h.intensity), radius = outerR, center = center)
                     drawCircle(c.copy(alpha = 0.72f), radius = innerR, center = center)
                     drawCircle(scheme.surface.copy(alpha = 0.85f), radius = innerR * 0.42f, center = center)
@@ -345,18 +392,23 @@ fun RouteMap(
                     val textColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
                     val rimColor = if (mapRoute.color.luminance() > 0.45f) boardFace else Color.White
                     val markerStyle = endpointStyle.copy(color = textColor)
-                    mapRoute.route.start?.let {
-                        drawEndpoint(proj.project(it), mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)
+                    mapRoute.route.start?.let { startPt ->
+                        val startCenter = proj.project(startPt)
+                        withTransform({ scale(markerInv, markerInv, pivot = startCenter) }) {
+                            drawEndpoint(startCenter, mapRoute.color, rimColor, "A", measurer, markerStyle, isStart = true, fillBg = scheme.surface)
+                        }
                     }
                     mapRoute.route.end?.let { endPt ->
                         val endCenter = proj.project(endPt)
                         if (liveBeacon && rIdx == routes.lastIndex) {
-                            val haloR = (10f + 18f * beaconPulse).dp.toPx()
+                            val haloR = (10f + 18f * beaconPulse).dp.toPx() * markerInv
                             drawCircle(scheme.primary.copy(alpha = (1f - beaconPulse) * 0.36f), radius = haloR, center = endCenter)
-                            drawCircle(scheme.surface, radius = 9.dp.toPx(), center = endCenter)
-                            drawCircle(scheme.primary, radius = 6.dp.toPx(), center = endCenter)
+                            drawCircle(scheme.surface, radius = 9.dp.toPx() * markerInv, center = endCenter)
+                            drawCircle(scheme.primary, radius = 6.dp.toPx() * markerInv, center = endCenter)
                         } else {
-                            drawEndpoint(endCenter, mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+                            withTransform({ scale(markerInv, markerInv, pivot = endCenter) }) {
+                                drawEndpoint(endCenter, mapRoute.color, rimColor, "B", measurer, markerStyle, isStart = false, fillBg = scheme.surface)
+                            }
                         }
                     }
                 }
@@ -367,9 +419,9 @@ fun RouteMap(
                 if (primaryPoints.size >= 2) {
                     val idx = (activeFraction.coerceIn(0f, 1f) * (primaryPoints.size - 1)).roundToInt()
                     val pos = proj.project(primaryPoints[idx])
-                    drawCircle(scheme.primary.copy(alpha = 0.25f), radius = 14.dp.toPx(), center = pos)
-                    drawCircle(boardFace, radius = 8.dp.toPx(), center = pos)
-                    drawCircle(scheme.primary, radius = 5.5.dp.toPx(), center = pos)
+                    drawCircle(scheme.primary.copy(alpha = 0.25f), radius = 14.dp.toPx() * markerInv, center = pos)
+                    drawCircle(boardFace, radius = 8.dp.toPx() * markerInv, center = pos)
+                    drawCircle(scheme.primary, radius = 5.5.dp.toPx() * markerInv, center = pos)
                 }
             }
             }
@@ -548,19 +600,77 @@ fun DayMapFullScreen(
                     }
                 }
                 Spacer(Modifier.height(Space.s))
-                RouteMap(
-                    routes = routes,
-                    showPins = showPins,
-                    interactive = true,
-                    speedHeat = speedHeat,
-                    activeFraction = scrubFraction,
-                    zoomScale = zoomScale,
-                    panOffset = panOffset,
-                    onZoomPanChange = { s, p -> zoomScale = s; panOffset = p },
-                    hotspots = if (showHotspots) hotspots else emptyList(),
-                    liveBeacon = liveBeacon,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    RouteMap(
+                        routes = routes,
+                        showPins = showPins,
+                        interactive = true,
+                        speedHeat = speedHeat,
+                        activeFraction = scrubFraction,
+                        zoomScale = zoomScale,
+                        panOffset = panOffset,
+                        onZoomPanChange = { s, p -> zoomScale = s; panOffset = p },
+                        hotspots = if (showHotspots) hotspots else emptyList(),
+                        liveBeacon = liveBeacon,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // One-hand + / − zoom buttons anchored bottom-right for crisp street-level inspection.
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = scheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        tonalElevation = 2.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(Space.m),
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                                    .clickable(enabled = zoomScale < 11.9f) {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        val next = (zoomScale * 1.6f).coerceIn(1f, 12f)
+                                        panOffset = panOffset * (next / zoomScale)
+                                        zoomScale = next
+                                    }
+                                    .semantics { contentDescription = "Zoom in" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "+",
+                                    color = if (zoomScale < 11.9f) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                            Box(
+                                Modifier
+                                    .width(24.dp)
+                                    .height(1.dp)
+                                    .background(scheme.outlineVariant.copy(alpha = 0.55f)),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+                                    .clickable(enabled = zoomScale > 1.05f) {
+                                        PlatformEffects.haptic(Haptic.Tick)
+                                        val next = (zoomScale / 1.6f).coerceIn(1f, 12f)
+                                        panOffset = if (next <= 1.01f) Offset.Zero else panOffset * (next / zoomScale)
+                                        zoomScale = next
+                                    }
+                                    .semantics { contentDescription = "Zoom out" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "−",
+                                    color = if (zoomScale > 1.05f) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                        }
+                    }
+                }
                 if (canReplay) {
                     Spacer(Modifier.height(Space.s))
                     val frac = scrubFraction ?: 1f
