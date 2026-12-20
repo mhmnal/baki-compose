@@ -54,9 +54,6 @@ print(f'{a}.{b}.{c}')
 PY
 )"
 NEW_CODE=$((PREV_CODE + 1))
-COMMITS_FILE="$(mktemp /tmp/baki-ship-commits.XXXXXX)"
-trap 'rm -f "$COMMITS_FILE"' EXIT
-git log --reverse --format='%s' master..HEAD | grep -Ev '^(Merge branch|Add one-word ship release pipeline|test\()' > "$COMMITS_FILE" || true
 
 if [ "$DRY" = 1 ]; then
   echo "==> DRY RUN"
@@ -66,6 +63,10 @@ if [ "$DRY" = 1 ]; then
   echo "pipeline: gate -> merge -> R8/sign/publish -> install -> docs -> push"
   exit 0
 fi
+
+COMMITS_FILE="$(mktemp /tmp/baki-ship-commits.XXXXXX)"
+trap 'rm -f "$COMMITS_FILE"' EXIT
+git log --reverse --format='%s' master..HEAD | grep -Ev '^(Merge branch|Add one-word ship release pipeline|test\()' > "$COMMITS_FILE" || true
 
 BAKI_WAS_RUNNING=0
 MERGED=0
