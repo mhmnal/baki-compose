@@ -616,18 +616,20 @@ fun DayMapFullScreen(
                     )
                     // One-hand + / − zoom buttons anchored bottom-right for crisp street-level inspection.
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = MaterialTheme.shapes.extraLarge,
                         color = scheme.surfaceContainerHigh.copy(alpha = 0.92f),
                         tonalElevation = 2.dp,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(Space.m),
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier.clip(MaterialTheme.shapes.extraLarge),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                                     .clickable(enabled = zoomScale < 11.9f) {
                                         PlatformEffects.haptic(Haptic.Tick)
                                         val next = (zoomScale * 1.6f).coerceIn(1f, 12f)
@@ -652,7 +654,6 @@ fun DayMapFullScreen(
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
                                     .clickable(enabled = zoomScale > 1.05f) {
                                         PlatformEffects.haptic(Haptic.Tick)
                                         val next = (zoomScale / 1.6f).coerceIn(1f, 12f)
