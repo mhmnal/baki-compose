@@ -2,6 +2,7 @@
 <resources>
     <style name="Theme.Baki" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/system_accent1_50</item>
+        <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowSplashScreenBackground">@android:color/system_accent1_50</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_baki_anim</item>
         <item name="android:windowSplashScreenAnimationDuration">280</item>
