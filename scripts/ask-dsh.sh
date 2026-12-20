@@ -99,7 +99,7 @@ if [ "$INIT" = 1 ]; then
   TMP_OUT="$(mktemp /tmp/baki-dsh-init.XXXXXX)"
   trap 'rm -f "$TMP_OUT"' EXIT
 
-  "$DSH" --profile headless --json \
+  "$DSH" --profile headless --patch "$ROOT/scripts/dsh-headless-auth.patch.yml" --json \
     --permission-mode read-only \
     --approval-policy never \
     "$SEED_PROMPT" >"$TMP_OUT"
@@ -203,6 +203,7 @@ fi
 
 CMD=(
   "$DSH" --profile headless
+  --patch "$ROOT/scripts/dsh-headless-auth.patch.yml"
   --session-id "$SESSION_ID"
   --permission-mode "$PERM_MODE"
   --approval-policy never
