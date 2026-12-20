@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.144.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.144.0** |
+| versionCode | **370** |
+| APK | `dist/baki-compose-0.144.0.apk` · R8 · **8632916 bytes** |
+| SHA-256 | `cda459e4dc02b255200a3bfd068889cd33ffaf733f25d07379bb98979aff8a0d` |
+| Tests | **330 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.144.0 installed** |
+| Handoff | `feat/0.144-dynamic-splash-system-craft` |
+
+### Changed
+
+- feat(android,theme): dynamic Color splash screen, exit dissolve, shortcut icons, recents color, and dynamic brand mark
+- feat(design): AVD splash dot pop, continuous predictive back, M3E morph chips, and dynamic map tint
+
 ## Release — 0.143.0 (2026-12-20)
 
 | | |
