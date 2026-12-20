@@ -250,6 +250,20 @@ object PreviewScenario {
             nextServiceOn = end.plus(2, DateTimeUnit.MONTH).toString(),
             budgets = mapOf(food to 450.0, fuel to 280.0, toll to 90.0),
             reserveTargets = mapOf("fuel" to 180.0, "wear" to 140.0),
+            reservedFunds = listOf(
+                ReservedFund("fuel", "Fuel", FUND_MODE_AUTO_KM, listOf("fuel", "petrol"), 18_000L, true, true, at(end, 10, 0)),
+                ReservedFund("wear", "Wear & tear", FUND_MODE_AUTO_KM, listOf("maintenance", "carwash", "roadtax"), 14_000L, true, true, at(end, 10, 0)),
+                ReservedFund("fund-tyres", "Tyres", FUND_MODE_SINKING, emptyList(), 60_000L, true, true, at(end.minus(14, DateTimeUnit.DAY), 10, 0)),
+                ReservedFund("env-$food", "Food", FUND_MODE_MONTHLY_CAP, listOf(food), 45_000L, false, true, at(end, 10, 0)),
+            ),
+        )
+        val allReserveTxns = reserve + ReserveTxn(
+            id = "preview-res-tyres",
+            fund = "fund-tyres",
+            amount = 24_000L,
+            date = end.minus(10, DateTimeUnit.DAY).toString(),
+            note = "Weekly tyre set-aside",
+            updated = at(end.minus(10, DateTimeUnit.DAY), 18, 0),
         )
 
         return Store(
@@ -262,7 +276,7 @@ object PreviewScenario {
             billPayments = payments,
             weekCloses = weeks,
             statementMarks = marks,
-            reserveTxns = reserve,
+            reserveTxns = allReserveTxns,
             odometerReadings = odometers,
         )
     }

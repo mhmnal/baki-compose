@@ -75,10 +75,14 @@ fun PlanScreen(
     val goalsSavedCents = remember(goals) { goals.sumOf { it.savedCents } }
     val unpaidCommitmentsCents = remember(store, month) { Commitments.unpaidTotal(store, month) }
     val unpaidObligationsCents = unpaidBillsCents + unpaidCommitmentsCents
+    val reservedSavingsCents = remember(fundAccounts) { totalReservedSavingsCents(fundAccounts) }
+    val deductReserves = store.settings.deductReservesFromSafeToSpend
+    val deductedReservesCents = if (deductReserves) reservedSavingsCents else 0L
     val anchoredCashCents = allTimeCash.cashNet + store.settings.cashOffsetCents
-    val safeToSpendCents = anchoredCashCents - unpaidObligationsCents - goalsSavedCents
+    val safeToSpendCents = anchoredCashCents - unpaidObligationsCents - goalsSavedCents - deductedReservesCents
 
     var managingFund by remember { mutableStateOf<String?>(null) }
+    var addingFund by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var addingGoal by remember { mutableStateOf(false) }
     var editingCashAnchor by remember { mutableStateOf(false) }
@@ -178,6 +182,19 @@ fun PlanScreen(
                             PlanStripCell("BILLS LEFT", "RM ${rm(unpaidObligationsCents)}", if (unpaidObligationsCents > 0L) scheme.secondary else bakiSuccessColor(), Modifier.weight(1f))
                             Text("−", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                             PlanStripCell("GOALS", "RM ${rm(goalsSavedCents)}", scheme.primary, Modifier.weight(1f))
+                        }
+                    }
+                    if (deductReserves && deductedReservesCents > 0L) {
+                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "− RM ${rm(deductedReservesCents)} held back in Reserved funds",
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            )
                         }
                     }
                 }
@@ -415,15 +432,53 @@ fun PlanScreen(
 
         item {
             InstrumentPlate(
-                "Reserves & Caps",
-                if (fundAccounts.size <= 2) "rolling" else "${fundAccounts.size} accounts",
+                "Reserved",
+                if (reservedSavingsCents > 0L) "RM ${rm(reservedSavingsCents)}" else "${fundAccounts.size} funds",
             ) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Deduct from Safe to spend",
+                                color = scheme.onSurface,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                if (deductReserves) {
+                                    "Holding RM ${rm(reservedSavingsCents)} out of spendable cash"
+                                } else {
+                                    "Tracking RM ${rm(reservedSavingsCents)} without reducing Safe to spend"
+                                },
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = deductReserves,
+                            enabled = !repo.readOnly,
+                            onCheckedChange = { on ->
+                                PlatformEffects.haptic(Haptic.Tick)
+                                scope.launch { repo.setDeductReservesFromSafeToSpend(on) }
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Space.s))
                 UnifiedFundsSection(
                     accounts = fundAccounts,
                     store = store,
                     onManageReserve = { managingFund = it },
                     onOpenCategory = onOpenCategory,
                     onEditCaps = if (repo.readOnly) null else onEditCaps,
+                    onAddFund = if (repo.readOnly) null else { { addingFund = true } },
                 )
             }
         }
@@ -431,7 +486,17 @@ fun PlanScreen(
     }
 
     managingFund?.let { fund ->
-        ReserveSheet(repo = repo, fund = fund, onDismiss = { managingFund = null })
+        ReserveSheet(
+            repo = repo,
+            fund = fund,
+            month = month,
+            onOpenCategory = onOpenCategory,
+            onDismiss = { managingFund = null },
+        )
+    }
+
+    if (addingFund) {
+        AddReservedFundSheet(repo = repo, onDismiss = { addingFund = false })
     }
 
     if (addingGoal || editingGoal != null) {

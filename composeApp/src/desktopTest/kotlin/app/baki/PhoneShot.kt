@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -187,6 +189,66 @@ class PhoneShot {
                 }
                 if (screenFilter.isEmpty() || "chrome" in screenFilter) {
                     renderChrome(phoneDir, mode, scheme)
+                }
+                if ("reserved" in screenFilter) {
+                    val sample = PreviewScenario.generate(seed = 42L)
+                    val m = todayIso().take(7)
+                    val buckets = reservesAndCaps(sample, m)
+                    val total = totalReservedSavingsCents(buckets)
+                    render(File(phoneDir, "reserved.png"), 780, 1688, 2f) {
+                        CompositionLocalProvider(LocalBakiDynamicSchemeOverride provides scheme) {
+                            BakiTheme(
+                                mode = mode.theme,
+                                dynamicColor = mode.dynamic,
+                                highContrast = mode.highContrast,
+                                reducedMotion = true,
+                            ) {
+                                Box(
+                                    Modifier.fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(16.dp),
+                                ) {
+                                    InstrumentPlate("Reserved", "RM ${rm(total)}") {
+                                        val s = MaterialTheme.colorScheme
+                                        Surface(
+                                            shape = MaterialTheme.shapes.large,
+                                            color = s.surfaceContainerHigh,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        "Deduct from Safe to spend",
+                                                        color = s.onSurface,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                    )
+                                                    Text(
+                                                        "Tracking RM ${rm(total)} without reducing Safe to spend",
+                                                        color = s.onSurfaceVariant,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
+                                                }
+                                                androidx.compose.material3.Switch(checked = false, onCheckedChange = {})
+                                            }
+                                        }
+                                        Spacer(Modifier.height(Space.s))
+                                        UnifiedFundsSection(
+                                            accounts = buckets,
+                                            store = sample,
+                                            onManageReserve = {},
+                                            onOpenCategory = {},
+                                            onEditCaps = {},
+                                            onAddFund = {},
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
