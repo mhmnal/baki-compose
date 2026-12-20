@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.151.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.151.0** |
+| versionCode | **377** |
+| APK | `dist/baki-compose-0.151.0.apk` · R8 · **8640548 bytes** |
+| SHA-256 | `b9e9b37836d509880a24c3c39a2a545f975133ef23cac564efebc7000fd921a4` |
+| Tests | **344 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.151.0 installed** |
+| Handoff | `feat/0.151-hardware-wallpaper-frost` |
+
+### Changed
+
+- feat(atmosphere): use SurfaceFlinger FLAG_SHOW_WALLPAPER + hardware FLAG_BLUR_BEHIND on API 31+
+
 ## Release — 0.150.0 (2026-12-20)
 
 | | |
