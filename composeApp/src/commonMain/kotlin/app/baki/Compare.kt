@@ -62,7 +62,8 @@ internal fun relativeChange(a: Long, b: Long): Pair<String?, Boolean?> = when {
     b == 0L && a == 0L -> "—" to null
     b == 0L -> "new" to (a >= 0L)
     else -> {
-        val pct = (a - b) * 100.0 / kotlin.math.abs(b)
+        val rawPct = (a - b) * 100.0 / kotlin.math.abs(b)
+        val pct = if (kotlin.math.abs(rawPct) < 0.5) 0.0 else rawPct
         ((if (pct >= 0) "+" else "") + "%.0f".format(pct) + "%") to (pct >= 0)
     }
 }
@@ -73,7 +74,11 @@ internal fun rawChange(a: Double, b: Double, decimals: Int = 2): String? =
     else if (b == 0.0) "—"
     else {
         val pattern = "%." + decimals + "f"
-        (if (a - b >= 0) "+" else "") + pattern.format(a - b)
+        val rawDiff = a - b
+        var halfStep = 0.5
+        repeat(decimals) { halfStep /= 10.0 }
+        val diff = if (kotlin.math.abs(rawDiff) < halfStep) 0.0 else rawDiff
+        (if (diff >= 0.0) "+" else "") + pattern.format(diff)
     }
 
 /** Goodness combines direction of the change with whether more is better for this metric. */

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 fun centsDigits(cents: Long): String = cents.takeIf { it > 0 }?.toString().orEmpty()
 
 fun initialCentsDigits(display: String?): String =
-    display?.let { parseMoneyCents(it)?.toString() }.orEmpty()
+    display?.let { parseMoneyCents(it)?.toString()?.take(9) }.orEmpty()
 
 fun centsFromDigits(digits: String): Long = digits.toLongOrNull() ?: 0L
 
@@ -47,7 +47,8 @@ fun formatCentsDigits(digits: String): String {
 fun normalizeCentsDigits(raw: String, previous: String): String {
     if (raw.isBlank()) return ""
     if (raw.contains('.') || raw.contains(',')) {
-        return parseMoneyCents(raw)?.toString() ?: previous
+        val parsed = parseMoneyCents(raw)?.toString() ?: return previous
+        return if (parsed.length <= 9) parsed else previous
     }
     val digits = raw.filter { it.isDigit() }.trimStart('0').ifEmpty { "0" }
     return digits.take(9)

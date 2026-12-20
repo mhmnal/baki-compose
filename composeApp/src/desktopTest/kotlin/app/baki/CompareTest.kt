@@ -80,4 +80,11 @@ class CompareTest {
         assertEquals(120.0, periodStats(s, "2026-11").km, 0.001)
     }
 
+    @Test
+    fun tinyNegativeDiffsNeverRenderNegativeZero() {
+        assertEquals("+0.00", rawChange(10.0, 10.0001))
+        assertEquals("+0%", relativeChange(999, 1000).first)
+        assertEquals(true, relativeChange(999, 1000).second)
+    }
+
 }

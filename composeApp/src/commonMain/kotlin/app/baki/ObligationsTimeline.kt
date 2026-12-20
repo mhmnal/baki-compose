@@ -207,11 +207,16 @@ internal fun foodCapRemainingPct(foodLeftCents: Long, foodCapCents: Long): Int {
     return ((foodLeftCents.coerceIn(0L, foodCapCents) * 100L) / foodCapCents).toInt().coerceIn(0, 100)
 }
 
-internal fun buildObligationsTimeline(store: Store, todayIso: String): List<ObligationItem> {
+internal fun buildObligationsTimeline(
+    store: Store,
+    todayIso: String,
+    targetMonth: String = todayIso.take(7),
+): List<ObligationItem> {
     val today = runCatching { LocalDate.parse(todayIso) }.getOrNull() ?: return emptyList()
-    val thisMonth = todayIso.take(7)
-    val year = today.year
-    val month = today.monthNumber
+    val thisMonth = targetMonth.take(7).ifBlank { todayIso.take(7) }
+    val monthDate = runCatching { LocalDate.parse("$thisMonth-01") }.getOrNull() ?: today
+    val year = monthDate.year
+    val month = monthDate.monthNumber
     val maxDayInMonth = when (month) {
         2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
         4, 6, 9, 11 -> 30
@@ -289,7 +294,7 @@ internal fun ObligationsTimelineCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
-    val items = remember(store, todayIso) { buildObligationsTimeline(store, todayIso) }
+    val items = remember(store, todayIso, month) { buildObligationsTimeline(store, todayIso, month) }
     val paidItems = remember(store, month) { buildPaidObligations(store, month) }
     val dueBills = remember(store, month) { Bills.due(store, month) }
     val totalBillsCents = remember(dueBills) { dueBills.sumOf { it.amount } }
@@ -339,6 +344,7 @@ internal fun ObligationsTimelineCard(
         } else {
             ConnectedGroup(header = null, itemSpacing = GroupTokens.DefaultGap) {
                 items.forEachIndexed { idx, item ->
+                    androidx.compose.runtime.key(item.id) {
                     val shape = GroupTokens.itemShape(idx, items.size)
                     val (chipBg, chipInk, chipLabel) = when (item.horizon) {
                         ObligationHorizon.OVERDUE -> Triple(
@@ -429,6 +435,7 @@ internal fun ObligationsTimelineCard(
                         ) {
                             rowContent()
                         }
+                    }
                     }
                 }
             }

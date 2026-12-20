@@ -495,6 +495,7 @@ internal fun ActivityScreen(
                         week = week,
                         rows = weekRows,
                         reduceMotion = LocalReducedMotion.current,
+                        readOnly = repo.readOnly,
                         onEditShift = onEditShift,
                         onPayouts = onPayouts,
                         onDeleteShift = onDeleteShift,
@@ -626,6 +627,7 @@ private fun ActivityShiftWeekReceipt(
     week: String,
     rows: List<Pair<Shift, ShiftMetrics>>,
     reduceMotion: Boolean,
+    readOnly: Boolean,
     onEditShift: (Shift) -> Unit,
     onPayouts: (Shift) -> Unit,
     onDeleteShift: (Shift) -> Unit,
@@ -645,7 +647,7 @@ private fun ActivityShiftWeekReceipt(
                 val truth = payoutTruth(sh)
                 val hrStr = m.netHr?.let { "\nRM\u00A0${rm(it)}/hr" } ?: ""
                 key(sh.id) {
-                    ReceiptLine(index, reduceMotion, true, onDelete = { onDeleteShift(sh) }) { requestDelete ->
+                    ReceiptLine(index, reduceMotion, !readOnly, onDelete = if (readOnly) null else { { onDeleteShift(sh) } }) { requestDelete ->
                         RowCard(
                             sh.start.ifBlank { "Shift" },
                             "${weekdayShort(sh.date)} ${prettyDateShort(sh.date)} · ${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h$hrStr",
@@ -655,7 +657,7 @@ private fun ActivityShiftWeekReceipt(
                             onAction = if (!truth.isSettled && truth.outstanding > 0L) { { onPayouts(sh) } } else null,
                             onClick = { onEditShift(sh) },
                             onLongPress = { onEditShift(sh) },
-                            onDelete = requestDelete,
+                            onDelete = if (readOnly) null else requestDelete,
                             receipt = true,
                             shape = m3eGroupShape(index, rows.size),
                         )

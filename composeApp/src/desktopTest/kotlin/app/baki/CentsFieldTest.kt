@@ -23,6 +23,7 @@ class CentsFieldTest {
         assertEquals("0.00", formatCentsDigits("0"))
         assertEquals("1234", normalizeCentsDigits("12.34", ""))
         assertEquals("12", normalizeCentsDigits("0012", ""))
+        assertEquals("500", normalizeCentsDigits("999999999.99", "500"))
         assertEquals(1234L, centsFromDigits("1234"))
     }
 
