@@ -34,4 +34,18 @@ class StatementIncomeTest {
         val result = postStatementIncome(store, st.copy(incentives = 0.0, tips = 0.0, deliveryIncentive = 0.0))
         assertTrue(result.entries.isEmpty())
     }
+
+    @Test fun postsOtherPaymentsAndRemovesWhenZeroed() {
+        val withOther = st.copy(otherPayments = 3.00)
+        val posted = postStatementIncome(
+            Store(settings = Store().settings.copy(cats = Cats(catsIn = listOf(Cat("bonus", "Bonus", ""), Cat("tips", "Tips", ""))))),
+            withOther,
+            "2026-12-14T00:00:00Z",
+        )
+        assertEquals(4, posted.entries.size)
+        assertEquals(300L, posted.entries.first { it.id == "statement-auto-$week-other" }.amount)
+        val cleared = postStatementIncome(posted, withOther.copy(otherPayments = 0.0), "2026-12-15T00:00:00Z")
+        assertEquals(3, cleared.entries.size)
+        assertTrue("statement-auto-$week-other" in cleared.tomb.ids)
+    }
 }

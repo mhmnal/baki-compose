@@ -5,7 +5,8 @@ package app.baki
  *
  * The statement carries two sides: income (fare breakdown) and deductions (daily insurance, service
  * fees). Tolls are **not** a line item — Grab folds the reimbursement into the fare — so the parser
- * never invents one. English and Bahasa Malaysia labels are both accepted.
+ * never invents one. English and Bahasa Malaysia labels are both accepted, in both position-sorted
+ * (`Penerangan Jumlah` inline) and unsorted split-column PDF extraction layouts.
  */
 object StatementParse {
 
@@ -31,17 +32,102 @@ object StatementParse {
     }
 
     private val MONEY_RE = Regex("""-\s*(?:RM\s*)?\d[\d,]*\.\d{2}|\d[\d,]*\.\d{2}""", RegexOption.IGNORE_CASE)
+    private val PURE_MONEY_RE = Regex("""^(?:-\s*)?(?:RM\s*)?\d[\d,]*\.\d{2}$""", RegexOption.IGNORE_CASE)
 
-    /** Limit summary label scanning to lines before per-incentive/detail tables. */
+    private fun isAmountHeader(line: String): Boolean {
+        val lower = line.lowercase()
+        return lower == "jumlah" || lower == "amount"
+    }
+
+    private fun isDescriptionHeader(line: String): Boolean {
+        val lower = line.lowercase()
+        return lower == "penerangan" || lower == "description"
+    }
+
+    private fun isWeeklyTotalLabel(line: String): Boolean {
+        val lower = line.lowercase()
+        return lower == "jumlah mingguan" || lower == "weekly total"
+    }
+
+    private fun isBreakdownHeading(line: String): Boolean {
+        val lower = line.lowercase()
+        return lower == "butiran pendapatan" || lower == "earnings breakdown" || lower == "income details"
+    }
+
+    /**
+     * Unsorted PDFBox extraction (`sortByPosition = false`) emits Grab's two-column
+     * `Butiran pendapatan` table as two stacked blocks: `Jumlah` + N money values, followed by
+     * `Butiran pendapatan` + `Penerangan` + N label rows ending at `Jumlah Mingguan` (or labels
+     * first, then amounts). Pair those columns back into `"<label> <value>"` rows so both sorted
+     * and unsorted extractors produce identical results.
+     */
+    private fun pairSplitBreakdownColumns(lines: List<String>): List<String> {
+        // Pattern A: Jumlah -> [money...] -> (Butiran pendapatan) -> Penerangan -> [labels... Jumlah Mingguan]
+        for (i in lines.indices) {
+            if (!isAmountHeader(lines[i])) continue
+            var j = i + 1
+            while (j < lines.size && PURE_MONEY_RE.matches(lines[j])) j++
+            val values = lines.subList(i + 1, j)
+            if (values.size < 3) continue
+            var k = j
+            while (k < lines.size && k <= j + 2 && isBreakdownHeading(lines[k])) k++
+            if (k >= lines.size || !isDescriptionHeader(lines[k])) continue
+            val labelStart = k + 1
+            val endOffset = lines.subList(labelStart, lines.size).indexOfFirst(::isWeeklyTotalLabel)
+            if (endOffset < 0) continue
+            val labelEnd = labelStart + endOffset + 1
+            val labels = lines.subList(labelStart, labelEnd)
+            if (labels.size == values.size) {
+                val paired = labels.zip(values) { label, value -> "$label $value" }
+                return buildList {
+                    addAll(lines.subList(0, i))
+                    addAll(paired)
+                    addAll(lines.subList(labelEnd, lines.size))
+                }
+            }
+        }
+        // Pattern B: Penerangan -> [labels... Jumlah Mingguan] -> Jumlah -> [money...]
+        for (i in lines.indices) {
+            if (!isDescriptionHeader(lines[i])) continue
+            val labelStart = i + 1
+            val endOffset = lines.subList(labelStart, lines.size).indexOfFirst(::isWeeklyTotalLabel)
+            if (endOffset < 0) continue
+            val labelEnd = labelStart + endOffset + 1
+            val labels = lines.subList(labelStart, labelEnd)
+            var j = labelEnd
+            while (j < lines.size && j <= labelEnd + 2 && !isAmountHeader(lines[j])) j++
+            if (j >= lines.size || !isAmountHeader(lines[j])) continue
+            var k = j + 1
+            while (k < lines.size && PURE_MONEY_RE.matches(lines[k])) k++
+            val values = lines.subList(j + 1, k)
+            if (labels.size == values.size) {
+                val paired = labels.zip(values) { label, value -> "$label $value" }
+                return buildList {
+                    addAll(lines.subList(0, i))
+                    addAll(paired)
+                    addAll(lines.subList(k, lines.size))
+                }
+            }
+        }
+        return lines
+    }
+
+    /** Limit summary label scanning to lines before per-incentive/tip/booking detail tables. */
     private fun summaryLines(lines: List<String>): List<String> {
         val cut = lines.indexOfFirst { line ->
             val lower = line.lowercase()
-            lower == "insentif" ||
-                lower == "incentives" ||
+            val hasMoney = MONEY_RE.containsMatchIn(line)
+            (!hasMoney && (lower == "insentif" || lower == "incentives" || lower == "tip" || lower == "tips")) ||
                 lower.startsWith("tidak layak") ||
                 lower.startsWith("ineligible") ||
                 lower.contains("id insentif") ||
-                lower.contains("incentive id")
+                lower.contains("incentive id") ||
+                lower.startsWith("tarikh / masa") ||
+                lower.startsWith("date / time") ||
+                lower.startsWith("butiran tempahan") ||
+                lower.startsWith("booking details") ||
+                lower.startsWith("pengeluaran wang") ||
+                lower.startsWith("withdrawals")
         }
         return if (cut > 0) lines.take(cut) else lines
     }
@@ -69,7 +155,8 @@ object StatementParse {
      */
     fun parse(text: String): Statement? {
         val normalised = text.replace('\u00A0', ' ')
-        val lines = normalised.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val rawLines = normalised.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val lines = pairSplitBreakdownColumns(rawLines)
         val summary = summaryLines(lines)
         val start = weekStart(normalised) ?: return null
 
@@ -98,9 +185,11 @@ object StatementParse {
             deductions = deductions ?: 0.0,
             weekly = weekly ?: ((income ?: 0.0) + (deductions ?: 0.0)),
             transportNet = amount("Pendapatan bersih pengangkutan", "Transport Net Income", "Transport net"),
+            deliveryNet = amount("Pendapatan bersih penghantaran", "Delivery Net Income", "Delivery net"),
             pickupFares = amount("Tambang pengambilan", "Pickup Fares", "Pickup fares"),
             tripFares = amount("Tambang perjalanan", "Trip Fares", "Trip fares"),
             otherIncome = amount("Pendapatan lain", "Other Income", "Other income"),
+            otherPayments = amount("Bayaran lain-lain", "Other payments", "Other Payments"),
             incentives = amountAfter(summary, true, "Insentif", "Incentives") ?: 0.0,
             tips = amountAfter(summary, true, "Tip", "Tips") ?: 0.0,
             insuranceCount = insurance,

@@ -13,7 +13,9 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 actual object PdfText {
     actual fun extract(bytes: ByteArray): String? = runCatching {
         AppCtx.ctx?.let { PDFBoxResourceLoader.init(it) }
-        PDDocument.load(bytes).use { doc -> PDFTextStripper().getText(doc) }
+        PDDocument.load(bytes).use { doc ->
+            PDFTextStripper().apply { sortByPosition = true }.getText(doc)
+        }
     }.getOrNull()
 }
 

@@ -8,6 +8,7 @@ fun autoStatementEntryIds(weekStart: String): Set<String> = setOf(
     "$AUTO_PREFIX$weekStart-incentive",
     "$AUTO_PREFIX$weekStart-tips",
     "$AUTO_PREFIX$weekStart-delivery",
+    "$AUTO_PREFIX$weekStart-other",
 )
 
 /**
@@ -30,6 +31,7 @@ fun postStatementIncome(
     val incentiveCents = ((statement.incentives * 100).roundToLong() - shiftIncentives).coerceAtLeast(0)
     val tipsCents = (statement.tips * 100).roundToLong().coerceAtLeast(0)
     val deliveryCents = (statement.deliveryIncentive * 100).roundToLong().coerceAtLeast(0)
+    val otherPayCents = (statement.otherPayments * 100).roundToLong().coerceAtLeast(0)
     val incomeCats = store.settings.cats.catsIn.map { it.id }.toSet()
     fun cat(preferred: String): String =
         when {
@@ -59,6 +61,9 @@ fun postStatementIncome(
         )
         if (deliveryCents > 0) add(
             entry("$AUTO_PREFIX$weekStart-delivery", cat("bonus"), deliveryCents, "Statement W$weekStart · delivery incentive"),
+        )
+        if (otherPayCents > 0) add(
+            entry("$AUTO_PREFIX$weekStart-other", cat("bonus"), otherPayCents, "Statement W$weekStart · other payments"),
         )
     }
 

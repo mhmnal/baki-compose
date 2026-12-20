@@ -278,9 +278,11 @@ data class Statement(
     val deductions: Double = 0.0,
     val weekly: Double = 0.0,
     @SerialName("transport_net") val transportNet: Double = 0.0,
+    @SerialName("delivery_net") val deliveryNet: Double = 0.0,
     @SerialName("pickup_fares") val pickupFares: Double = 0.0,
     @SerialName("trip_fares") val tripFares: Double = 0.0,
     @SerialName("other_income") val otherIncome: Double = 0.0,
+    @SerialName("other_payments") val otherPayments: Double = 0.0,
     val incentives: Double = 0.0,
     val tips: Double = 0.0,
     /** Weekly Net Grab Service Fee shown in the new earnings breakdown. Informational only. */

@@ -7,7 +7,9 @@ import org.apache.pdfbox.text.PDFTextStripper
 
 actual object PdfText {
     actual fun extract(bytes: ByteArray): String? = runCatching {
-        PDDocument.load(bytes).use { doc -> PDFTextStripper().getText(doc) }
+        PDDocument.load(bytes).use { doc ->
+            PDFTextStripper().apply { sortByPosition = true }.getText(doc)
+        }
     }.getOrNull()
 }
 

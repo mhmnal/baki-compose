@@ -25,9 +25,11 @@ fun statementChanges(existing: Statement, incoming: Statement): List<StatementFi
         Triple("Income", existing.income, incoming.income),
         Triple("Deductions", existing.deductions, incoming.deductions),
         Triple("Transport net", existing.transportNet, incoming.transportNet),
+        Triple("Delivery net", existing.deliveryNet, incoming.deliveryNet),
         Triple("Pickup fares", existing.pickupFares, incoming.pickupFares),
         Triple("Trip fares", existing.tripFares, incoming.tripFares),
         Triple("Other income", existing.otherIncome, incoming.otherIncome),
+        Triple("Other payments", existing.otherPayments, incoming.otherPayments),
         Triple("Incentives", existing.incentives, incoming.incentives),
         Triple("Tips", existing.tips, incoming.tips),
     )

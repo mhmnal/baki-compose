@@ -739,6 +739,7 @@ class BakiRepo(
         netGsfCents: Long,
         netGsfRate: Double,
         deliveryIncentiveCents: Long,
+        otherPaymentsCents: Long? = null,
     ): Boolean {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false
@@ -749,6 +750,7 @@ class BakiRepo(
                 netGsf = netGsfCents / 100.0,
                 netGsfRate = netGsfRate.coerceIn(0.0, 100.0),
                 deliveryIncentive = deliveryIncentiveCents / 100.0,
+                otherPayments = otherPaymentsCents?.let { it / 100.0 } ?: st.otherPayments,
                 importedAt = nowIso(),
             )
             val prevTomb = store.tomb.ids

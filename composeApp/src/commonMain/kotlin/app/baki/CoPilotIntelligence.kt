@@ -523,7 +523,7 @@ fun computeStatementTrends(store: Store): StatementTrendReport? {
             st.netGsf > 0.0 -> (st.netGsf / st.income) * 100.0
             else -> 0.0
         }
-        val promoRm = (st.incentives + st.deliveryIncentive + st.tips).coerceAtLeast(0.0)
+        val promoRm = (st.incentives + st.deliveryIncentive + st.tips + st.otherPayments).coerceAtLeast(0.0)
         val promoPct = (promoRm / st.income * 100.0).coerceIn(0.0, 100.0)
 
         val weekEnd = addDays(st.weekStart, 6)
@@ -533,7 +533,8 @@ fun computeStatementTrends(store: Store): StatementTrendReport? {
         val shiftIncentivesRm = weekShifts.sumOf { it.incentive } / 100.0
         val unloggedPromoRm = (st.incentives - shiftIncentivesRm).coerceAtLeast(0.0) +
             st.deliveryIncentive.coerceAtLeast(0.0) +
-            st.tips.coerceAtLeast(0.0)
+            st.tips.coerceAtLeast(0.0) +
+            st.otherPayments.coerceAtLeast(0.0)
         val allInHr = if (weekHours >= 1.0) {
             val opNet = weekShifts.sumOf { operatingMetrics(store, it).net }
             (opNet + unloggedPromoRm) / weekHours
