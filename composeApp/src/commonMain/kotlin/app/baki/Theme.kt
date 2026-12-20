@@ -94,6 +94,20 @@ val LocalBakiDark = staticCompositionLocalOf { true }
 /** True when High Contrast mode is active (disables translucent/frosted sheet layers). */
 val LocalBakiHighContrast = staticCompositionLocalOf { false }
 
+/** True when frosted wallpaper Atmosphere is actively rendered behind the app. */
+val LocalBakiAtmosphereActive = staticCompositionLocalOf { false }
+
+/** Subtle Android 17 Quick-Settings hairline border when frosted Atmosphere is active; null otherwise. */
+@Composable
+internal fun bakiGlassBorder(): androidx.compose.foundation.BorderStroke? {
+    if (!LocalBakiAtmosphereActive.current) return null
+    val dark = LocalBakiDark.current
+    return androidx.compose.foundation.BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.28f else 0.35f),
+    )
+}
+
 /** Dynamic Pixel experiment: solid tonal cards get the system elevation treatment. */
 val LocalBakiElevated = staticCompositionLocalOf { false }
 
@@ -265,36 +279,40 @@ private fun ColorScheme.highContrastVariant(): ColorScheme {
  * MaterialTheme is the only design-token provider; there is no parallel palette.
  */
 /**
- * Android 17 luminous tinted surfaces: lifts low-chroma neutral M3 surfaces into rich primary-tinted
- * darks (matching Pixel QS/Widgets) and airy tinted-mist light mode without per-seed HCT hacks.
+ * Android 17 Quick-Settings-grade tinted surfaces: deep obsidian-tinted darks (so cards step
+ * cleanly above the backdrop instead of turning muddy) and airy tinted-mist light mode.
  */
-internal fun ColorScheme.withA17LuminousSurfaces(dark: Boolean): ColorScheme = if (dark) {
-    // In M3 dark mode, `onPrimary` is T20 (deep, saturated primary) whereas `primary` is T80 pastel.
-    // Blending `onPrimary` strongly yields Android 17 QS's rich deep-tinted dark without grey haze.
-    val deepBackdrop = androidx.compose.ui.graphics.lerp(
-        androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.80f),
-        primary,
-        0.06f,
-    )
+internal fun ColorScheme.withA17LuminousSurfaces(dark: Boolean, frosted: Boolean = false): ColorScheme = if (dark) {
+    // Keep the dark backdrop deep like Android 17 Quick Settings (not 80% bright T20 onPrimary).
+    val deepBackdrop = androidx.compose.ui.graphics.lerp(surfaceDim, onPrimary, 0.26f)
+    val lowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, onPrimary, 0.16f)
+    val low = androidx.compose.ui.graphics.lerp(surfaceContainerLow, onPrimary, 0.24f)
+    val mid = androidx.compose.ui.graphics.lerp(surfaceContainer, onPrimary, 0.30f)
+    val high = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, onPrimary, 0.38f)
+    val highest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, onPrimary, 0.46f)
     copy(
         background = deepBackdrop,
         surfaceDim = deepBackdrop,
-        surface = androidx.compose.ui.graphics.lerp(surface, onPrimary, 0.72f),
-        surfaceContainerLowest = androidx.compose.ui.graphics.lerp(surfaceContainerLowest, onPrimary, 0.40f),
-        surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, onPrimary, 0.48f),
-        surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, onPrimary, 0.62f),
-        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, onPrimary, 0.75f),
-        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, onPrimary, 0.85f),
+        surface = androidx.compose.ui.graphics.lerp(surface, onPrimary, 0.22f),
+        surfaceContainerLowest = if (frosted) lowest.copy(alpha = 0.64f) else lowest,
+        surfaceContainerLow = if (frosted) low.copy(alpha = 0.68f) else low,
+        surfaceContainer = if (frosted) mid.copy(alpha = 0.74f) else mid,
+        surfaceContainerHigh = if (frosted) high.copy(alpha = 0.80f) else high,
+        surfaceContainerHighest = if (frosted) highest.copy(alpha = 0.86f) else highest,
     )
 } else {
+    val low = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.05f)
+    val mid = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.09f)
+    val high = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.14f)
+    val highest = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.18f)
     copy(
-        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.22f),
-        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.22f),
-        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.14f),
-        surfaceContainerLow = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.05f),
-        surfaceContainer = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.09f),
-        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.14f),
-        surfaceContainerHighest = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color.White, primary, 0.18f),
+        background = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.20f),
+        surfaceDim = androidx.compose.ui.graphics.lerp(surfaceDim, primary, 0.20f),
+        surface = androidx.compose.ui.graphics.lerp(surface, primary, 0.12f),
+        surfaceContainerLow = if (frosted) low.copy(alpha = 0.78f) else low,
+        surfaceContainer = if (frosted) mid.copy(alpha = 0.84f) else mid,
+        surfaceContainerHigh = if (frosted) high.copy(alpha = 0.88f) else high,
+        surfaceContainerHighest = if (frosted) highest.copy(alpha = 0.92f) else highest,
     )
 }
 
@@ -306,6 +324,7 @@ fun BakiTheme(
     highContrast: Boolean = false,
     dynamicColor: Boolean = false,
     reducedMotion: Boolean = false,
+    atmosphere: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -320,9 +339,10 @@ fun BakiTheme(
     } else {
         null
     }
+    val frostedAtmosphere = atmosphere && dynamicScheme != null && !highContrast
     val scheme = when {
-        dynamicScheme != null && highContrast -> dynamicScheme.withA17LuminousSurfaces(dark).highContrastVariant()
-        dynamicScheme != null -> dynamicScheme.withA17LuminousSurfaces(dark)
+        dynamicScheme != null && highContrast -> dynamicScheme.withA17LuminousSurfaces(dark, frosted = false).highContrastVariant()
+        dynamicScheme != null -> dynamicScheme.withA17LuminousSurfaces(dark, frosted = frostedAtmosphere)
         highContrast && dark -> BakiDarkHighContrast
         highContrast -> BakiLightHighContrast
         dark -> BakiDarkColors
@@ -342,6 +362,7 @@ fun BakiTheme(
         LocalBakiDynamicColor provides (dynamicScheme != null),
         LocalBakiDark provides dark,
         LocalBakiHighContrast provides highContrast,
+        LocalBakiAtmosphereActive provides frostedAtmosphere,
         LocalBakiElevated provides dynamicColor,
         LocalBakiFlatColor provides dynamicColor,
     ) {

@@ -175,6 +175,7 @@ fun App(initialRepo: BakiRepo? = null) {
         highContrast = repo.config.highContrast,
         dynamicColor = repo.config.dynamicColor,
         reducedMotion = repo.config.reducedMotion,
+        atmosphere = repo.config.atmosphere && !repo.config.highContrast,
     ) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             AtmosphereBackdrop(

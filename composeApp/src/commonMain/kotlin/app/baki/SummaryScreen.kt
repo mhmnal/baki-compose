@@ -746,10 +746,14 @@ private fun Md3Card(
         container = container,
         contentColor = contentColor,
     )
+    val frosted = LocalBakiAtmosphereActive.current
+    val dark = LocalBakiDark.current
+    val scheme = MaterialTheme.colorScheme
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = contentColor),
+        border = if (frosted) BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = if (dark) 0.28f else 0.35f)) else null,
         elevation = CardDefaults.cardElevation(
             defaultElevation = if (LocalBakiElevated.current && !LocalBakiFlatColor.current) 3.dp else 0.dp,
         ),

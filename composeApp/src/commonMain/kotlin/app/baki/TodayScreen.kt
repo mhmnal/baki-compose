@@ -370,6 +370,7 @@ fun TodayScreen(
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = scheme.surfaceContainerLow,
+                    border = bakiGlassBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -1178,6 +1179,7 @@ private fun StartShiftCard(hasShift: Boolean, onStart: () -> Unit) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = scheme.surfaceContainerLow,
+            border = bakiGlassBorder(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
@@ -1272,6 +1274,7 @@ private fun FoodStrip(
         modifier.then(if (onClick != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick) else Modifier),
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLow,
+        border = bakiGlassBorder(),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.ml, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -67,7 +67,8 @@ internal actual fun AtmosphereBackdrop(
     val dynamic = LocalBakiDynamicColor.current
     val desaturate = androidx.compose.runtime.remember(dynamic, dark) {
         ColorFilter.colorMatrix(
-            ColorMatrix().apply { setToSaturation(if (dynamic && dark) 0.38f else 0.58f) },
+            // Keep real wallpaper hues alive (like Android 17 Quick Settings frost) instead of washing them grey.
+            ColorMatrix().apply { setToSaturation(if (dynamic) (if (dark) 0.78f else 0.85f) else 0.45f) },
         )
     }
     Box(modifier.graphicsLayer {}) {
@@ -77,30 +78,28 @@ internal actual fun AtmosphereBackdrop(
             contentScale = ContentScale.Crop,
             colorFilter = desaturate,
             modifier = if (Build.VERSION.SDK_INT >= 31) {
-                Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Unbounded)
+                // Heavier frosted-glass blur so wallpaper silhouettes & color glows breathe through cleanly.
+                Modifier.fillMaxSize().blur(36.dp, BlurredEdgeTreatment.Unbounded)
             } else {
                 Modifier.fillMaxSize()
             },
         )
         val scheme = androidx.compose.material3.MaterialTheme.colorScheme
-        Box(
-            Modifier.fillMaxSize().background(
-                if (dynamic) {
-                    scheme.surfaceDim.copy(alpha = if (dark) 0.72f else 0.70f)
-                } else if (dark) {
-                    BraunCarbon.copy(alpha = 0.88f)
-                } else {
-                    BraunChalk.copy(alpha = 0.80f)
-                },
-            ),
-        )
+        val frostedScrim = when {
+            dynamic && dark -> androidx.compose.ui.graphics.lerp(Color(0xFF0A080A), scheme.background, 0.55f).copy(alpha = 0.58f)
+            dynamic -> androidx.compose.ui.graphics.lerp(Color.White, scheme.background, 0.45f).copy(alpha = 0.68f)
+            dark -> BraunCarbon.copy(alpha = 0.86f)
+            else -> BraunChalk.copy(alpha = 0.78f)
+        }
+        Box(Modifier.fillMaxSize().background(frostedScrim))
         if (dynamic) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
                         listOf(
-                            scheme.primaryContainer.copy(alpha = if (dark) 0.10f else 0.08f),
+                            (if (dark) Color.Black else Color.White).copy(alpha = if (dark) 0.22f else 0.10f),
                             Color.Transparent,
+                            (if (dark) Color.Black else scheme.primaryContainer).copy(alpha = if (dark) 0.28f else 0.10f),
                         ),
                     ),
                 ),
@@ -121,12 +120,12 @@ private fun loadWallpaperAtmosphere(context: Context): ImageBitmap? {
     return try {
         val drawable = WallpaperManager.getInstance(context).getDrawable() ?: return null
         val width = if (Build.VERSION.SDK_INT >= 31) {
-            drawable.intrinsicWidth.coerceIn(180, 270)
+            drawable.intrinsicWidth.coerceIn(320, 480)
         } else {
             180
         }
         val height = (width * drawable.intrinsicHeight.toFloat() / drawable.intrinsicWidth.coerceAtLeast(1))
-            .toInt().coerceIn(320, 600)
+            .toInt().coerceIn(560, 1024)
         val sharp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sharp)
         drawable.setBounds(0, 0, width, height)
