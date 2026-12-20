@@ -873,18 +873,20 @@ internal fun DeskLedger(
             )
             Spacer(Modifier.width(Space.m))
             TextButton(onClick = {
+                fun csvQuote(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
                 val sb = StringBuilder("kind,date,category,note,net_rm,running_rm\n")
                 rows.forEach { r ->
                     val run = chronological[r.key] ?: 0L
-                    sb.appendLine("${if (r.isShift) "shift" else "entry"},${r.date},${r.catLabel},\"${r.note.replace("\"", "\"\"")}\",${"%.2f".format(r.deltaCents / 100.0)},${"%.2f".format(run / 100.0)}")
+                    sb.appendLine("${if (r.isShift) "shift" else "entry"},${r.date},${csvQuote(r.catLabel)},${csvQuote(r.note)},${"%.2f".format(r.deltaCents / 100.0)},${"%.2f".format(run / 100.0)}")
                 }
                 val file = "baki-ledger-${if (allMonths) "all" else month}.csv"
-                PlatformEffects.exportFile(file, "text/csv", sb.toString())
-                nav.toast("Exported $file (${rows.size} rows)")
+                val ok = PlatformEffects.exportFile(file, "text/csv", sb.toString())
+                nav.toast(if (ok) "Exported $file (${rows.size} rows)" else "Could not export $file")
             }) { Text("Export filtered CSV", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
         }
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            val onSearchFocus = LocalDeskTextInputFocus.current
             TextField(
                 value = query,
                 onValueChange = { query = it },
@@ -904,7 +906,8 @@ internal fun DeskLedger(
                 modifier = Modifier
                     .widthIn(min = 240.dp, max = 300.dp)
                     .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.small)
-                    .focusRequester(searchFocus),
+                    .focusRequester(searchFocus)
+                    .onFocusChanged { onSearchFocus(it.isFocused) },
             )
             DeskSegmentedGroup(
                 options = listOf("all" to "All", "entries" to "Entries", "shifts" to "Shifts"),
@@ -2539,13 +2542,14 @@ internal fun DeskStatementPaper(
 internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
     val scheme = MaterialTheme.colorScheme
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    var url by remember { mutableStateOf(repo.config.serverUrl) }
-    var token by remember { mutableStateOf(repo.config.serverToken) }
+    val onTextFocus = LocalDeskTextInputFocus.current
+    var url by remember(repo.config.serverUrl) { mutableStateOf(repo.config.serverUrl) }
+    var token by remember(repo.config.serverToken) { mutableStateOf(repo.config.serverToken) }
     var showToken by remember { mutableStateOf(false) }
     var pairDialogOpen by remember { mutableStateOf(false) }
-    var routeKey by remember { mutableStateOf(repo.config.routeSecret) }
+    var routeKey by remember(repo.config.routeSecret) { mutableStateOf(repo.config.routeSecret) }
     var showRouteKey by remember { mutableStateOf(false) }
-    var routeSync by remember { mutableStateOf(repo.config.syncRoutes) }
+    var routeSync by remember(repo.config.syncRoutes) { mutableStateOf(repo.config.syncRoutes) }
     var saved by remember { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<String?>(null) }
     var restoreSummary by remember { mutableStateOf<BackupSummary?>(null) }
@@ -2601,7 +2605,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             Spacer(Modifier.height(Space.s))
             OutlinedTextField(
                 value = url, onValueChange = { url = it }, singleLine = true,
-                label = { Text("Server address") }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Server address") }, modifier = Modifier.fillMaxWidth().onFocusChanged { onTextFocus(it.isFocused) },
                 shape = MaterialTheme.shapes.large,
             )
             Spacer(Modifier.height(Space.s))
@@ -2622,7 +2626,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { onTextFocus(it.isFocused) }, shape = MaterialTheme.shapes.large,
             )
             Spacer(Modifier.height(Space.s))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
@@ -2689,7 +2693,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                         Text(if (showRouteKey) "Hide" else "Show", style = MaterialTheme.typography.labelMedium)
                     }
                 },
-                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { onTextFocus(it.isFocused) }, shape = MaterialTheme.shapes.large,
             )
             Spacer(Modifier.height(Space.s))
             FilledTonalButton(onClick = {
@@ -2845,8 +2849,8 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
             ) {
                 FilledTonalButton(onClick = {
                     val f = "baki-${todayStamp()}.csv"
-                    PlatformEffects.exportFile(f, "text/csv", exportCsv(repo.store))
-                    note("Exported $f")
+                    val ok = PlatformEffects.exportFile(f, "text/csv", exportCsv(repo.store))
+                    note(if (ok) "Exported $f" else "Could not export $f")
                 }, shape = MaterialTheme.shapes.small, colors = tonalColors) { Text("CSV") }
                 FilledTonalButton(onClick = {
                     scope.launch {
@@ -2866,8 +2870,8 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator) {
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val routes = runCatching { RouteStore.routesSince(addDays(todayIso(), -30)) }.getOrDefault(emptyList())
-                        PlatformEffects.exportFile("baki-${todayStamp()}-routes.gpx", "application/gpx+xml", exportGpx(todayIso(), routes))
-                        note("Exported ${routes.size} routes")
+                        val ok = PlatformEffects.exportFile("baki-${todayStamp()}-routes.gpx", "application/gpx+xml", exportGpx(todayIso(), routes))
+                        note(if (ok) "Exported ${routes.size} routes" else "Could not export routes")
                     }
                 }, shape = MaterialTheme.shapes.small, colors = tonalColors) { Text("Routes GPX") }
                 FilledTonalButton(

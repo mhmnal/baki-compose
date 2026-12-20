@@ -93,6 +93,8 @@ internal data class DeskNavigator(
     val toast: (String) -> Unit,
 )
 
+internal val LocalDeskTextInputFocus = androidx.compose.runtime.staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
 @Composable
 fun DeskApp(repo: BakiRepo) {
     LaunchedEffect(Unit) { repo.start() }
@@ -158,8 +160,11 @@ fun DeskApp(repo: BakiRepo) {
     val scope = rememberCoroutineScope()
     val monthScoped = screen == DeskScreen.OVERVIEW || screen == DeskScreen.LEDGER || screen == DeskScreen.SHIFTS || screen == DeskScreen.ROUTES
     val reduceMotion = LocalReducedMotion.current
+    var deskTextFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(screen) { deskTextFocused = false }
 
     DeskTypography {
+    androidx.compose.runtime.CompositionLocalProvider(LocalDeskTextInputFocus provides { deskTextFocused = it }) {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(scheme.surface).onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -177,11 +182,11 @@ fun DeskApp(repo: BakiRepo) {
                     ledgerFocusTick++
                     true
                 }
-                !ev.isCtrlPressed && !ev.isAltPressed && !ev.isShiftPressed && ev.key == Key.Slash && screen == DeskScreen.LEDGER -> {
+                !deskTextFocused && !ev.isCtrlPressed && !ev.isAltPressed && !ev.isShiftPressed && ev.key == Key.Slash && screen == DeskScreen.LEDGER -> {
                     ledgerFocusTick++
                     true
                 }
-                ev.isShiftPressed && ev.key == Key.Slash -> { shortcutsOpen = !shortcutsOpen; true }
+                !deskTextFocused && ev.isShiftPressed && ev.key == Key.Slash -> { shortcutsOpen = !shortcutsOpen; true }
                 ev.key == Key.Escape -> {
                     when {
                         shortcutsOpen -> { shortcutsOpen = false; true }
@@ -304,6 +309,7 @@ fun DeskApp(repo: BakiRepo) {
                 confirmButton = { TextButton(onClick = { shortcutsOpen = false }) { Text("Done") } },
             )
         }
+    }
     }
     }
 }

@@ -32,7 +32,7 @@ fun exportCsv(store: Store): String {
     sb.appendLine("kind,date,time,category,note,amount_rm,payout_rm,hours,km,band,net_rm,incentive_rm,tolls_rm,tolls_reimbursed,grab_fee_rm,fuel_est_rm,wear_est_rm,odo_start,odo_end,overhead_rm")
     for (e in store.entries.sortedBy { it.date }) {
         val sign = if (e.type == "income") "" else "-"
-        sb.appendLine(listOf("entry", e.date, "", e.cat, e.note.csv(), "$sign${e.amount / 100.0}", "", "", "", "", "", "", "", "", "", "", "", "", "", "").joinToString(","))
+        sb.appendLine(listOf("entry", e.date, "", e.cat.csv(), e.note.csv(), "$sign${e.amount / 100.0}", "", "", "", "", "", "", "", "", "", "", "", "", "", "").joinToString(","))
     }
     for (s in store.shifts.sortedBy { it.date }) {
         val m = operatingMetrics(store, s)

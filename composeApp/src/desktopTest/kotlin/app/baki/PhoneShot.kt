@@ -96,7 +96,11 @@ class PhoneShot {
             .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         val shellFilter = System.getProperty("baki.preview.shells").orEmpty()
             .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        val activeModes = if (modeFilter.isEmpty()) modes else modes.filter { it.name in modeFilter }
+        val extraModes = listOf(
+            PreviewMode("dark-hc", "dark", false, highContrast = true),
+            PreviewMode("light-hc", "light", false, highContrast = true),
+        )
+        val activeModes = if (modeFilter.isEmpty()) modes else (modes + extraModes).filter { it.name in modeFilter }
         val activePhone = if (screenFilter.isEmpty()) phoneTabs else phoneTabs.filter { it.second in screenFilter }
         val activeDesk = if (screenFilter.isEmpty()) desktopViews else desktopViews.filter { it in screenFilter }
         val wantPhone = shellFilter.isEmpty() || "phone" in shellFilter
