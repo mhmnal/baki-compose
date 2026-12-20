@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.143.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.143.0** |
+| versionCode | **369** |
+| APK | `dist/baki-compose-0.143.0.apk` · R8 · **8624164 bytes** |
+| SHA-256 | `1866119b27df0e55a34351bb382609ebe8b21b87204169ca19870a2a75a917af` |
+| Tests | **330 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.143.0 installed** |
+| Handoff | `feat/0.143-contrast-desk-microfixes` |
+
+### Changed
+
+- fix(theme,desk): align high-contrast palettes to Braun Chalk & Carbon and polish desktop settings/shortcuts
+- fix(ui): CentsField paste cap, Compare negative-zero, ObligationsTimeline month/keying, and read-only week swipe guard
+- chore(workflow): add product preferences rule, preview.sh wrapper, refreshed backlog/QA checklist, and gate server tests
+
 ## Release — 0.142.0 (2026-12-20)
 
 | | |
