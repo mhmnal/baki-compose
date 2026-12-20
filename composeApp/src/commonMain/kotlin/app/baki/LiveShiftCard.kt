@@ -128,7 +128,8 @@ fun LiveCard(
     onPayouts: () -> Unit = {},
     onQuickLog: (String) -> Unit = {},
     onEndShift: () -> Unit = {},
-    onOpenQr: () -> Unit = {},
+    onCoverTap: () -> Unit = {},
+    coverPaidUntilMs: Long? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(nowMillis()) }
@@ -557,38 +558,51 @@ fun LiveCard(
     }
     if (!repo.readOnly) {
         Spacer(Modifier.height(Space.s))
+        val coverRemaining = formatCoverRemaining(coverPaidUntilMs, nowMs = now, compact = true)
+        val coverLabel = if (coverRemaining != null) "Cover $coverRemaining" else "Cover"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food", "qr" to "QR").forEach { (catId, label) ->
+            listOf("toll" to "+ Toll", "fuel" to "+ Fuel", "food" to "+ Food", "cover" to coverLabel).forEach { (catId, label) ->
                 val chipInter = remember { MutableInteractionSource() }
-                val isQr = catId == "qr"
+                val isCover = catId == "cover"
+                val coverActive = isCover && coverRemaining != null
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = if (isQr) scheme.secondaryContainer else scheme.surfaceContainerLow,
-                    border = if (isQr) null else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                    color = when {
+                        coverActive -> scheme.tertiaryContainer
+                        isCover -> scheme.secondaryContainer
+                        else -> scheme.surfaceContainerLow
+                    },
+                    border = if (isCover) null else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier
-                        .weight(if (isQr) 0.72f else 1f)
+                        .weight(if (isCover) 1.05f else 1f)
                         .heightIn(min = Control.primary)
                         .bakiPressSquish(chipInter)
                         .clip(MaterialTheme.shapes.small)
                         .clickable(interactionSource = chipInter, indication = androidx.compose.foundation.LocalIndication.current) {
-                            PlatformEffects.haptic(Haptic.Tick)
+                            PlatformEffects.haptic(if (isCover && !coverActive) Haptic.Confirm else Haptic.Tick)
                             when (catId) {
-                                "qr" -> onOpenQr()
+                                "cover" -> onCoverTap()
                                 "toll" -> loggingLiveToll = true
                                 else -> onQuickLog(catId)
                             }
                         }
                         .semantics {
                             role = Role.Button
-                            contentDescription = if (isQr) "Show receive QR" else "Quick log $catId"
+                            contentDescription = if (isCover) {
+                                if (coverActive) "Adjust Grab cover ($coverRemaining left)" else "Start 24 hour Grab cover now"
+                            } else "Quick log $catId"
                         },
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.xs)) {
                         Text(
                             label,
-                            color = if (isQr) scheme.onSecondaryContainer else scheme.onSurface,
+                            color = when {
+                                coverActive -> scheme.onTertiaryContainer
+                                isCover -> scheme.onSecondaryContainer
+                                else -> scheme.onSurface
+                            },
                             maxLines = 1,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (isQr) FontWeight.Bold else FontWeight.Medium),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (isCover) FontWeight.Bold else FontWeight.Medium),
                         )
                     }
                 }

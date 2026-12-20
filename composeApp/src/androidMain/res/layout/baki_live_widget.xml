@@ -87,6 +87,23 @@
         </LinearLayout>
     </FrameLayout>
 
+    <TextView
+        android:id="@+id/live_cover_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="42dp"
+        android:minWidth="46dp"
+        android:layout_marginStart="6dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:gravity="center"
+        android:text="Cover"
+        android:textColor="@color/widget_ink"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:background="@drawable/widget_inner" />
+
     <ImageButton
         android:id="@+id/live_toggle"
         android:layout_width="42dp"

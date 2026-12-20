@@ -100,4 +100,16 @@ class CoverTest {
         assertEquals(750L, fee.amount)
         assertEquals("2026-11-01", fee.date)
     }
+
+    @Test
+    fun oneTapCoverAnchorStarts24hWindowAndFormatsCountdown() {
+        val now = 1_800_000_000_000L
+        val anchored = Store(settings = Settings(coverAnchorMs = now))
+        val until = coverPaidUntil(anchored)
+        assertEquals(now + DAY_MS, until)
+        assertEquals("23h 59m", formatCoverRemaining(until, nowMs = now + 60_000L, compact = false))
+        assertEquals("23h", formatCoverRemaining(until, nowMs = now + 60_000L, compact = true))
+        assertEquals("45m", formatCoverRemaining(until, nowMs = until!! - 45 * 60_000L, compact = false))
+        assertEquals(null, formatCoverRemaining(until, nowMs = until + 1_000L, compact = false))
+    }
 }

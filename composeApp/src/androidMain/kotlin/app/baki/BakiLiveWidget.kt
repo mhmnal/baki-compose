@@ -17,7 +17,8 @@ import android.widget.RemoteViews
  *
  * Uses native Light/Dark & Material You resource qualifiers (auto-updates on system theme toggle)
  * and Android 12+ responsive RemoteViews so 4x1 stays zero-clip while 4x2..8x2 expand with
- * break-even status, earnings, rate, and + Payout / Pause controls.
+ * break-even status, earnings, rate, and direct-action Start/Pause/Cover controls that run
+ * without opening the app.
  */
 class BakiLiveWidget : AppWidgetProvider() {
 
@@ -64,16 +65,33 @@ class BakiLiveWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.live_idle, "Open Baki")
             views.setViewVisibility(R.id.live_clock, View.GONE)
             views.setViewVisibility(R.id.live_money, View.GONE)
+            views.setViewVisibility(R.id.live_cover_btn, View.GONE)
             views.setViewVisibility(R.id.live_toggle, View.GONE)
             views.setViewVisibility(R.id.live_idle, View.VISIBLE)
             views.setOnClickPendingIntent(R.id.live_root, openApp(ctx))
             return views
         }
 
+        private fun bindCoverButton(ctx: Context, views: RemoteViews, paidUntilMs: Long?, nowMs: Long, expanded: Boolean) {
+            views.setViewVisibility(R.id.live_cover_btn, View.VISIBLE)
+            val remaining = formatCoverRemaining(paidUntilMs, nowMs, compact = !expanded)
+            if (remaining != null) {
+                views.setTextViewText(R.id.live_cover_btn, if (expanded) "Cover · $remaining" else remaining)
+                views.setOnClickPendingIntent(R.id.live_cover_btn, quickAction(ctx, "adjust_cover", 6))
+            } else {
+                views.setTextViewText(R.id.live_cover_btn, if (expanded) "Cover now" else "Cover")
+                views.setOnClickPendingIntent(R.id.live_cover_btn, broadcastAction(ctx, WidgetActions.ACTION_MARK_COVER, 5))
+            }
+        }
+
         private fun buildSingle(ctx: Context, layoutRes: Int, expanded: Boolean): RemoteViews {
             AppCtx.attach(ctx)
             val views = RemoteViews(ctx.packageName, layoutRes)
             val live = loadLive()
+            val nowMs = nowMillis()
+            val summary = runCatching { loadWidgetSummary() }.getOrNull()
+
+            bindCoverButton(ctx, views, summary?.paidUntilMs, nowMs, expanded)
 
             if (live == null) {
                 views.setTextViewText(R.id.live_label, "Baki shift")
@@ -87,23 +105,28 @@ class BakiLiveWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.live_breakeven_pill, "Offline")
                     views.setTextViewText(R.id.live_earned_big, "Start live shift")
                     views.setViewVisibility(R.id.live_money, View.VISIBLE)
-                    views.setTextViewText(R.id.live_money, "Tap to track time, GPS & break-even")
-                    views.setTextViewText(R.id.live_payout_btn, "+ Log")
-                    views.setOnClickPendingIntent(R.id.live_payout_btn, quickAction(ctx, "quick_add", 3))
-                } else {
-                    val summary = runCatching { loadWidgetSummary() }.getOrNull()
-                    val idleHint = if (summary != null && summary.date == todayIso() && summary.todayNetCents != 0L) {
+                    val todayHint = if (summary != null && summary.date == todayIso() && summary.todayNetCents != 0L) {
                         val sign = if (summary.todayNetCents < 0L) "−" else ""
                         "Today ${sign}RM ${rmCompact(kotlin.math.abs(summary.todayNetCents))} · tap play"
                     } else {
-                        "Tap play to track time & GPS"
+                        "Tap play to track time, GPS & break-even"
+                    }
+                    views.setTextViewText(R.id.live_money, todayHint)
+                    views.setTextViewText(R.id.live_payout_btn, "+ Log")
+                    views.setOnClickPendingIntent(R.id.live_payout_btn, quickAction(ctx, "quick_add", 3))
+                } else {
+                    val idleHint = if (summary != null && summary.date == todayIso() && summary.todayNetCents != 0L) {
+                        val sign = if (summary.todayNetCents < 0L) "−" else ""
+                        "Today ${sign}RM ${rmCompact(kotlin.math.abs(summary.todayNetCents))}"
+                    } else {
+                        "Tap play · zero app open"
                     }
                     views.setViewVisibility(R.id.live_money, View.VISIBLE)
                     views.setTextViewText(R.id.live_money, idleHint)
                 }
-                val startIntent = quickAction(ctx, "start_shift", 4)
                 views.setOnClickPendingIntent(R.id.live_root, openApp(ctx))
-                views.setOnClickPendingIntent(R.id.live_toggle, startIntent)
+                // Play runs directly in WidgetActions without launching the app.
+                views.setOnClickPendingIntent(R.id.live_toggle, broadcastAction(ctx, WidgetActions.ACTION_START_SHIFT, 4))
                 return views
             }
 
@@ -112,8 +135,7 @@ class BakiLiveWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.live_clock, View.VISIBLE)
             views.setViewVisibility(R.id.live_toggle, View.VISIBLE)
 
-            val summary = runCatching { loadWidgetSummary() }.getOrNull()
-            val metrics = liveMetricsFromSummary(summary, live, nowMillis())
+            val metrics = liveMetricsFromSummary(summary, live, nowMs)
             val progressPct = metrics.combinedPct
             views.setProgressBar(R.id.live_progress, 100, progressPct, false)
 
@@ -150,7 +172,7 @@ class BakiLiveWidget : AppWidgetProvider() {
                     R.id.live_money,
                     buildString {
                         append("RM ${rmCompact(total)}")
-                        if (netRate != null) append(" · RM ${"%.1f".format(netRate)}/h net")
+                        if (netRate != null) append(" · RM ${"%.1f".format(netRate)}/h")
                         append(if (isPaused(live)) " · paused" else " · ${progressPct}%")
                     },
                 )
@@ -161,7 +183,7 @@ class BakiLiveWidget : AppWidgetProvider() {
                 if (isPaused(live)) R.drawable.ic_widget_play else R.drawable.ic_widget_pause,
             )
             views.setOnClickPendingIntent(R.id.live_root, openApp(ctx))
-            views.setOnClickPendingIntent(R.id.live_toggle, togglePause(ctx))
+            views.setOnClickPendingIntent(R.id.live_toggle, broadcastAction(ctx, WidgetActions.ACTION_TOGGLE_PAUSE, 1))
             return views
         }
 
@@ -187,10 +209,10 @@ class BakiLiveWidget : AppWidgetProvider() {
             )
         }
 
-        private fun togglePause(ctx: Context): PendingIntent {
-            val i = Intent(ctx, WidgetActions::class.java).setAction(WidgetActions.ACTION_TOGGLE_PAUSE)
+        private fun broadcastAction(ctx: Context, action: String, reqCode: Int): PendingIntent {
+            val i = Intent(ctx, WidgetActions::class.java).setAction(action)
             return PendingIntent.getBroadcast(
-                ctx, 1, i,
+                ctx, reqCode, i,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }

@@ -53,6 +53,23 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/live_cover_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="Cover now"
+            android:textColor="@color/widget_ink"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:background="@drawable/widget_inner" />
+
+        <TextView
             android:id="@+id/live_breakeven_pill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

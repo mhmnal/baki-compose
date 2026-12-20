@@ -121,7 +121,7 @@ fun TodayScreen(
     onAdd: () -> Unit,
     onPrefillEntry: (String, Long) -> Unit = { _, _ -> },
     onEndShift: () -> Unit = {},
-    onOpenQr: () -> Unit = {},
+    openCoverDialogNonce: Int = 0,
     onOpenPlan: (() -> Unit)? = null,
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
@@ -151,6 +151,9 @@ fun TodayScreen(
     val shift = shifts.maxByOrNull { it.updated }
     val paidUntil = coverPaidUntil(store)
     var editingCoverAnchor by remember { mutableStateOf(false) }
+    LaunchedEffect(openCoverDialogNonce) {
+        if (openCoverDialogNonce > 0) editingCoverAnchor = true
+    }
     var shiftExpanded by remember(day) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val quick = remember(store) { quickAdds(store) }
@@ -232,8 +235,14 @@ fun TodayScreen(
                     onClick = { if (!repo.readOnly) onPreset("food") },
                     onCoverClick = if (repo.readOnly) null else {
                         {
-                            PlatformEffects.haptic(Haptic.SegmentTick)
-                            editingCoverAnchor = true
+                            val coveredNow = paidUntil != null && paidUntil > nowMillis()
+                            if (coveredNow) {
+                                PlatformEffects.haptic(Haptic.SegmentTick)
+                                editingCoverAnchor = true
+                            } else {
+                                PlatformEffects.haptic(Haptic.Confirm)
+                                scope.launch { repo.setCoverAnchor(nowMillis()) }
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -325,7 +334,20 @@ fun TodayScreen(
                             slideInVertically(motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()) { it / 12 }
                     },
                 ) {
-                    LiveCard(repo, live, onPayout, onPayouts, onQuickLog = onPreset, onEndShift = onEndShift, onOpenQr = onOpenQr)
+                    LiveCard(
+                        repo = repo,
+                        live = live,
+                        onPayout = onPayout,
+                        onPayouts = onPayouts,
+                        onQuickLog = onPreset,
+                        onEndShift = onEndShift,
+                        coverPaidUntilMs = paidUntil,
+                        onCoverTap = {
+                            val coveredNow = paidUntil != null && paidUntil > nowMillis()
+                            if (coveredNow) editingCoverAnchor = true
+                            else scope.launch { repo.setCoverAnchor(nowMillis()) }
+                        },
+                    )
                 }
             }
         }

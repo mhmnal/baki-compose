@@ -387,7 +387,8 @@ private fun AppContent(repo: BakiRepo) {
         activityOpen = true
     }
 
-    // notification actions: "+ Payout" and "End shift" come back as intents
+    var coverDialogNonce by remember { mutableIntStateOf(0) }
+    // notification & widget actions: "+ Payout", "Adjust cover", and "End shift" come back as intents
     val pendingAction = BakiIntents.pending
     LaunchedEffect(pendingAction) {
         when (pendingAction) {
@@ -402,10 +403,12 @@ private fun AppContent(repo: BakiRepo) {
                 }
             }
             "payout" -> if (repo.live != null && !repo.readOnly) adding = 4
-            "qr" -> {
-                moreInitialTab = MoreTab.SHIFT
+            "adjust_cover" -> {
+                settingsOpen = false
                 activityOpen = false
-                settingsOpen = true
+                tab = 0
+                day = todayIso()
+                coverDialogNonce++
             }
             "end" -> if (repo.live != null && !repo.readOnly) { PlatformEffects.tapFeedback(); endingShift = true }
             "pause" -> if (!repo.readOnly) repo.live?.let { live ->
@@ -636,12 +639,7 @@ private fun AppContent(repo: BakiRepo) {
                             adding = 2
                         }
                     },
-                    onOpenQr = {
-                        if (!openPaymentQrDirectly()) {
-                            moreInitialTab = MoreTab.SHIFT
-                            settingsOpen = true
-                        }
-                    },
+                    openCoverDialogNonce = coverDialogNonce,
                     onPrefillEntry = { catId, amountCents ->
                         editingEntry = null
                         entryType = "expense"
@@ -942,13 +940,6 @@ private fun AppContent(repo: BakiRepo) {
                         addMenuOpen = false
                         editingShift = null
                         adding = 3
-                    },
-                    onQr = {
-                        addMenuOpen = false
-                        if (!openPaymentQrDirectly()) {
-                            moreInitialTab = MoreTab.SHIFT
-                            settingsOpen = true
-                        }
                     },
                 )
             }
@@ -1537,7 +1528,6 @@ private fun QuickActionsMenu(
     onSpending: () -> Unit,
     onIncome: () -> Unit,
     onShift: () -> Unit,
-    onQr: () -> Unit = {},
 ) {
     // Official M3 Expressive FAB Menu: right-aligned stack of individual floating tonal pills
     // blooming bottom-to-top above the morphed close FAB (tertiaryContainer / onTertiaryContainer).
@@ -1545,7 +1535,6 @@ private fun QuickActionsMenu(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        M3eFabMenuPill("Payment QR", BakiIcons.Phone, staggerMs = 95, onClick = onQr)
         M3eFabMenuPill("Log shift", BakiIcons.Car, staggerMs = 60, onClick = onShift)
         M3eFabMenuPill("Add income", BakiIcons.Wallet, staggerMs = 30, onClick = onIncome)
         M3eFabMenuPill("Add spending", BakiIcons.Receipt, staggerMs = 0, onClick = onSpending)

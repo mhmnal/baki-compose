@@ -173,6 +173,31 @@ fun loadWidgetSummary(): WidgetSummary? = runCatching {
     if (text.isNullOrBlank()) null else BakiJson.decodeFromString(WidgetSummary.serializer(), text)
 }.getOrNull()
 
+/** Optimistically updates the cached widget cover expiry so 1-tap widget Cover flips instantaneously. */
+fun updateWidgetCoverPaidUntil(paidUntilMs: Long, today: String = todayIso()) {
+    runCatching {
+        val current = loadWidgetSummary() ?: WidgetSummary(date = today)
+        val next = current.copy(paidUntilMs = paidUntilMs)
+        LocalStore.writeText(WIDGET_SUMMARY_FILE, BakiJson.encodeToString(WidgetSummary.serializer(), next))
+    }
+}
+
+/** Compact remaining Grab daily cover label ("23h 59m", "42m") or null when uncovered/expired. */
+fun formatCoverRemaining(paidUntilMs: Long?, nowMs: Long = nowMillis(), compact: Boolean = false): String? {
+    val until = paidUntilMs ?: return null
+    val remMin = ((until - nowMs) / 60_000L).toInt()
+    if (remMin <= 0) return null
+    val h = remMin / 60
+    val m = remMin % 60
+    return when {
+        compact && h > 0 -> "${h}h"
+        compact -> "${m}m"
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        else -> "${m}m"
+    }
+}
+
 /** One compact line for the live-shift notification: worked time, corrected distance and net rate. */
 fun liveNotificationLine(store: Store?, live: LiveShift, now: Long = nowMillis()): String {
     val worked = liveClock(liveWorkedMs(live, now))
