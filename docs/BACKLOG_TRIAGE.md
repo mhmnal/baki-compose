@@ -1,7 +1,7 @@
 # Backlog & QA Checklist — 2026-12-20
 
-Current release baseline: **0.142.0** (`f1ea081`, 329 tests green; Nothing Phone 3a + Desktop installed).
-In flight on `feat/0.143-contrast-desk-microfixes`: Braun Chalk & Carbon High Contrast fix, desktop shortcut focus guard & Settings draft/export polish, plus micro-bug fixes.
+Current release baseline: **0.144.0** (`6b41b1e`, 330 tests green; Desktop installed, R8 APK published on `/dl`).
+In flight on `feat/0.145-reliability-widgets-envelope-spec`: deferred reliability/desktop/sync sweep, remaining 4 widget XML scale/font hardenings, and Envelope + Reserve consolidation spec.
 
 ## Fast dev commands
 
@@ -13,23 +13,17 @@ In flight on `feat/0.143-contrast-desk-microfixes`: Braun Chalk & Carbon High Co
 
 ## Deferred / Next work
 
-### 1. Envelope + Reserve consolidation (research first)
-Do not delete envelopes — they cover manual sinking funds (tyres, registration, road tax) that automatic reserves do not replace. Next step is UX/migration design before touching storage:
-1. Inventory existing envelope balances and movements.
-2. Define one `Reserved` model covering manual envelopes + automatic reserves.
-3. Write migration tests before editing storage; preserve all balances.
+### 1. Envelope + Reserve consolidation (spec ready)
+Design, migration shape, and test matrix are written in [docs/ENVELOPE_RESERVE_DESIGN.md](ENVELOPE_RESERVE_DESIGN.md). Next step after review: implement Phase 1 migration tests first, then dual-read `ReservedFund` without bumping SQLite schema v4.
 
 ### 2. Sync wire format (`explicitNulls = true`)
 Clearing nullable fields (`Settings` fields, `Entry.odo`) across sync needs an explicit-nulls wire contract that stays backward-compatible with older deployed clients.
 
-### 3. Deferred low-priority sweep items
-- `DeskScreens`: `DeskStatementPreview` toolbar `Surface`, `DeskAudit` closed-only weeks filter, `DeskRoutes` theme color key, `DeskApp` stale init IDs.
-- `BloomShader.desktop.kt`: SkSL/Shader object reuse.
-- `QrActivity`: `onNewIntent`, async bitmap decode, tab scroll.
-- `ServerDiscovery`: mDNS continue-after-fail, TLS downgrade guard, IPv6 `isPrivateLanUrl`.
-- Widgets XML: check `baki_widget_expanded`, `baki_pulse_widget`, `baki_pebble_widget`, `baki_widget` heights at large font scales.
-- Phone polish: `ShiftDebriefSheet` / `RouteMap` / `RouteCards` row wrapping at 360dp + 1.6× scale, `LiveShiftCard` inline dialog validation, `App.kt` Undo restoring linked `Commitment`.
-- Repo/Server: `BakiRepo.close()` closing SQLite, re-running `postStatementIncome` after shift edits, `OperationLog` snapshot coalescing, `server.mjs` encrypted backup route blobs & `reserveTxns` `deletedIds` & `TOMB_MAX` timestamping.
+### 3. Remaining low-priority sweep items
+- `DeskScreens`: `DeskAudit` closed-only weeks filter.
+- `ServerDiscovery`: HTTPS→HTTP downgrade guard when auto-rediscovering over an already-HTTPS manual URL.
+- Phone polish: `ShiftDebriefSheet` / `RouteMap` / `RouteCards` row wrapping at 360dp + 1.6× scale.
+- Repo/Server: `OperationLog` snapshot coalescing, `server.mjs` encrypted backup route blobs & `TOMB_MAX` timestamping.
 
 ### 4. JSON runtime-engine removal (deferred)
 Keep JSON engine until clean-install encrypted restore + real-snapshot JSON → SQLite migration + rollback are proven.
