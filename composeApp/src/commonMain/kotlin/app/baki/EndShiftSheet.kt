@@ -301,17 +301,7 @@ fun EndShiftSheet(
             textStyle = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
             shape = MaterialTheme.shapes.small,
             filled = true,
-            colors = androidx.compose.material3.TextFieldDefaults.colors(
-                focusedContainerColor = scheme.primaryContainer,
-                unfocusedContainerColor = scheme.surfaceContainerHigh,
-                focusedTextColor = scheme.onPrimaryContainer,
-                unfocusedTextColor = scheme.onSurface,
-                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSurfaceVariant,
-                cursorColor = scheme.onPrimaryContainer,
-                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            ),
+            colors = bakiHeroAmountColors(),
         )
         PairFields(
             first = { m ->

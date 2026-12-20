@@ -61,19 +61,22 @@ fun BakiSheet(
         if (!reduced) entrance.animateTo(1f, enterSpec)
     }
     val seamColor = MaterialTheme.colorScheme.primary
+    val highContrast = LocalBakiHighContrast.current
+    val blurActive = rememberSheetBlurSupported(enabled = !reduced && !highContrast)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.93f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (blurActive) 0.86f else 0.98f),
         shape = MaterialTheme.shapes.extraLarge.copy(
             bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp),
             bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp),
         ),
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.34f),
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = if (blurActive) 0.28f else 0.42f),
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)) },
         tonalElevation = 0.dp,
     ) {
+        PlatformApplySheetBlur(enabled = blurActive, blurRadiusDp = 22f)
         Box(
             Modifier
                 .fillMaxWidth()

@@ -91,6 +91,9 @@ val LocalBakiDynamicColor = staticCompositionLocalOf { false }
 /** Resolved light/dark state for atmospheric layers. */
 val LocalBakiDark = staticCompositionLocalOf { true }
 
+/** True when High Contrast mode is active (disables translucent/frosted sheet layers). */
+val LocalBakiHighContrast = staticCompositionLocalOf { false }
+
 /** Dynamic Pixel experiment: solid tonal cards get the system elevation treatment. */
 val LocalBakiElevated = staticCompositionLocalOf { false }
 
@@ -338,6 +341,7 @@ fun BakiTheme(
         LocalBakiBoard provides board,
         LocalBakiDynamicColor provides (dynamicScheme != null),
         LocalBakiDark provides dark,
+        LocalBakiHighContrast provides highContrast,
         LocalBakiElevated provides dynamicColor,
         LocalBakiFlatColor provides dynamicColor,
     ) {

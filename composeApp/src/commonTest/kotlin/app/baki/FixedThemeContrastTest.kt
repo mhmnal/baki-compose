@@ -40,11 +40,38 @@ class FixedThemeContrastTest {
         assertTrue(failures.isEmpty(), "fixed theme contrast failures:\n" + failures.joinToString("\n"))
     }
 
+    private fun compositeOver(fg: Color, bg: Color): Color {
+        val a = fg.alpha
+        return Color(
+            red = fg.red * a + bg.red * (1f - a),
+            green = fg.green * a + bg.green * (1f - a),
+            blue = fg.blue * a + bg.blue * (1f - a),
+            alpha = 1f,
+        )
+    }
+
     @Test
     fun fixedLightAndDarkAreReadable() {
         check("Oat & Pine", BakiLightColors)
         check("Roast & Pine", BakiDarkColors)
         check("Oat & Pine high contrast", BakiLightHighContrast)
         check("Roast & Pine high contrast", BakiDarkHighContrast)
+    }
+
+    @Test
+    fun heroAmountPlaceholderAndPrefixStayReadableBeforeTyping() {
+        listOf(
+            "Braun Light" to BakiLightColors,
+            "Braun Dark" to BakiDarkColors,
+            "Braun Light HC" to BakiLightHighContrast,
+            "Braun Dark HC" to BakiDarkHighContrast,
+        ).forEach { (name, scheme) ->
+            val placeholder = compositeOver(scheme.onPrimaryContainer.copy(alpha = 0.62f), scheme.primaryContainer)
+            val prefix = compositeOver(scheme.onPrimaryContainer.copy(alpha = 0.88f), scheme.primaryContainer)
+            val label = compositeOver(scheme.onPrimaryContainer.copy(alpha = 0.82f), scheme.primaryContainer)
+            assertTrue(ratio(placeholder, scheme.primaryContainer) >= 3.5, "$name focused 0.00 placeholder too dim")
+            assertTrue(ratio(prefix, scheme.primaryContainer) >= 4.5, "$name focused RM prefix too dim")
+            assertTrue(ratio(label, scheme.primaryContainer) >= 4.5, "$name focused HOW MUCH label too dim")
+        }
     }
 }

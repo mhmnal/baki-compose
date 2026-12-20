@@ -80,6 +80,31 @@ private object CentsVisualTransformation : VisualTransformation {
 }
 
 /**
+ * High-contrast color set for hero filled amount pills across money-entry sheets.
+ * Sets explicit focused/unfocused placeholder and leading-icon colors so `RM` and `0.00` stay
+ * legible before typing in both light and dark modes (Braun and Android 17 Dynamic Color).
+ */
+@Composable
+fun bakiHeroAmountColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    return TextFieldDefaults.colors(
+        focusedContainerColor = scheme.primaryContainer,
+        unfocusedContainerColor = scheme.surfaceContainerHigh,
+        focusedTextColor = scheme.onPrimaryContainer,
+        unfocusedTextColor = scheme.onSurface,
+        focusedPlaceholderColor = scheme.onPrimaryContainer.copy(alpha = 0.62f),
+        unfocusedPlaceholderColor = scheme.onSurfaceVariant.copy(alpha = 0.72f),
+        focusedLeadingIconColor = scheme.onPrimaryContainer.copy(alpha = 0.88f),
+        unfocusedLeadingIconColor = scheme.onSurfaceVariant,
+        focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.82f),
+        unfocusedLabelColor = scheme.onSurfaceVariant,
+        cursorColor = scheme.onPrimaryContainer,
+        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+    )
+}
+
+/**
  * One field for every currency amount. The keyboard is numeric; decimal input is still accepted
  * through paste and converted exactly to cents.
  */
@@ -106,7 +131,11 @@ fun CentsField(
         {
             Text(
                 prefix,
-                color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.72f),
+                color = if (filled) {
+                    androidx.compose.material3.LocalContentColor.current
+                } else {
+                    androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.82f)
+                },
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
         }
@@ -119,9 +148,9 @@ fun CentsField(
         Text(
             placeholder,
             color = if (filled) {
-                androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.34f)
+                androidx.compose.material3.LocalContentColor.current
             } else {
-                scheme.onSurfaceVariant.copy(alpha = 0.45f)
+                scheme.onSurfaceVariant.copy(alpha = 0.65f)
             },
             style = textStyle ?: MaterialTheme.typography.bodyLarge,
         )

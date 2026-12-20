@@ -349,17 +349,7 @@ private fun PayoutAmountDialog(
             filled = true,
             contentDescription = "Payout amount in Malaysian ringgit",
             focusRequester = focus,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = scheme.primaryContainer,
-                unfocusedContainerColor = scheme.surfaceContainerHigh,
-                focusedTextColor = scheme.onPrimaryContainer,
-                unfocusedTextColor = scheme.onSurface,
-                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSurfaceVariant,
-                cursorColor = scheme.onPrimaryContainer,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
+            colors = bakiHeroAmountColors(),
         )
     }
 }

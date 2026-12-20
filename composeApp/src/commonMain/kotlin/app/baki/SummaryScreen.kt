@@ -1762,17 +1762,7 @@ internal fun ReserveSheet(repo: BakiRepo, fund: String, onDismiss: () -> Unit) {
             textStyle = MaterialTheme.typography.headlineMediumEmphasized.copy(fontFeatureSettings = "tnum"),
             shape = MaterialTheme.shapes.extraLarge,
             filled = true,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = scheme.primaryContainer,
-                unfocusedContainerColor = scheme.surfaceContainerHigh,
-                focusedTextColor = scheme.onPrimaryContainer,
-                unfocusedTextColor = scheme.onSurface,
-                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSurfaceVariant,
-                cursorColor = scheme.onPrimaryContainer,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
+            colors = bakiHeroAmountColors(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Button(

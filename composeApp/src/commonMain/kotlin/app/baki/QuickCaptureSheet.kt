@@ -139,17 +139,7 @@ fun QuickCaptureSheet(
             shape = MaterialTheme.shapes.small,
             filled = true,
             focusRequester = focus,
-            colors = androidx.compose.material3.TextFieldDefaults.colors(
-                focusedContainerColor = scheme.primaryContainer,
-                unfocusedContainerColor = scheme.surfaceContainerHigh,
-                focusedTextColor = scheme.onPrimaryContainer,
-                unfocusedTextColor = scheme.onSurface,
-                focusedLabelColor = scheme.onPrimaryContainer.copy(alpha = 0.72f),
-                unfocusedLabelColor = scheme.onSurfaceVariant,
-                cursorColor = scheme.onPrimaryContainer,
-                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            ),
+            colors = bakiHeroAmountColors(),
         )
 
         val catRecents = recentAmounts[cat].orEmpty().take(3)
