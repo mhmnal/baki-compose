@@ -94,15 +94,17 @@ class BakiLiveWidget : AppWidgetProvider() {
             bindCoverButton(ctx, views, summary?.paidUntilMs, nowMs, expanded)
 
             if (live == null) {
-                views.setTextViewText(R.id.live_label, "Baki shift")
+                views.setTextViewText(R.id.live_label, "BAKI SHIFT")
                 views.setViewVisibility(R.id.live_clock, View.GONE)
                 views.setViewVisibility(R.id.live_idle, View.VISIBLE)
-                views.setTextViewText(R.id.live_idle, if (expanded) "Ready to drive" else "Start a shift")
+                views.setTextViewText(R.id.live_idle, if (expanded) "Ready to drive" else "Start shift")
                 views.setProgressBar(R.id.live_progress, 100, 0, false)
                 views.setViewVisibility(R.id.live_toggle, View.VISIBLE)
                 views.setImageViewResource(R.id.live_toggle, R.drawable.ic_widget_play)
                 if (expanded) {
                     views.setTextViewText(R.id.live_breakeven_pill, "Offline")
+                    views.setViewVisibility(R.id.live_earned_img, View.GONE)
+                    views.setViewVisibility(R.id.live_earned_big, View.VISIBLE)
                     views.setTextViewText(R.id.live_earned_big, "Start live shift")
                     views.setViewVisibility(R.id.live_money, View.VISIBLE)
                     val todayHint = if (summary != null && summary.date == todayIso() && summary.todayNetCents != 0L) {
@@ -119,7 +121,7 @@ class BakiLiveWidget : AppWidgetProvider() {
                         val sign = if (summary.todayNetCents < 0L) "−" else ""
                         "Today ${sign}RM ${rmCompact(kotlin.math.abs(summary.todayNetCents))}"
                     } else {
-                        "Tap play · zero app open"
+                        "Tap play to start"
                     }
                     views.setViewVisibility(R.id.live_money, View.VISIBLE)
                     views.setTextViewText(R.id.live_money, idleHint)
@@ -156,7 +158,18 @@ class BakiLiveWidget : AppWidgetProvider() {
                         else -> "Break-even ${metrics.breakEvenPct}%"
                     },
                 )
-                views.setTextViewText(R.id.live_earned_big, "RM ${rmCompact(total)}")
+                val earnedBmp = runCatching {
+                    WidgetTypography.renderHeroAmount(ctx, total, wholeSp = 24f, maxWidthDp = 156f)
+                }.getOrNull()
+                if (earnedBmp != null) {
+                    views.setImageViewBitmap(R.id.live_earned_img, earnedBmp)
+                    views.setViewVisibility(R.id.live_earned_img, View.VISIBLE)
+                    views.setViewVisibility(R.id.live_earned_big, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.live_earned_img, View.GONE)
+                    views.setViewVisibility(R.id.live_earned_big, View.VISIBLE)
+                    views.setTextViewText(R.id.live_earned_big, "RM ${rmCompact(total)}")
+                }
                 views.setTextViewText(
                     R.id.live_money,
                     buildString {

@@ -1,75 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/live_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:padding="6dp"
     android:background="@drawable/widget_bg">
 
-    <!-- Zero-clip compact 1-row Live Shift progress capsule -->
-    <FrameLayout
-        android:id="@+id/live_capsule"
-        android:layout_width="0dp"
+    <!-- Subtle full-pill progress fill (no clashing nested inner box) -->
+    <ProgressBar
+        android:id="@+id/live_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="@drawable/widget_inner">
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_bar" />
 
-        <ProgressBar
-            android:id="@+id/live_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:max="100"
-            android:progress="0"
-            android:progressDrawable="@drawable/widget_progress_bar" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="18dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
+        <!-- Unified airy text column -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:orientation="vertical"
             android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="10dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingEnd="8dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:id="@+id/live_label"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:text="BAKI SHIFT"
+                android:textColor="@color/widget_muted"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.06"
+                android:textSize="10sp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
-                <TextView
-                    android:id="@+id/live_label"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Live shift"
-                    android:textColor="@color/widget_muted"
-                    android:textSize="10sp"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <Chronometer
-                    android:id="@+id/live_clock"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/widget_ink"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:format="%s" />
-            </LinearLayout>
+            <Chronometer
+                android:id="@+id/live_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:textColor="@color/widget_ink"
+                android:fontFamily="sans-serif-medium"
+                android:textSize="22sp"
+                android:includeFontPadding="false"
+                android:format="%s" />
 
             <TextView
                 android:id="@+id/live_idle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Start a shift"
+                android:layout_marginTop="1dp"
+                android:text="Start shift"
                 android:textColor="@color/widget_ink"
-                android:textSize="16sp"
-                android:textStyle="bold"
+                android:fontFamily="sans-serif-medium"
+                android:textSize="19sp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:visibility="gone" />
@@ -78,39 +76,41 @@
                 android:id="@+id/live_money"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:text="RM 0"
-                android:textColor="@color/widget_ink"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:text="Today RM 0.00"
+                android:textColor="@color/widget_muted"
+                android:fontFamily="sans-serif"
+                android:textSize="12sp"
+                android:includeFontPadding="false" />
         </LinearLayout>
-    </FrameLayout>
 
-    <TextView
-        android:id="@+id/live_cover_btn"
-        android:layout_width="wrap_content"
-        android:layout_height="42dp"
-        android:minWidth="46dp"
-        android:layout_marginStart="6dp"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:gravity="center"
-        android:text="Cover"
-        android:textColor="@color/widget_ink"
-        android:textSize="11sp"
-        android:textStyle="bold"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:background="@drawable/widget_inner" />
+        <!-- Full-height harmonious Material You controls -->
+        <TextView
+            android:id="@+id/live_cover_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:minWidth="52dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:gravity="center"
+            android:text="Cover"
+            android:textColor="@color/widget_ink"
+            android:fontFamily="sans-serif-medium"
+            android:textSize="12sp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:background="@drawable/widget_inner" />
 
-    <ImageButton
-        android:id="@+id/live_toggle"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/widget_pill_accent"
-        android:tint="@color/widget_on_accent"
-        android:src="@drawable/ic_widget_pause"
-        android:contentDescription="Pause or resume" />
-</LinearLayout>
+        <ImageButton
+            android:id="@+id/live_toggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_pill_accent"
+            android:tint="@color/widget_on_accent"
+            android:src="@drawable/ic_widget_pause"
+            android:contentDescription="Pause or resume" />
+    </LinearLayout>
+</FrameLayout>

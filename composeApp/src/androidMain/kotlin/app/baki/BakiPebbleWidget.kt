@@ -34,19 +34,20 @@ class BakiPebbleWidget : AppWidgetProvider() {
             val summary = loadWidgetSummary() ?: runCatching { buildWidgetSummary(loadLocal(), today) }.getOrNull()
             val isToday = summary != null && summary.date == today
             val net = if (isToday) summary!!.todayNetCents else 0L
-            val entries = if (isToday) summary!!.todayEntries else 0
-            val shifts = if (isToday) summary!!.todayShifts else 0
 
             views.setTextViewText(R.id.pebble_label, "Today")
-            views.setTextViewText(R.id.pebble_amount, "RM ${rmCompact(net)}")
-            views.setTextViewText(
-                R.id.pebble_sub,
-                when {
-                    shifts > 0 -> "$shifts ${if (shifts == 1) "shift" else "shifts"} · $entries lines"
-                    entries > 0 -> "$entries ${if (entries == 1) "entry" else "entries"}"
-                    else -> "Clean slate"
-                },
-            )
+            val bmp = runCatching {
+                WidgetTypography.renderHeroAmount(ctx, net, wholeSp = 36f, maxWidthDp = 148f)
+            }.getOrNull()
+            if (bmp != null) {
+                views.setImageViewBitmap(R.id.pebble_amount_img, bmp)
+                views.setViewVisibility(R.id.pebble_amount_img, android.view.View.VISIBLE)
+                views.setViewVisibility(R.id.pebble_amount, android.view.View.GONE)
+            } else {
+                views.setTextViewText(R.id.pebble_amount, "RM ${rmCompact(net)}")
+                views.setViewVisibility(R.id.pebble_amount_img, android.view.View.GONE)
+                views.setViewVisibility(R.id.pebble_amount, android.view.View.VISIBLE)
+            }
 
             val open = PendingIntent.getActivity(
                 ctx,
