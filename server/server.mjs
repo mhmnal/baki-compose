@@ -50,6 +50,8 @@ export function emptyData() {
       coverAnchorMs: null,
       dailyNetTargetCents: null,
       vehicleTrackers: [],
+      reservedFunds: [],
+      deductReservesFromSafeToSpend: false,
     },
     tomb: { ids: [], cats: [] },
     dayNotes: {},
@@ -247,10 +249,52 @@ function cleanOdometerReadings(raw) {
     }));
 }
 
+function cleanReservedFunds(raw) {
+  if (!Array.isArray(raw)) return [];
+  const validModes = new Set(['auto_km', 'monthly_cap', 'sinking']);
+  const out = [];
+  for (const f of raw) {
+    if (!f || typeof f !== 'object') continue;
+    const id = String(f.id || '').trim().slice(0, 64);
+    const name = String(f.name || '').trim().slice(0, 64);
+    const mode = validModes.has(f.mode) ? f.mode : null;
+    if (!id || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !name || !mode) continue;
+    const linkedCats = Array.isArray(f.linkedCats)
+      ? [...new Set(f.linkedCats.map(c => String(c || '').trim().slice(0, 40)).filter(Boolean))].slice(0, 12)
+      : [];
+    const targetRaw = Math.round(Number(f.targetCents ?? 0));
+    out.push({
+      id,
+      name,
+      mode,
+      linkedCats,
+      targetCents: Number.isFinite(targetRaw) && targetRaw >= 0 ? targetRaw : 0,
+      carryOver: f.carryOver !== false,
+      active: f.active !== false,
+      updated: typeof f.updated === 'string' ? f.updated : '',
+    });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+function mergeReservedFunds(baseList, incList, deletedIds) {
+  const byId = new Map();
+  for (const f of cleanReservedFunds(baseList)) {
+    if (!deletedIds.has(f.id)) byId.set(f.id, f);
+  }
+  for (const f of cleanReservedFunds(incList)) {
+    if (deletedIds.has(f.id)) continue;
+    const cur = byId.get(f.id);
+    if (!cur || String(f.updated || '') >= String(cur.updated || '')) byId.set(f.id, f);
+  }
+  return [...byId.values()];
+}
+
 function cleanReserveTxns(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter(tx => tx && typeof tx.id === 'string' && ['fuel', 'wear'].includes(tx.fund) && Number.isFinite(Number(tx.amount)) && Number(tx.amount) !== 0)
+    .filter(tx => tx && typeof tx.id === 'string' && typeof tx.fund === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(tx.fund) && Number.isFinite(Number(tx.amount)) && Number(tx.amount) !== 0)
     .slice(0, 5000)
     .map(tx => ({
       id: tx.id.slice(0, 80),
@@ -539,8 +583,13 @@ export function mergeData(current, incoming, tombstones = {}) {
         ? (Number.isFinite(Number(incSettings.dailyNetTargetCents)) && Number(incSettings.dailyNetTargetCents) > 0 ? Math.round(Number(incSettings.dailyNetTargetCents)) : null)
         : (Number.isFinite(Number(base.settings?.dailyNetTargetCents)) && Number(base.settings?.dailyNetTargetCents) > 0 ? Math.round(Number(base.settings?.dailyNetTargetCents)) : null),
       vehicleTrackers: hasFresh('vehicleTrackers') ? cleanVehicleTrackers(incSettings.vehicleTrackers) : cleanVehicleTrackers(base.settings?.vehicleTrackers),
+      reservedFunds: mergeReservedFunds(base.settings?.reservedFunds, incSettings.reservedFunds, deletedIds),
+      deductReservesFromSafeToSpend: hasFresh('deductReservesFromSafeToSpend')
+        ? incSettings.deductReservesFromSafeToSpend === true
+        : base.settings?.deductReservesFromSafeToSpend === true,
   } : {
       ...base.settings,
+      reservedFunds: mergeReservedFunds(base.settings?.reservedFunds, incSettings.reservedFunds, deletedIds),
       cats: {
         in: mergeCats(incSettings.cats?.in, base.settings?.cats?.in),
         out: mergeCats(incSettings.cats?.out, base.settings?.cats?.out),
@@ -1569,6 +1618,8 @@ export function createBakiServer(opts = {}) {
                 dailyNetTargetCents: Number.isFinite(Number(incoming.settings?.dailyNetTargetCents)) && Number(incoming.settings.dailyNetTargetCents) > 0
                   ? Math.round(Number(incoming.settings.dailyNetTargetCents)) : null,
                 vehicleTrackers: cleanVehicleTrackers(incoming.settings?.vehicleTrackers),
+                reservedFunds: cleanReservedFunds(incoming.settings?.reservedFunds),
+                deductReservesFromSafeToSpend: incoming.settings?.deductReservesFromSafeToSpend === true,
               },
               tomb: {
                 ids: [...new Set(deletedIds)].filter(id => !undeleteIds.includes(id)).slice(-TOMB_MAX),

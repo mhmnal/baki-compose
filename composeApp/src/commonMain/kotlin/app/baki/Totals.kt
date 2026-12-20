@@ -153,9 +153,15 @@ fun fundStats(store: Store, month: String? = null): Funds {
     for (tx in store.reserveTxns) {
         if (!throughSelected(tx.date)) continue
         val amount = tx.amount / 100.0
-        if (tx.fund == "fuel") fuelManual += amount else wearManual += amount
-        if (month == null || tx.date.startsWith(month)) {
-            if (tx.fund == "fuel") monthFuelManual += amount else monthWearManual += amount
+        when (tx.fund) {
+            "fuel" -> {
+                fuelManual += amount
+                if (month == null || tx.date.startsWith(month)) monthFuelManual += amount
+            }
+            "wear" -> {
+                wearManual += amount
+                if (month == null || tx.date.startsWith(month)) monthWearManual += amount
+            }
         }
     }
     return Funds(
@@ -532,24 +538,71 @@ data class MoneyBucket(
     val balanceCents: Long,
     val limitCents: Long? = null,
     val warning: Boolean = false,
+    val mode: String = if (kind == BucketKind.CAP) FUND_MODE_MONTHLY_CAP else FUND_MODE_AUTO_KM,
+    val targetCents: Long = 0L,
+    val linkedCats: List<String> = emptyList(),
 )
 
-/** Unified read-only view of auto-accrued reserves and monthly category caps. */
+/** Unified view of auto-accrued reserves, persistent sinking funds, and monthly category caps. */
 fun reservesAndCaps(store: Store, month: String): List<MoneyBucket> {
+    if (store.settings.reservedFunds.isNotEmpty()) {
+        return reservedFundBalances(store, month).map { state ->
+            val f = state.fund
+            val isCap = f.mode == FUND_MODE_MONTHLY_CAP
+            val label = when {
+                f.id == "fuel" && f.name == "Fuel" -> "Fuel reserve"
+                f.id == "wear" && f.name == "Wear & tear" -> "Wear reserve"
+                else -> f.name
+            }
+            MoneyBucket(
+                id = f.id,
+                label = label,
+                kind = if (isCap) BucketKind.CAP else BucketKind.RESERVE,
+                balanceCents = state.balanceCents,
+                limitCents = state.limitCents,
+                warning = state.warning,
+                mode = f.mode,
+                targetCents = f.targetCents,
+                linkedCats = f.linkedCats,
+            )
+        }
+    }
     val funds = fundStats(store, month)
     val reserves = listOf(
-        MoneyBucket("fuel", "Fuel reserve", BucketKind.RESERVE, (funds.fuel.balance * 100.0).roundToLong(), warning = funds.fuel.balance < 0.0),
-        MoneyBucket("wear", "Wear reserve", BucketKind.RESERVE, (funds.wear.balance * 100.0).roundToLong(), warning = funds.wear.balance < 0.0),
+        MoneyBucket(
+            id = "fuel",
+            label = "Fuel reserve",
+            kind = BucketKind.RESERVE,
+            balanceCents = (funds.fuel.balance * 100.0).roundToLong(),
+            warning = funds.fuel.balance < 0.0,
+            mode = FUND_MODE_AUTO_KM,
+            targetCents = ((store.settings.reserveTargets["fuel"] ?: 0.0) * 100.0).roundToLong(),
+            linkedCats = listOf("fuel", "petrol"),
+        ),
+        MoneyBucket(
+            id = "wear",
+            label = "Wear reserve",
+            kind = BucketKind.RESERVE,
+            balanceCents = (funds.wear.balance * 100.0).roundToLong(),
+            warning = funds.wear.balance < 0.0,
+            mode = FUND_MODE_AUTO_KM,
+            targetCents = ((store.settings.reserveTargets["wear"] ?: 0.0) * 100.0).roundToLong(),
+            linkedCats = listOf("maintenance", "carwash", "roadtax"),
+        ),
     )
     val caps = budgetUsage(store, month).map { b ->
         val name = store.settings.cats.catsOut.firstOrNull { it.id == b.cat }?.name ?: b.cat
+        val limitCents = (b.limit * 100.0).roundToLong()
         MoneyBucket(
             id = "cap-${b.cat}",
             label = name,
             kind = BucketKind.CAP,
             balanceCents = ((b.limit - b.spent) * 100.0).roundToLong(),
-            limitCents = (b.limit * 100.0).roundToLong(),
+            limitCents = limitCents,
             warning = b.over || b.fraction >= 0.8,
+            mode = FUND_MODE_MONTHLY_CAP,
+            targetCents = (b.base * 100.0).roundToLong(),
+            linkedCats = listOf(b.cat),
         )
     }
     return reserves + caps

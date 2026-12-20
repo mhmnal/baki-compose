@@ -239,6 +239,24 @@ data class Settings(
     val dailyNetTargetCents: Long? = null,
     /** User-activated vehicle maintenance & renewal trackers (Oil, CVT, Tyres, Road Tax, EVP, Puspakom). */
     val vehicleTrackers: List<VehicleTracker> = emptyList(),
+    /** Unified reserved funds (auto_km, monthly_cap, sinking). Empty means legacy dual-read fallback. */
+    val reservedFunds: List<ReservedFund> = emptyList(),
+    /** Opt-in: subtract positive reserved fund balances from Plan's Safe to Spend hero. */
+    val deductReservesFromSafeToSpend: Boolean = false,
+)
+
+/** Unified set-aside fund stored inside Settings (zero SQLite schema version bump). */
+@Serializable
+data class ReservedFund(
+    val id: String,
+    val name: String,
+    /** "auto_km" | "monthly_cap" | "sinking" */
+    val mode: String,
+    val linkedCats: List<String> = emptyList(),
+    val targetCents: Long = 0L,
+    val carryOver: Boolean = true,
+    val active: Boolean = true,
+    val updated: String = "",
 )
 
 /** A km-interval or date-renewal vehicle tracker stored inside Settings (no schema bump). */

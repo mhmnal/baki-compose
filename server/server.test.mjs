@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createBakiServer } from './server.mjs';
+import { createBakiServer, mergeData } from './server.mjs';
 import { encryptBackup, decryptBackup, ENCRYPTED_BACKUP_PREFIX } from './backup-crypto.mjs';
 
 async function withServer(opts, fn) {
@@ -254,4 +254,46 @@ test('serves /api/latest semver APK metadata, /api/health with devices, and /api
     assert.ok(names.includes('Pixel 8a'));
     assert.ok(names.includes('Linux Desktop'));
   });
+});
+
+test('mergeData preserves unified reservedFunds and custom fund reserveTxns with tombstones', () => {
+  const base = {
+    v: 1,
+    updatedAt: '2026-12-10T10:00:00Z',
+    entries: [],
+    shifts: [],
+    statements: {},
+    settings: {
+      cats: { in: [], out: [] },
+      reservedFunds: [
+        { id: 'fuel', name: 'Fuel', mode: 'auto_km', linkedCats: ['fuel'], targetCents: 18000, carryOver: true, active: true, updated: '2026-12-10T09:00:00Z' },
+        { id: 'fund-tyres', name: 'Tyres', mode: 'sinking', linkedCats: [], targetCents: 60000, carryOver: true, active: true, updated: '2026-12-10T09:00:00Z' },
+      ],
+      deductReservesFromSafeToSpend: true,
+    },
+    reserveTxns: [
+      { id: 'tx-tyre-1', fund: 'fund-tyres', amount: 15000, date: '2026-12-09', note: 'Set aside', updated: '2026-12-09T10:00:00Z' },
+      { id: 'tx-tyre-dead', fund: 'fund-tyres', amount: 5000, date: '2026-12-08', note: 'Oops', updated: '2026-12-08T10:00:00Z' },
+    ],
+    tomb: { ids: [], cats: [] },
+  };
+
+  // Legacy client pushes without reservedFunds or deductReservesFromSafeToSpend; must not wipe server funds!
+  const legacyPush = {
+    v: 1,
+    updatedAt: '2026-12-11T10:00:00Z',
+    entries: [],
+    shifts: [],
+    settings: { cats: { in: [], out: [] } },
+    reserveTxns: [
+      { id: 'tx-tyre-2', fund: 'env-roadtax', amount: 10000, date: '2026-12-11', note: 'Road tax', updated: '2026-12-11T10:00:00Z' },
+    ],
+  };
+
+  const merged = mergeData(base, legacyPush, { deletedIds: ['tx-tyre-dead'] });
+  assert.equal(merged.settings.deductReservesFromSafeToSpend, true);
+  assert.deepEqual(merged.settings.reservedFunds.map(f => f.id).sort(), ['fuel', 'fund-tyres']);
+  const txnIds = merged.reserveTxns.map(t => t.id).sort();
+  assert.deepEqual(txnIds, ['tx-tyre-1', 'tx-tyre-2']);
+  assert.equal(merged.reserveTxns.find(t => t.id === 'tx-tyre-2').fund, 'env-roadtax');
 });

@@ -179,6 +179,7 @@ class BakiRepo(
 
     fun start() {
         ensureTollCategory()
+        ensureReservedFundsMigrated()
         // enforce retention and drop paths whose shift no longer exists, even if no shift is ended.
         // The id of a shift in progress is NOT in store.shifts yet: sweeping without it deletes the
         // path being recorded right now, which is what made a drive appear to restart after a stop.
@@ -1742,7 +1743,15 @@ class BakiRepo(
                 return@withLock 0 to false
             }
             val before = store.entries.size + store.shifts.size
-            store = mergeStores(store, incoming)
+            val merged = mergeStores(store, incoming)
+            store = if (
+                merged.settings.reservedFunds.isEmpty() &&
+                (merged.settings.budgets.isNotEmpty() || merged.settings.reserveTargets.isNotEmpty() || merged.reserveTxns.isNotEmpty())
+            ) {
+                migrateEnvelopesToFunds(merged)
+            } else {
+                merged
+            }
             persistLocal(store)
             val count = (store.entries.size + store.shifts.size) - before
             bundle?.config?.let { saved ->
@@ -1859,12 +1868,66 @@ class BakiRepo(
         if (ok) pushWithTombs(emptyList())
     }
 
+    /** One-time lossless migration from legacy budgets/reserveTargets into unified reservedFunds. */
+    fun ensureReservedFundsMigrated() {
+        if (blocked()) return
+        if (store.settings.reservedFunds.isNotEmpty()) return
+        if (store.settings.budgets.isEmpty() && store.settings.reserveTargets.isEmpty() && store.reserveTxns.isEmpty()) return
+        scope.launch {
+            val ok = mutex.withLock {
+                if (blocked() || store.settings.reservedFunds.isNotEmpty()) return@withLock false
+                val migrated = migrateEnvelopesToFunds(store)
+                if (migrated == store) return@withLock false
+                store = migrated
+                persistLocal(store)
+                true
+            }
+            if (ok) pushInBackground()
+        }
+    }
+
     suspend fun setBudgets(all: Map<String, Double>) {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false
+            val clean = all.filterValues { it > 0.0 }
+            val stamp = nowIso()
+            val updatedFunds = if (store.settings.reservedFunds.isNotEmpty()) {
+                val base = store.settings.reservedFunds.toMutableList()
+                // Update existing env-* monthly_cap funds or add newly budgeted ones
+                clean.forEach { (catId, rm) ->
+                    val fundId = "env-$catId"
+                    val targetCents = kotlin.math.round(rm * 100.0).toLong()
+                    val idx = base.indexOfFirst { it.id == fundId }
+                    if (idx >= 0) {
+                        base[idx] = base[idx].copy(targetCents = targetCents, active = true, updated = stamp)
+                    } else if (isValidFundId(fundId)) {
+                        val label = store.settings.cats.catsOut.firstOrNull { it.id == catId }?.name
+                            ?: catId.replaceFirstChar { it.uppercase() }
+                        base += ReservedFund(
+                            id = fundId,
+                            name = label,
+                            mode = if (store.settings.envelopeCarry) FUND_MODE_SINKING else FUND_MODE_MONTHLY_CAP,
+                            linkedCats = listOf(catId),
+                            targetCents = targetCents,
+                            carryOver = store.settings.envelopeCarry,
+                            active = true,
+                            updated = stamp,
+                        )
+                    }
+                }
+                // Deactivate env-* monthly_cap funds removed from budgets (preserve sinking funds with balances)
+                base.map { f ->
+                    if (f.id.startsWith("env-") && f.mode == FUND_MODE_MONTHLY_CAP) {
+                        val cat = f.id.removePrefix("env-")
+                        if (cat !in clean) f.copy(active = false, targetCents = 0L, updated = stamp) else f
+                    } else f
+                }
+            } else {
+                store.settings.reservedFunds
+            }
             store = store.copy(
-                settings = store.settings.copy(budgets = all.filterValues { it > 0.0 }),
-                updatedAt = nowIso(),
+                settings = store.settings.copy(budgets = clean, reservedFunds = updatedFunds),
+                updatedAt = stamp,
             )
             persistLocal(store)
             true
@@ -1909,18 +1972,130 @@ class BakiRepo(
     suspend fun setReserveTarget(fund: String, target: Double) {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false
-            if (fund !in setOf("fuel", "wear")) return@withLock false
+            if (!isValidFundId(fund)) return@withLock false
+            val stamp = nowIso()
+            val targetCents = kotlin.math.round(target.coerceAtLeast(0.0) * 100.0).toLong()
+            val nextTargets = if (isCoreAutoFund(fund)) {
+                if (target > 0.0) store.settings.reserveTargets + (fund to target)
+                else store.settings.reserveTargets - fund
+            } else store.settings.reserveTargets
+            val nextFunds = if (store.settings.reservedFunds.any { it.id == fund }) {
+                store.settings.reservedFunds.map {
+                    if (it.id == fund) it.copy(targetCents = targetCents, updated = stamp) else it
+                }
+            } else {
+                store.settings.reservedFunds
+            }
+            val nextBudgets = if (fund.startsWith("env-") && nextFunds.any { it.id == fund && it.mode == FUND_MODE_MONTHLY_CAP }) {
+                val cat = fund.removePrefix("env-")
+                if (target > 0.0) store.settings.budgets + (cat to target) else store.settings.budgets - cat
+            } else store.settings.budgets
             store = store.copy(
                 settings = store.settings.copy(
-                    reserveTargets = if (target > 0.0) store.settings.reserveTargets + (fund to target)
-                    else store.settings.reserveTargets - fund,
+                    reserveTargets = nextTargets,
+                    reservedFunds = nextFunds,
+                    budgets = nextBudgets,
                 ),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground()
+    }
+
+    /** Create or update a unified ReservedFund (auto_km, monthly_cap, or sinking). */
+    suspend fun saveReservedFund(fund: ReservedFund): Boolean {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (!isValidFundId(fund.id) || fund.name.isBlank()) return@withLock false
+            val stamp = nowIso()
+            // Ensure legacy funds/budgets are materialized first so adding a custom fund never hides Fuel/Wear/Caps.
+            val baseStore = if (store.settings.reservedFunds.isEmpty()) {
+                migrateEnvelopesToFunds(store, now = stamp)
+            } else store
+            val cleanFund = fund.copy(
+                name = fund.name.trim().take(64),
+                targetCents = fund.targetCents.coerceAtLeast(0L),
+                updated = stamp,
+            )
+            val existing = baseStore.settings.reservedFunds
+            val nextFunds = if (existing.any { it.id == cleanFund.id }) {
+                existing.map { if (it.id == cleanFund.id) cleanFund else it }
+            } else {
+                existing + cleanFund
+            }
+            val nextTargets = if (isCoreAutoFund(cleanFund.id)) {
+                val rm = cleanFund.targetCents / 100.0
+                if (rm > 0.0) baseStore.settings.reserveTargets + (cleanFund.id to rm)
+                else baseStore.settings.reserveTargets - cleanFund.id
+            } else baseStore.settings.reserveTargets
+            val nextBudgets = if (cleanFund.mode == FUND_MODE_MONTHLY_CAP && cleanFund.linkedCats.size == 1) {
+                val cat = cleanFund.linkedCats.first()
+                val rm = cleanFund.targetCents / 100.0
+                if (rm > 0.0 && cleanFund.active) baseStore.settings.budgets + (cat to rm)
+                else baseStore.settings.budgets - cat
+            } else baseStore.settings.budgets
+            store = baseStore.copy(
+                settings = baseStore.settings.copy(
+                    reservedFunds = nextFunds,
+                    reserveTargets = nextTargets,
+                    budgets = nextBudgets,
+                ),
+                tomb = baseStore.tomb.copy(ids = baseStore.tomb.ids - cleanFund.id),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) {
+            ActionFeedback.show("${fund.name.trim()} saved")
+            pushInBackground()
+        }
+        return ok
+    }
+
+    /** Delete a custom reserved fund (never removes core Fuel/Wear auto reserves) and tombstone its ID + txns. */
+    suspend fun deleteReservedFund(fundId: String): Boolean {
+        val tombIds = mutex.withLock {
+            if (blocked() || isCoreAutoFund(fundId)) return@withLock null
+            val target = store.settings.reservedFunds.firstOrNull { it.id == fundId } ?: return@withLock null
+            val stamp = nowIso()
+            val removedTxnIds = store.reserveTxns.filter { it.fund == fundId }.map { it.id }
+            val allDead = (listOf(fundId) + removedTxnIds).distinct()
+            val nextBudgets = if (target.mode == FUND_MODE_MONTHLY_CAP && target.linkedCats.size == 1) {
+                store.settings.budgets - target.linkedCats.first()
+            } else store.settings.budgets
+            store = store.copy(
+                settings = store.settings.copy(
+                    reservedFunds = store.settings.reservedFunds.filterNot { it.id == fundId },
+                    budgets = nextBudgets,
+                ),
+                reserveTxns = store.reserveTxns.filterNot { it.fund == fundId },
+                tomb = store.tomb.copy(ids = (store.tomb.ids + allDead).distinct()),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            allDead
+        } ?: return false
+        ActionFeedback.show("Fund removed")
+        pushInBackground(tombIds)
+        return true
+    }
+
+    /** Opt-in toggle: deduct positive reserved balances from Plan's Safe to Spend hero. */
+    suspend fun setDeductReservesFromSafeToSpend(on: Boolean): Boolean {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            store = store.copy(
+                settings = store.settings.copy(deductReservesFromSafeToSpend = on),
                 updatedAt = nowIso(),
             )
             persistLocal(store)
             true
         }
         if (ok) pushInBackground()
+        return ok
     }
 
     /** Store the planning-only set-aside percentage for weekly payouts. */
@@ -1940,7 +2115,7 @@ class BakiRepo(
     suspend fun addReserveTxn(fund: String, amountCents: Long, note: String = "", date: String = todayIso()): Boolean {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false
-            if (fund !in setOf("fuel", "wear") || amountCents == 0L) return@withLock false
+            if (!isValidFundId(fund) || amountCents == 0L) return@withLock false
             val stamp = nowIso()
             val tx = ReserveTxn(newId("res"), fund, amountCents, date, note.trim().take(120), stamp)
             store = store.copy(reserveTxns = store.reserveTxns + tx, updatedAt = stamp)
@@ -1948,6 +2123,24 @@ class BakiRepo(
             true
         }
         if (ok) pushInBackground()
+        return ok
+    }
+
+    /** Remove a single reserve movement and tombstone its ID so sync never resurrects it. */
+    suspend fun deleteReserveTxn(id: String): Boolean {
+        val ok = mutex.withLock {
+            if (blocked()) return@withLock false
+            if (store.reserveTxns.none { it.id == id }) return@withLock false
+            val stamp = nowIso()
+            store = store.copy(
+                reserveTxns = store.reserveTxns.filterNot { it.id == id },
+                tomb = store.tomb.copy(ids = (store.tomb.ids + id).distinct()),
+                updatedAt = stamp,
+            )
+            persistLocal(store)
+            true
+        }
+        if (ok) pushInBackground(listOf(id))
         return ok
     }
 

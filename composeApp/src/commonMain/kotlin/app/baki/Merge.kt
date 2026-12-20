@@ -145,6 +145,20 @@ fun mergeStores(
                 } else {
                     a.settings.vehicleTrackers.ifEmpty { b.settings.vehicleTrackers }
                 },
+                reservedFunds = run {
+                    val merged = LinkedHashMap<String, ReservedFund>()
+                    for (f in a.settings.reservedFunds + b.settings.reservedFunds) {
+                        if (f.id in deadIds) continue
+                        val cur = merged[f.id]
+                        if (cur == null || f.updated >= cur.updated) merged[f.id] = f
+                    }
+                    merged.values.toList()
+                },
+                deductReservesFromSafeToSpend = if (remoteIsNewer) {
+                    b.settings.deductReservesFromSafeToSpend
+                } else {
+                    a.settings.deductReservesFromSafeToSpend
+                },
             )
         },
         // bills merge by id (newest wins); a payment is unique per bill+period
