@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.152.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.152.0** |
+| versionCode | **378** |
+| APK | `dist/baki-compose-0.152.0.apk` · R8 · **8640548 bytes** |
+| SHA-256 | `692abcc667b5fe4334e1b4a09069a4d6227743011399136a6bd45300a9d7e873` |
+| Tests | **344 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.152.0 installed** |
+| Handoff | `feat/0.152-instant-frost-frame1` |
+
+### Changed
+
+- fix(atmosphere): apply hardware frost before frame 1 and nudge SurfaceFlinger layout for Atmosphere and sheets
+
 ## Release — 0.151.0 (2026-12-20)
 
 | | |
