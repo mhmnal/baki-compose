@@ -32,9 +32,11 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -188,6 +191,7 @@ fun RouteMap(
         } else {
             Modifier
         }
+        val dynamicMap = LocalBakiDynamicColor.current
         Canvas(Modifier.fillMaxSize().then(interactionMod)) {
             val proj = projection ?: return@Canvas
             @Suppress("UNUSED_EXPRESSION")
@@ -202,14 +206,17 @@ fun RouteMap(
             // basemap
             val darkBasemap = scheme.surface.luminance() < 0.5f
             // Desaturated luminance inversion maps OSM tiles into calm roast-charcoal cartography
-            // without turning green parks into neon magenta.
+            // (or wallpaper-tinted dark cartography when Dynamic Color is active).
             val darkFilter = if (darkBasemap) {
+                val rOff = if (dynamicMap) 214f + scheme.primary.red * 34f else 226f
+                val gOff = if (dynamicMap) 214f + scheme.primary.green * 34f else 232f
+                val bOff = if (dynamicMap) 214f + scheme.primary.blue * 34f else 224f
                 ColorFilter.colorMatrix(
                     ColorMatrix(
                         floatArrayOf(
-                            -0.254f, -0.499f, -0.097f, 0f, 226f,
-                            -0.254f, -0.499f, -0.097f, 0f, 232f,
-                            -0.254f, -0.499f, -0.097f, 0f, 224f,
+                            -0.254f, -0.499f, -0.097f, 0f, rOff,
+                            -0.254f, -0.499f, -0.097f, 0f, gOff,
+                            -0.254f, -0.499f, -0.097f, 0f, bOff,
                             0f, 0f, 0f, 1f, 0f,
                         ),
                     ),
@@ -240,8 +247,14 @@ fun RouteMap(
                     colorFilter = darkFilter,
                 )
             }
-            // a faint veil keeps the paths readable over busy streets
-            drawRect(scheme.surface.copy(alpha = if (darkBasemap) 0.10f else 0.18f))
+            // a faint veil keeps the paths readable over busy streets and harmonizes with Dynamic Color
+            val veil = when {
+                dynamicMap && darkBasemap -> lerp(scheme.surface, scheme.primaryContainer, 0.35f).copy(alpha = 0.16f)
+                dynamicMap -> lerp(scheme.surface, scheme.primaryContainer, 0.45f).copy(alpha = 0.22f)
+                darkBasemap -> scheme.surface.copy(alpha = 0.10f)
+                else -> scheme.surface.copy(alpha = 0.18f)
+            }
+            drawRect(veil)
 
             // routes: dark casing for bright strokes on light OSM tiles, white casing for dark strokes
             val chevronSpacing = 72.dp.toPx()
@@ -433,10 +446,37 @@ fun DayMapFullScreen(
     val canReplay = showPins && primaryPts.size >= 4
     var lastHapticBucket by remember { mutableStateOf(-1) }
 
+    var routeBackProgress by remember { mutableFloatStateOf(0f) }
+    var routeBackEdge by remember { mutableIntStateOf(0) }
+    val reduceMotion = LocalReducedMotion.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        PlatformBackHandler(enabled = true) { onDismiss() }
+        PlatformPredictiveBackHandler(
+            enabled = true,
+            onProgress = { routeBackProgress = if (reduceMotion) 0f else it },
+            onEdge = { routeBackEdge = it },
+            onCancel = { routeBackProgress = 0f },
+            onBack = {
+                routeBackProgress = 0f
+                onDismiss()
+            },
+        )
         Box(
-            Modifier.fillMaxSize().background(scheme.surface).systemBarsPadding().padding(Space.l),
+            Modifier
+                .fillMaxSize()
+                .let { m ->
+                    if (routeBackProgress > 0.005f) m.clip(RoundedCornerShape((routeBackProgress * 28f).dp)) else m
+                }
+                .graphicsLayer {
+                    val p = routeBackProgress
+                    val s = 1f - p * 0.08f
+                    scaleX = s
+                    scaleY = s
+                    translationX = (if (routeBackEdge == 0) 1f else -1f) * p * 28.dp.toPx()
+                    alpha = 1f - p * 0.20f
+                }
+                .background(scheme.surface)
+                .systemBarsPadding()
+                .padding(Space.l),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(Modifier.fillMaxSize()) {

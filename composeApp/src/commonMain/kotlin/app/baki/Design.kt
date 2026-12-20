@@ -296,9 +296,18 @@ fun ConnectedChoiceGroup(
     }
 }
 
-/** One filter shape; selection is carried by fill and icon, not by changing geometry. */
-fun morphChipShape(selected: Boolean): androidx.compose.ui.graphics.Shape =
-    RoundedCornerShape(8.dp)
+/** M3 Expressive shape-morphing filter chip: crisp rounded rect when idle, full pill when selected. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun morphChipShape(selected: Boolean): androidx.compose.ui.graphics.Shape {
+    val reduced = LocalReducedMotion.current
+    val radius by animateDpAsState(
+        targetValue = if (selected) 20.dp else 10.dp,
+        animationSpec = if (reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "chip-morph",
+    )
+    return RoundedCornerShape(radius)
+}
 
 
 /** Shared nested scheme for content placed on a tinted card. Kept testable so card contrast cannot regress. */

@@ -567,7 +567,11 @@ private fun AppContent(repo: BakiRepo) {
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .let { m -> if (predictiveBackProgress > 0.01f) m.clip(MaterialTheme.shapes.extraLarge) else m }
+                    .let { m ->
+                        if (predictiveBackProgress > 0.005f) {
+                            m.clip(RoundedCornerShape((predictiveBackProgress * 28f).dp))
+                        } else m
+                    }
                     .graphicsLayer {
                         val p = predictiveBackProgress
                         val s = 1f - p * 0.08f
