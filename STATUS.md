@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.150.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.150.0** |
+| versionCode | **376** |
+| APK | `dist/baki-compose-0.150.0.apk` · R8 · **8640548 bytes** |
+| SHA-256 | `593bf6bd183f69b91800c8d73cd6910ffe44ee26ac52ff6e164e3ffec567e965` |
+| Tests | **344 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.150.0 installed** |
+| Handoff | `feat/0.150-qs-frost-icon-widgets` |
+
+### Changed
+
+- feat(theme): match Android 17 QS deep frosted wallpaper glass and translucent card borders
+- feat(icon): adopt Dynamic Color Material You adaptive launcher icon on API 31+
+- feat(widgets): render Bricolage display hero amounts, fix Pebble ratio, and flatten Live Shift pill
+
 ## Release — 0.149.0 (2026-12-20)
 
 | | |
