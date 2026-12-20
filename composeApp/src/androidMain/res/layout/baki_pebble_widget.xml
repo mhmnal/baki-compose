@@ -18,7 +18,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="16dp">
+        android:padding="12dp">
 
         <TextView
             android:id="@+id/pebble_label"
@@ -26,17 +26,21 @@
             android:layout_height="wrap_content"
             android:text="Today"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp"
-            android:maxLines="1" />
+            android:textSize="11sp"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end" />
 
         <TextView
             android:id="@+id/pebble_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:text="RM 0"
             android:textColor="@color/widget_ink"
-            android:textSize="30sp"
+            android:textSize="24sp"
             android:textStyle="bold"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -47,7 +51,8 @@
             android:layout_marginTop="2dp"
             android:text="0 entries"
             android:textColor="@color/widget_muted"
-            android:textSize="11sp"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -55,15 +60,17 @@
             android:id="@+id/pebble_add"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:layout_marginTop="6dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
             android:text="+ Log"
             android:textColor="@color/widget_on_accent"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:background="@drawable/widget_pill_accent" />
     </LinearLayout>
 </FrameLayout>

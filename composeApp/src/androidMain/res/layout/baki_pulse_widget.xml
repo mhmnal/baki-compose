@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="14dp"
+    android:padding="12dp"
     android:background="@drawable/widget_bg">
 
     <!-- Top header row: Safe to spend + Today's take pill -->
@@ -26,16 +26,21 @@
                 android:layout_height="wrap_content"
                 android:text="Safe to spend"
                 android:textColor="@color/widget_muted"
-                android:textSize="12sp" />
+                android:textSize="11sp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <TextView
                 android:id="@+id/pulse_safe"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
                 android:text="RM 0"
                 android:textColor="@color/widget_ink"
-                android:textSize="30sp"
+                android:textSize="26sp"
                 android:textStyle="bold"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -44,14 +49,16 @@
             android:id="@+id/pulse_today_pill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
             android:text="Today RM 0"
             android:textColor="@color/widget_ink"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:background="@drawable/widget_inner" />
     </LinearLayout>
 
@@ -60,7 +67,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -71,8 +78,8 @@
             android:layout_weight="1"
             android:orientation="vertical"
             android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp"
             android:background="@drawable/widget_inner">
 
             <TextView
@@ -82,16 +89,20 @@
                 android:text="Food left"
                 android:textColor="@color/widget_muted"
                 android:textSize="10sp"
-                android:maxLines="1" />
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <TextView
                 android:id="@+id/pulse_food_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
                 android:text="RM 0"
                 android:textColor="@color/widget_ink"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -104,8 +115,8 @@
             android:layout_marginStart="6dp"
             android:orientation="vertical"
             android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp"
             android:background="@drawable/widget_inner">
 
             <TextView
@@ -115,6 +126,7 @@
                 android:text="Next due"
                 android:textColor="@color/widget_muted"
                 android:textSize="10sp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end" />
 
@@ -122,10 +134,12 @@
                 android:id="@+id/pulse_bill_val"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
                 android:text="All clear"
                 android:textColor="@color/widget_ink"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -145,9 +159,10 @@
                 android:layout_height="wrap_content"
                 android:text="+ Log"
                 android:textColor="@color/widget_on_accent"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
