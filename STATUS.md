@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.149.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.149.0** |
+| versionCode | **375** |
+| APK | `dist/baki-compose-0.149.0.apk` · R8 · **8640548 bytes** |
+| SHA-256 | `18d56eaca2c1a747d50d88992c29b938d16e13db4fa828db07d80a4452e12bb1` |
+| Tests | **344 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.149.0 installed** |
+| Handoff | `feat/0.149-envelope-reserve-consolidation` |
+
+### Changed
+
+- feat(reserves): unify envelopes and reserves into ReservedFund with lossless migration
+- feat(plan): consolidate Reserved section, Safe-to-Spend deduction toggle, and AddReservedFundSheet
+
 ## Release — 0.148.0 (2026-12-20)
 
 | | |
