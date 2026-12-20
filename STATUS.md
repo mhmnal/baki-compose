@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.148.0 (2026-12-20)
+
+| | |
+|---|---|
+| Version | **0.148.0** |
+| versionCode | **374** |
+| APK | `dist/baki-compose-0.148.0.apk` · R8 · **8607780 bytes** |
+| SHA-256 | `fce88b223f6269f87213b460f80d5c4aa0fdc34489a2799d9eddd5645de5aadc` |
+| Tests | **337 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.148.0 installed** |
+| Handoff | `feat/0.148-pruning-live-cover-widget` |
+
+### Changed
+
+- refactor(prune): remove Payment QR feature and 3 redundant Android widgets
+- feat(widget): add direct-action Start Shift and 1-tap Grab Cover on Live Shift widget and LiveCard
+- refactor(review): prune phone settings clutter, server-synced backup nags, and manual Week Close ceremony
+
 ## Release — 0.147.0 (2026-12-20)
 
 | | |
