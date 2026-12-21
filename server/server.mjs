@@ -318,10 +318,38 @@ function cleanStatementMarks(raw) {
 
 function cleanTomb(t) {
   const raw = t && typeof t === 'object' ? t : {};
+  const rawIdAt = raw.idAt && typeof raw.idAt === 'object' && !Array.isArray(raw.idAt) ? raw.idAt : {};
+  const uniqueIds = [...new Set((Array.isArray(raw.ids) ? raw.ids : []).map(String))];
+  const idAt = {};
+  for (const id of uniqueIds) {
+    if (typeof rawIdAt[id] === 'string' && rawIdAt[id]) idAt[id] = rawIdAt[id].slice(0, 40);
+  }
+  const hasTimestamps = Object.keys(idAt).length > 0;
+  const trimmedIds = hasTimestamps && uniqueIds.length > TOMB_MAX
+    ? uniqueIds
+        .map((id, idx) => ({ id, ts: idAt[id] || '', idx }))
+        .sort((a, b) => (a.ts === b.ts ? a.idx - b.idx : (a.ts < b.ts ? -1 : 1)))
+        .slice(-TOMB_MAX)
+        .map(x => x.id)
+    : uniqueIds.slice(-TOMB_MAX);
+  const keptIdAt = {};
+  for (const id of trimmedIds) {
+    if (idAt[id]) keptIdAt[id] = idAt[id];
+  }
   return {
-    ids: [...new Set((Array.isArray(raw.ids) ? raw.ids : []).map(String))].slice(-TOMB_MAX),
+    ids: trimmedIds,
     cats: [...new Set((Array.isArray(raw.cats) ? raw.cats : []).map(String))].slice(-100),
+    ...(Object.keys(keptIdAt).length ? { idAt: keptIdAt } : {}),
   };
+}
+
+function cleanFieldUpdated(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string' && v.trim()) out[String(k).slice(0, 48)] = v.trim().slice(0, 40);
+  }
+  return out;
 }
 
 function cleanStatements(raw) {
@@ -337,9 +365,11 @@ function cleanStatements(raw) {
       deductions: num(st.deductions),
       weekly: num(st.weekly),
       transport_net: num(st.transport_net),
+      delivery_net: num(st.delivery_net),
       pickup_fares: num(st.pickup_fares),
       trip_fares: num(st.trip_fares),
       other_income: num(st.other_income),
+      other_payments: num(st.other_payments),
       incentives: num(st.incentives),
       tips: num(st.tips),
       net_gsf: num(st.net_gsf),
@@ -419,11 +449,25 @@ function cleanCoverAnchor(val) {
 export function mergeData(current, incoming, tombstones = {}) {
   const base = current && Array.isArray(current.entries) ? current : emptyData();
   const stored = cleanTomb(base.tomb);
+  const incomingTomb = cleanTomb(incoming.tomb);
   const undeleteIds = new Set(tombstones.undeleteIds || []);
+  const nowIso = new Date().toISOString();
   // Put incoming IDs before existing server IDs so an older client's stale tombstones cannot
-  // evict the server's newest deletions when capped to TOMB_MAX.
-  const deletedIds = new Set([...(tombstones.deletedIds || []), ...stored.ids].filter(id => !undeleteIds.has(id)));
-  const deletedCats = new Set([...(tombstones.deletedCats || []), ...stored.cats]);
+  // evict the server's newest deletions when capped to TOMB_MAX, and track per-id deletion
+  // timestamps so eviction deterministically drops the oldest tombstones first.
+  const allDeletedList = [...(tombstones.deletedIds || []), ...incomingTomb.ids, ...stored.ids]
+    .map(String)
+    .filter(id => !undeleteIds.has(id));
+  const deletedIds = new Set(allDeletedList);
+  const idAt = { ...(stored.idAt || {}) };
+  for (const [id, ts] of Object.entries(incomingTomb.idAt || {})) {
+    if (!undeleteIds.has(id) && (!idAt[id] || ts > idAt[id])) idAt[id] = ts;
+  }
+  for (const id of (tombstones.deletedIds || []).map(String)) {
+    if (!undeleteIds.has(id) && !idAt[id]) idAt[id] = nowIso;
+  }
+  for (const id of undeleteIds) delete idAt[id];
+  const deletedCats = new Set([...(tombstones.deletedCats || []), ...incomingTomb.cats, ...stored.cats]);
 
   const byId = new Map();
   for (const e of base.entries) if (!deletedIds.has(e.id)) byId.set(e.id, e);
@@ -432,6 +476,7 @@ export function mergeData(current, incoming, tombstones = {}) {
     const cur = byId.get(e.id);
     if (!cur || String(e.updated || '') >= String(cur.updated || '')) {
       const merged = { ...cur, ...e };
+      if (Object.prototype.hasOwnProperty.call(e, 'odo') && e.odo === null) delete merged.odo;
       if (e.receipt === undefined && cur && typeof cur.receipt === 'string') merged.receipt = cur.receipt;
       byId.set(e.id, merged);
     }
@@ -534,66 +579,67 @@ export function mergeData(current, incoming, tombstones = {}) {
   }
 
   const incSettings = incoming.settings || {};
+  const baseSettings = base.settings || {};
   const has = (k) => Object.prototype.hasOwnProperty.call(incSettings, k);
   const incNewer = !base.updatedAt || !incoming.updatedAt || String(incoming.updatedAt) >= String(base.updatedAt);
-  const hasFresh = (k) => incNewer && has(k);
-  const mergedSettings = incNewer ? {
-      name: incSettings.name || base.settings?.name || '',
-      cats: {
-        in: mergeCats(base.settings?.cats?.in, incSettings.cats?.in),
-        out: mergeCats(base.settings?.cats?.out, incSettings.cats?.out),
-      },
-      profit: has('profit') ? { ...cleanProfit(base.settings?.profit), ...cleanProfit(incSettings.profit) } : cleanProfit(base.settings?.profit),
-      budgets: hasFresh('budgets') ? cleanBudgets(incSettings.budgets) : cleanBudgets(base.settings?.budgets),
-      gpsCorrection: has('gpsCorrection') && Number.isFinite(Number(incSettings.gpsCorrection)) && Number(incSettings.gpsCorrection) > 0
-        ? Number(incSettings.gpsCorrection)
-        : (Number.isFinite(Number(base.settings?.gpsCorrection)) && Number(base.settings?.gpsCorrection) > 0 ? Number(base.settings.gpsCorrection) : 1),
-      dailyFoodCapCents: has('dailyFoodCapCents')
-        ? (Number.isFinite(Number(incSettings.dailyFoodCapCents)) && Number(incSettings.dailyFoodCapCents) > 0 ? Math.round(Number(incSettings.dailyFoodCapCents)) : null)
-        : (Number.isFinite(Number(base.settings?.dailyFoodCapCents)) && Number(base.settings?.dailyFoodCapCents) > 0 ? Math.round(Number(base.settings.dailyFoodCapCents)) : null),
-      nextServiceKm: has('nextServiceKm')
-        ? (Number.isFinite(Number(incSettings.nextServiceKm)) && Number(incSettings.nextServiceKm) > 0 ? Math.round(Number(incSettings.nextServiceKm)) : null)
-        : (Number.isFinite(Number(base.settings?.nextServiceKm)) && Number(base.settings?.nextServiceKm) > 0 ? Math.round(Number(base.settings.nextServiceKm)) : null),
-      nextServiceOn: has('nextServiceOn')
-        ? (typeof incSettings.nextServiceOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incSettings.nextServiceOn) ? incSettings.nextServiceOn : null)
-        : (typeof base.settings?.nextServiceOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(base.settings.nextServiceOn) ? base.settings.nextServiceOn : null),
-      envelopeCarry: has('envelopeCarry') ? incSettings.envelopeCarry === true : base.settings?.envelopeCarry === true,
-      reserveTargets: has('reserveTargets') ? cleanTargets(incSettings.reserveTargets) : cleanTargets(base.settings?.reserveTargets),
-      serviceOdoBase: has('serviceOdoBase')
-        ? (Number.isFinite(Number(incSettings.serviceOdoBase)) && Number(incSettings.serviceOdoBase) > 0 ? Math.round(Number(incSettings.serviceOdoBase)) : null)
-        : (Number.isFinite(Number(base.settings?.serviceOdoBase)) && Number(base.settings?.serviceOdoBase) > 0 ? Math.round(Number(base.settings.serviceOdoBase)) : null),
-      serviceOdoBaseOn: has('serviceOdoBaseOn')
-        ? (typeof incSettings.serviceOdoBaseOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incSettings.serviceOdoBaseOn) ? incSettings.serviceOdoBaseOn : null)
-        : (typeof base.settings?.serviceOdoBaseOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(base.settings.serviceOdoBaseOn) ? base.settings.serviceOdoBaseOn : null),
-      setAsidePercent: has('setAsidePercent')
-        ? (Number.isFinite(Number(incSettings.setAsidePercent)) ? Math.max(0, Math.min(100, Math.round(Number(incSettings.setAsidePercent)))) : 0)
-        : (Number.isFinite(Number(base.settings?.setAsidePercent)) ? Math.max(0, Math.min(100, Math.round(Number(base.settings.setAsidePercent)))) : 0),
-      goals: has('goals') ? cleanGoals(incSettings.goals) : cleanGoals(base.settings?.goals),
-      reserveBaseOn: has('reserveBaseOn')
-        ? (typeof incSettings.reserveBaseOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incSettings.reserveBaseOn) ? incSettings.reserveBaseOn : null)
-        : (typeof base.settings?.reserveBaseOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(base.settings.reserveBaseOn) ? base.settings.reserveBaseOn : null),
-      cashOffsetCents: has('cashOffsetCents')
-        ? (Number.isFinite(Number(incSettings.cashOffsetCents)) ? Math.round(Number(incSettings.cashOffsetCents)) : 0)
-        : (Number.isFinite(Number(base.settings?.cashOffsetCents)) ? Math.round(Number(base.settings.cashOffsetCents)) : 0),
-      cashAnchoredOn: has('cashAnchoredOn')
-        ? (typeof incSettings.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(incSettings.cashAnchoredOn) ? incSettings.cashAnchoredOn : null)
-        : (typeof base.settings?.cashAnchoredOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(base.settings.cashAnchoredOn) ? base.settings.cashAnchoredOn : null),
-      coverAnchorMs: hasFresh('coverAnchorMs') ? cleanCoverAnchor(incSettings.coverAnchorMs) : cleanCoverAnchor(base.settings?.coverAnchorMs),
-      dailyNetTargetCents: hasFresh('dailyNetTargetCents')
-        ? (Number.isFinite(Number(incSettings.dailyNetTargetCents)) && Number(incSettings.dailyNetTargetCents) > 0 ? Math.round(Number(incSettings.dailyNetTargetCents)) : null)
-        : (Number.isFinite(Number(base.settings?.dailyNetTargetCents)) && Number(base.settings?.dailyNetTargetCents) > 0 ? Math.round(Number(base.settings?.dailyNetTargetCents)) : null),
-      vehicleTrackers: hasFresh('vehicleTrackers') ? cleanVehicleTrackers(incSettings.vehicleTrackers) : cleanVehicleTrackers(base.settings?.vehicleTrackers),
-      reservedFunds: mergeReservedFunds(base.settings?.reservedFunds, incSettings.reservedFunds, deletedIds),
-      deductReservesFromSafeToSpend: hasFresh('deductReservesFromSafeToSpend')
-        ? incSettings.deductReservesFromSafeToSpend === true
-        : base.settings?.deductReservesFromSafeToSpend === true,
-  } : {
-      ...base.settings,
-      reservedFunds: mergeReservedFunds(base.settings?.reservedFunds, incSettings.reservedFunds, deletedIds),
-      cats: {
-        in: mergeCats(incSettings.cats?.in, base.settings?.cats?.in),
-        out: mergeCats(incSettings.cats?.out, base.settings?.cats?.out),
-      },
+  const baseFieldTs = cleanFieldUpdated(baseSettings.fieldUpdated);
+  const incFieldTs = cleanFieldUpdated(incSettings.fieldUpdated);
+  const mergedFieldUpdated = { ...baseFieldTs };
+  for (const [k, ts] of Object.entries(incFieldTs)) {
+    if (!mergedFieldUpdated[k] || ts >= mergedFieldUpdated[k]) mergedFieldUpdated[k] = ts;
+  }
+  const hasBaseFieldMap = Object.keys(baseFieldTs).length > 0;
+  const hasIncFieldMap = Object.keys(incFieldTs).length > 0;
+  const pickIncField = (k, fallbackUseInc) => {
+    if (!has(k)) return false;
+    const tsInc = incFieldTs[k] || "";
+    const tsBase = baseFieldTs[k] || "";
+    if (tsInc && tsBase) return tsInc >= tsBase;
+    if (tsInc) return hasBaseFieldMap || !base.updatedAt || tsInc >= String(base.updatedAt);
+    if (tsBase) return !hasIncFieldMap && !!incoming.updatedAt && String(incoming.updatedAt) >= tsBase;
+    return fallbackUseInc;
+  };
+  const optPosInt = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : null);
+  const optIsoDate = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const mergedSettings = {
+    name: pickIncField("name", incNewer && Boolean(incSettings.name))
+      ? String(incSettings.name || "")
+      : String(baseSettings.name || ""),
+    cats: {
+      in: incNewer ? mergeCats(baseSettings.cats?.in, incSettings.cats?.in) : mergeCats(incSettings.cats?.in, baseSettings.cats?.in),
+      out: incNewer ? mergeCats(baseSettings.cats?.out, incSettings.cats?.out) : mergeCats(incSettings.cats?.out, baseSettings.cats?.out),
+    },
+    profit: pickIncField("profit", incNewer)
+      ? { ...cleanProfit(baseSettings.profit), ...cleanProfit(incSettings.profit) }
+      : cleanProfit(baseSettings.profit),
+    budgets: pickIncField("budgets", incNewer) ? cleanBudgets(incSettings.budgets) : cleanBudgets(baseSettings.budgets),
+    gpsCorrection: pickIncField("gpsCorrection", incNewer) && Number.isFinite(Number(incSettings.gpsCorrection)) && Number(incSettings.gpsCorrection) > 0
+      ? Number(incSettings.gpsCorrection)
+      : (Number.isFinite(Number(baseSettings.gpsCorrection)) && Number(baseSettings.gpsCorrection) > 0 ? Number(baseSettings.gpsCorrection) : 1),
+    dailyFoodCapCents: pickIncField("dailyFoodCapCents", incNewer) ? optPosInt(incSettings.dailyFoodCapCents) : optPosInt(baseSettings.dailyFoodCapCents),
+    nextServiceKm: pickIncField("nextServiceKm", incNewer) ? optPosInt(incSettings.nextServiceKm) : optPosInt(baseSettings.nextServiceKm),
+    nextServiceOn: pickIncField("nextServiceOn", incNewer) ? optIsoDate(incSettings.nextServiceOn) : optIsoDate(baseSettings.nextServiceOn),
+    envelopeCarry: pickIncField("envelopeCarry", incNewer) ? incSettings.envelopeCarry === true : baseSettings.envelopeCarry === true,
+    reserveTargets: pickIncField("reserveTargets", incNewer) ? cleanTargets(incSettings.reserveTargets) : cleanTargets(baseSettings.reserveTargets),
+    serviceOdoBase: pickIncField("serviceOdoBase", incNewer) ? optPosInt(incSettings.serviceOdoBase) : optPosInt(baseSettings.serviceOdoBase),
+    serviceOdoBaseOn: pickIncField("serviceOdoBaseOn", incNewer) ? optIsoDate(incSettings.serviceOdoBaseOn) : optIsoDate(baseSettings.serviceOdoBaseOn),
+    setAsidePercent: pickIncField("setAsidePercent", incNewer)
+      ? (Number.isFinite(Number(incSettings.setAsidePercent)) ? Math.max(0, Math.min(100, Math.round(Number(incSettings.setAsidePercent)))) : 0)
+      : (Number.isFinite(Number(baseSettings.setAsidePercent)) ? Math.max(0, Math.min(100, Math.round(Number(baseSettings.setAsidePercent)))) : 0),
+    goals: pickIncField("goals", incNewer) ? cleanGoals(incSettings.goals) : cleanGoals(baseSettings.goals),
+    reserveBaseOn: pickIncField("reserveBaseOn", incNewer) ? optIsoDate(incSettings.reserveBaseOn) : optIsoDate(baseSettings.reserveBaseOn),
+    cashOffsetCents: pickIncField("cashOffsetCents", incNewer)
+      ? (Number.isFinite(Number(incSettings.cashOffsetCents)) ? Math.round(Number(incSettings.cashOffsetCents)) : 0)
+      : (Number.isFinite(Number(baseSettings.cashOffsetCents)) ? Math.round(Number(baseSettings.cashOffsetCents)) : 0),
+    cashAnchoredOn: pickIncField("cashAnchoredOn", incNewer) ? optIsoDate(incSettings.cashAnchoredOn) : optIsoDate(baseSettings.cashAnchoredOn),
+    coverAnchorMs: pickIncField("coverAnchorMs", incNewer) ? cleanCoverAnchor(incSettings.coverAnchorMs) : cleanCoverAnchor(baseSettings.coverAnchorMs),
+    dailyNetTargetCents: pickIncField("dailyNetTargetCents", incNewer) ? optPosInt(incSettings.dailyNetTargetCents) : optPosInt(baseSettings.dailyNetTargetCents),
+    vehicleTrackers: pickIncField("vehicleTrackers", incNewer) ? cleanVehicleTrackers(incSettings.vehicleTrackers) : cleanVehicleTrackers(baseSettings.vehicleTrackers),
+    reservedFunds: mergeReservedFunds(baseSettings.reservedFunds, incSettings.reservedFunds, deletedIds),
+    deductReservesFromSafeToSpend: pickIncField("deductReservesFromSafeToSpend", incNewer)
+      ? incSettings.deductReservesFromSafeToSpend === true
+      : baseSettings.deductReservesFromSafeToSpend === true,
+    ...(Object.keys(mergedFieldUpdated).length ? { fieldUpdated: mergedFieldUpdated } : {}),
   };
 
   return {
@@ -613,10 +659,11 @@ export function mergeData(current, incoming, tombstones = {}) {
     reserveTxns: [...txnById.values()],
     commitments: [...commitmentById.values()],
     settings: mergedSettings,
-    tomb: {
-      ids: [...deletedIds].slice(-TOMB_MAX),
-      cats: [...deletedCats].slice(-100),
-    },
+    tomb: cleanTomb({
+      ids: [...deletedIds],
+      cats: [...deletedCats],
+      idAt,
+    }),
   };
 }
 
@@ -1210,7 +1257,22 @@ export function createBakiServer(opts = {}) {
         throw new Error('Set BAKI_BACKUP_PASSPHRASE or BAKI_TOKEN to enable encrypted backups');
       }
       const { data } = await load();
-      const payload = data || emptyData();
+      const basePayload = data || emptyData();
+      const routeIdx = await loadRouteIndex();
+      const sealedRoutes = [];
+      for (const meta of Object.values(routeIdx.items || {})) {
+        const rec = await readRouteRecord(meta);
+        if (rec && rec.shiftId && rec.blob) {
+          sealedRoutes.push({
+            shiftId: rec.shiftId,
+            date: rec.date,
+            blob: rec.blob,
+            ...(meta.summary ? { summary: meta.summary } : {}),
+            at: rec.at || meta.at || '',
+          });
+        }
+      }
+      const payload = sealedRoutes.length ? { ...basePayload, sealedRoutes } : basePayload;
       const envelope = encryptBackup(JSON.stringify(payload), secretInfo.secret);
       await mkdir(ENCRYPTED_BACKUP_DIR, { recursive: true });
       const now = new Date();
@@ -1245,6 +1307,7 @@ export function createBakiServer(opts = {}) {
         keySource: secretInfo.source,
         entries: payload.entries?.length || 0,
         shifts: payload.shifts?.length || 0,
+        routes: sealedRoutes.length,
         ...(mirroredTo ? { mirroredTo } : {}),
       };
     });

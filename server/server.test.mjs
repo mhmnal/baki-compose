@@ -297,3 +297,493 @@ test('mergeData preserves unified reservedFunds and custom fund reserveTxns with
   assert.deepEqual(txnIds, ['tx-tyre-1', 'tx-tyre-2']);
   assert.equal(merged.reserveTxns.find(t => t.id === 'tx-tyre-2').fund, 'env-roadtax');
 });
+
+
+/* -------------------- Wave 1 Hardening & Comprehensive Server Suite -------------------- */
+
+test('explicit null on Entry.odo clears odo during mergeData while omitted odo preserves existing value', () => {
+  const base = {
+    v: 1,
+    updatedAt: '2026-12-20T10:00:00Z',
+    entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 4500, odo: 82000, updated: '2026-12-20T10:00:00Z' }],
+    shifts: [],
+  };
+  // Legacy client omits odo -> preserved
+  const legacyMerged = mergeData(base, {
+    updatedAt: '2026-12-20T10:05:00Z',
+    entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 4600, updated: '2026-12-20T10:05:00Z' }],
+  });
+  assert.equal(legacyMerged.entries[0].odo, 82000);
+  assert.equal(legacyMerged.entries[0].amount, 4600);
+
+  // Explicit null clears odo
+  const clearedMerged = mergeData(legacyMerged, {
+    updatedAt: '2026-12-20T10:10:00Z',
+    entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 4600, odo: null, updated: '2026-12-20T10:10:00Z' }],
+  });
+  assert.equal(Object.prototype.hasOwnProperty.call(clearedMerged.entries[0], 'odo'), false);
+});
+
+test('explicit null clears nullable Settings fields via HTTP POST /api/data', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        data: {
+          updatedAt: '2026-12-20T10:00:00Z',
+          entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 3000, odo: 80000, updated: '2026-12-20T10:00:00Z' }],
+          settings: {
+            dailyFoodCapCents: 2500,
+            nextServiceKm: 90000,
+            coverAnchorMs: 1797400000000,
+            dailyNetTargetCents: 15000,
+            cashAnchoredOn: '2026-12-20',
+          },
+        },
+      }),
+    });
+
+    const cleared = await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        data: {
+          updatedAt: '2026-12-21T10:00:00Z',
+          entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 3000, odo: null, updated: '2026-12-21T10:00:00Z' }],
+          settings: {
+            dailyFoodCapCents: null,
+            nextServiceKm: null,
+            coverAnchorMs: null,
+            dailyNetTargetCents: null,
+            cashAnchoredOn: null,
+            fieldUpdated: {
+              dailyFoodCapCents: '2026-12-21T10:00:00Z',
+              nextServiceKm: '2026-12-21T10:00:00Z',
+              coverAnchorMs: '2026-12-21T10:00:00Z',
+              dailyNetTargetCents: '2026-12-21T10:00:00Z',
+              cashAnchoredOn: '2026-12-21T10:00:00Z',
+            },
+          },
+        },
+      }),
+    });
+    assert.equal(cleared.status, 200);
+    const body = await cleared.json();
+    assert.equal(body.data.entries[0].odo, undefined);
+    assert.equal(body.data.settings.dailyFoodCapCents, null);
+    assert.equal(body.data.settings.nextServiceKm, null);
+    assert.equal(body.data.settings.coverAnchorMs, null);
+    assert.equal(body.data.settings.dailyNetTargetCents, null);
+    assert.equal(body.data.settings.cashAnchoredOn, null);
+  });
+});
+
+test('field-level Settings.fieldUpdated merge preserves concurrent offline edits on separate fields', () => {
+  const base = {
+    v: 1,
+    updatedAt: '2026-12-21T10:05:00Z',
+    entries: [],
+    shifts: [],
+    settings: {
+      dailyFoodCapCents: null,
+      coverAnchorMs: 1797000000000,
+      dailyNetTargetCents: 14000,
+      deductReservesFromSafeToSpend: true,
+      fieldUpdated: {
+        dailyFoodCapCents: '2026-12-21T10:05:00Z',
+        deductReservesFromSafeToSpend: '2026-12-21T10:05:00Z',
+      },
+    },
+  };
+  const incoming = {
+    v: 1,
+    updatedAt: '2026-12-21T10:06:00Z',
+    entries: [],
+    shifts: [],
+    settings: {
+      dailyFoodCapCents: 2500, // stale from before Phone A cleared it
+      coverAnchorMs: 1797600000000,
+      dailyNetTargetCents: 18000,
+      deductReservesFromSafeToSpend: false, // stale
+      fieldUpdated: {
+        coverAnchorMs: '2026-12-21T10:06:00Z',
+        dailyNetTargetCents: '2026-12-21T10:06:00Z',
+      },
+    },
+  };
+  const merged = mergeData(base, incoming);
+  assert.equal(merged.settings.dailyFoodCapCents, null);
+  assert.equal(merged.settings.deductReservesFromSafeToSpend, true);
+  assert.equal(merged.settings.coverAnchorMs, 1797600000000);
+  assert.equal(merged.settings.dailyNetTargetCents, 18000);
+  assert.equal(merged.settings.fieldUpdated.dailyFoodCapCents, '2026-12-21T10:05:00Z');
+  assert.equal(merged.settings.fieldUpdated.coverAnchorMs, '2026-12-21T10:06:00Z');
+});
+
+test('timestamped TOMB_MAX eviction deterministically drops oldest tombstones and preserves newest', () => {
+  const oldIds = Array.from({ length: 605 }, (_, i) => `old-${String(i).padStart(4, '0')}`);
+  const idAt = {};
+  oldIds.forEach((id, i) => {
+    idAt[id] = new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString();
+  });
+  const base = { v: 1, updatedAt: '2026-12-20T00:00:00Z', entries: [], shifts: [], tomb: { ids: oldIds, cats: [], idAt } };
+  const merged = mergeData(base, { entries: [], shifts: [] }, { deletedIds: ['brand-new-delete'] });
+  assert.equal(merged.tomb.ids.length, 600);
+  assert.ok(merged.tomb.ids.includes('brand-new-delete'));
+  assert.equal(merged.tomb.ids.includes('old-0000'), false);
+  assert.ok(merged.tomb.idAt['brand-new-delete']);
+});
+
+test('undeleteIds restores a previously tombstoned entry and removes its idAt timestamp', () => {
+  const base = {
+    v: 1,
+    updatedAt: '2026-12-20T10:00:00Z',
+    entries: [],
+    shifts: [],
+    tomb: { ids: ['e-undo'], cats: [], idAt: { 'e-undo': '2026-12-20T09:00:00Z' } },
+  };
+  const restored = mergeData(
+    base,
+    { entries: [{ id: 'e-undo', date: '2026-12-20', type: 'expense', cat: 'food', amount: 1200, updated: '2026-12-20T10:05:00Z' }] },
+    { undeleteIds: ['e-undo'] },
+  );
+  assert.equal(restored.entries.length, 1);
+  assert.equal(restored.tomb.ids.includes('e-undo'), false);
+  assert.equal(restored.tomb.idAt?.['e-undo'], undefined);
+});
+
+test('cleanStatements preserves delivery_net and other_payments across mergeData', () => {
+  const merged = mergeData(
+    { v: 1, entries: [], shifts: [], statements: {} },
+    {
+      entries: [],
+      shifts: [],
+      statements: {
+        '2026-12-14': {
+          week_start: '2026-12-14',
+          income: 500,
+          deductions: 30,
+          weekly: 470,
+          transport_net: 390,
+          delivery_net: 80,
+          other_payments: 15.5,
+          imported_at: '2026-12-21T08:00:00Z',
+        },
+      },
+    },
+  );
+  assert.equal(merged.statements['2026-12-14'].delivery_net, 80);
+  assert.equal(merged.statements['2026-12-14'].other_payments, 15.5);
+});
+
+test('encrypted backup bundles sealed route blobs and mirrors to backupMirrorDir', async () => {
+  await withServer({
+    serverOpts: { token: 'tok', backupPassphrase: 'vault-pass' },
+  }, async ({ baseUrl, dataDir, mirrorDir, srv }) => {
+    const srvWithMirror = createBakiServer({
+      dataDir,
+      port: 0,
+      host: '127.0.0.1',
+      noDiscovery: true,
+      quiet: true,
+      token: 'tok',
+      backupPassphrase: 'vault-pass',
+      backupMirrorDir: mirrorDir,
+    });
+    const info = await srvWithMirror.start();
+    const url = `http://127.0.0.1:${info.port}`;
+    try {
+      const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+      await fetch(`${url}/api/data`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ data: { entries: [{ id: 'e1', date: '2026-12-21', type: 'income', cat: 'grab', amount: 8800, updated: '2026-12-21T08:00:00Z' }] } }),
+      });
+      await fetch(`${url}/api/routes`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ items: [{ shiftId: 'sh-route-1', date: '2026-12-21', blob: 'z'.repeat(48) }] }),
+      });
+      const res = await fetch(`${url}/api/backup/now`, { method: 'POST', headers: { 'x-baki-token': 'tok' } });
+      assert.equal(res.status, 200);
+      const meta = await res.json();
+      assert.equal(meta.routes, 1);
+      assert.ok(meta.mirroredTo);
+      const mirroredText = await readFile(meta.mirroredTo, 'utf8');
+      const dec = JSON.parse(decryptBackup(mirroredText, 'vault-pass'));
+      assert.equal(dec.entries.length, 1);
+      assert.equal(dec.sealedRoutes.length, 1);
+      assert.equal(dec.sealedRoutes[0].shiftId, 'sh-route-1');
+    } finally {
+      await srvWithMirror.close();
+    }
+  });
+});
+
+test('auth enforcement: /api/ping is public while /api/data, /api/ops, /api/health, /api/backup/now require valid token', async () => {
+  await withServer({ serverOpts: { token: 'super-secret-token' } }, async ({ baseUrl }) => {
+    const ping = await fetch(`${baseUrl}/api/ping`);
+    assert.equal(ping.status, 200);
+
+    for (const [method, path] of [
+      ['GET', '/api/data'],
+      ['POST', '/api/data'],
+      ['POST', '/api/ops'],
+      ['GET', '/api/health'],
+      ['POST', '/api/backup/now'],
+      ['GET', '/api/insights'],
+    ]) {
+      const rMissing = await fetch(`${baseUrl}${path}`, { method });
+      assert.equal(rMissing.status, 401, `${method} ${path} without token must be 401`);
+      const rWrong = await fetch(`${baseUrl}${path}`, { method, headers: { 'x-baki-token': 'wrong' } });
+      assert.equal(rWrong.status, 401, `${method} ${path} with wrong token must be 401`);
+    }
+  });
+});
+
+test('GET /api/data supports ETag 304 Not Modified and updates ETag on write', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ data: { entries: [{ id: 'e1', date: '2026-12-21', type: 'expense', cat: 'food', amount: 1500, updated: '2026-12-21T09:00:00Z' }] } }),
+    });
+    const g1 = await fetch(`${baseUrl}/api/data`, { headers: { 'x-baki-token': 'tok' } });
+    assert.equal(g1.status, 200);
+    const etag1 = g1.headers.get('etag');
+    assert.ok(etag1);
+
+    const g304 = await fetch(`${baseUrl}/api/data`, { headers: { 'x-baki-token': 'tok', 'if-none-match': etag1 } });
+    assert.equal(g304.status, 304);
+
+    await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ data: { entries: [{ id: 'e2', date: '2026-12-21', type: 'expense', cat: 'fuel', amount: 4000, updated: '2026-12-21T09:05:00Z' }] } }),
+    });
+    const g2 = await fetch(`${baseUrl}/api/data`, { headers: { 'x-baki-token': 'tok', 'if-none-match': etag1 } });
+    assert.equal(g2.status, 200);
+    assert.notEqual(g2.headers.get('etag'), etag1);
+  });
+});
+
+test('POST /api/ops applies entry upsert/delete idempotently and rejects duplicate replays cleanly', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    const entry = { id: 'op-e1', date: '2026-12-21', type: 'expense', cat: 'food', amount: 1800, note: 'Nasi lemak', updated: '2026-12-21T08:00:00Z' };
+    const opUpsert = { id: 'op-1', seq: 1, entity: 'entry', entityId: 'op-e1', kind: 'upsert', payload: JSON.stringify(entry), updated: entry.updated };
+
+    const r1 = await fetch(`${baseUrl}/api/ops`, { method: 'POST', headers, body: JSON.stringify({ ops: [opUpsert] }) });
+    assert.equal(r1.status, 200);
+    const j1 = await r1.json();
+    assert.deepEqual(j1.accepted, ['op-1']);
+    assert.equal(j1.entries, 1);
+
+    // Replaying the same op id is idempotent
+    const rReplay = await fetch(`${baseUrl}/api/ops`, { method: 'POST', headers, body: JSON.stringify({ ops: [opUpsert] }) });
+    assert.equal(rReplay.status, 200);
+    assert.equal((await rReplay.json()).entries, 1);
+
+    // Delete op removes entry and records tombstone
+    const opDel = { id: 'op-2', seq: 2, entity: 'entry', entityId: 'op-e1', kind: 'delete', payload: '', updated: '2026-12-21T08:05:00Z' };
+    const rDel = await fetch(`${baseUrl}/api/ops`, { method: 'POST', headers, body: JSON.stringify({ ops: [opDel] }) });
+    assert.equal(rDel.status, 200);
+    assert.equal((await rDel.json()).entries, 0);
+  });
+});
+
+test('POST /api/ops supports store replace operation and validates malformed ops', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    const bad = await fetch(`${baseUrl}/api/ops`, { method: 'POST', headers, body: JSON.stringify({ ops: [{ id: 'x', entity: 'unknown', kind: 'upsert' }] }) });
+    assert.equal(bad.status, 400);
+
+    const storeSnap = { v: 1, updatedAt: '2026-12-21T10:00:00Z', entries: [{ id: 's-e1', date: '2026-12-21', type: 'income', cat: 'grab', amount: 9500, updated: '2026-12-21T10:00:00Z' }], shifts: [] };
+    const ok = await fetch(`${baseUrl}/api/ops`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ops: [{ id: 'op-snap-1', seq: 1, entity: 'store', entityId: 'store', kind: 'replace', payload: JSON.stringify(storeSnap), updated: storeSnap.updatedAt }] }),
+    });
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).entries, 1);
+  });
+});
+
+test('POST /api/data rejects invalid content-type (415), invalid JSON (400), and missing entries array (400)', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const r415 = await fetch(`${baseUrl}/api/data`, { method: 'POST', headers: { 'x-baki-token': 'tok', 'content-type': 'text/plain' }, body: '{}' });
+    assert.equal(r415.status, 415);
+
+    const rBadJson = await fetch(`${baseUrl}/api/data`, { method: 'POST', headers: { 'x-baki-token': 'tok', 'content-type': 'application/json' }, body: '{bad' });
+    assert.equal(rBadJson.status, 400);
+
+    const rNoEntries = await fetch(`${baseUrl}/api/data`, { method: 'POST', headers: { 'x-baki-token': 'tok', 'content-type': 'application/json' }, body: JSON.stringify({ data: {} }) });
+    assert.equal(rNoEntries.status, 400);
+  });
+});
+
+test('GET /apk rejects path traversal and non-apk filenames', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const trav = await fetch(`${baseUrl}/apk/..%2F..%2Fetc%2Fpasswd`);
+    assert.equal(trav.status, 403);
+    const txt = await fetch(`${baseUrl}/apk/secret.txt`);
+    assert.equal(txt.status, 403);
+  });
+});
+
+test('GET /api/events SSE stream broadcasts change event on POST /api/data', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const ac = new AbortController();
+    const sseRes = await fetch(`${baseUrl}/api/events`, {
+      headers: { 'x-baki-token': 'tok' },
+      signal: ac.signal,
+    });
+    assert.equal(sseRes.status, 200);
+    const reader = sseRes.body.getReader();
+    const decoder = new TextDecoder();
+
+    // Trigger a write while SSE listener is connected
+    await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers: { 'x-baki-token': 'tok', 'content-type': 'application/json' },
+      body: JSON.stringify({ data: { entries: [{ id: 'sse-e1', date: '2026-12-21', type: 'income', cat: 'grab', amount: 3300, updated: '2026-12-21T12:00:00Z' }] } }),
+    });
+
+    let buf = '';
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline && !buf.includes('"entries":1')) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+    }
+    ac.abort();
+    assert.ok(buf.includes('"entries":1'), `Expected SSE broadcast with entries:1, got: ${buf}`);
+  });
+});
+
+test('CORS preflight OPTIONS returns 204 with allowed headers', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const res = await fetch(`${baseUrl}/api/data`, { method: 'OPTIONS' });
+    assert.equal(res.status, 204);
+    assert.ok((res.headers.get('access-control-allow-headers') || '').includes('x-baki-token'));
+  });
+});
+
+test('mergeData merges bills, billPayments, commitments, dayNotes, weekCloses, and odometerReadings by newest updated', () => {
+  const base = {
+    v: 1,
+    entries: [],
+    shifts: [],
+    bills: [{ id: 'b1', name: 'Old Phone', amount: 5000, category: 'phone', updated: '2026-12-01T00:00:00Z' }],
+    billPayments: [{ billId: 'b1', period: '2026-12', amount: 5000, entryId: 'e1', paidOn: '2026-12-02', updated: '2026-12-02T00:00:00Z' }],
+    commitments: [{ id: 'c1', name: 'Road tax', amount: 9000, dueDate: '2027-01-10', category: 'car', updated: '2026-12-01T00:00:00Z' }],
+    dayNotes: { '2026-12-20': { text: 'Old note', updated: '2026-12-20T08:00:00Z' } },
+    weekCloses: { '2026-12-14': { week_start: '2026-12-14', received_cents: 50000, closed_at: '2026-12-20', updated: '2026-12-20T09:00:00Z' } },
+    odometerReadings: [{ id: 'o1', date: '2026-12-20', km: 81000, note: 'old', updated: '2026-12-20T08:00:00Z' }],
+  };
+  const inc = {
+    entries: [],
+    shifts: [],
+    bills: [{ id: 'b1', name: 'New Phone', amount: 6800, category: 'phone', updated: '2026-12-10T00:00:00Z' }],
+    billPayments: [{ billId: 'b1', period: '2026-12', amount: 6800, entryId: 'e1', paidOn: '2026-12-02', updated: '2026-12-10T00:00:00Z' }],
+    commitments: [{ id: 'c1', name: 'Road tax + ins', amount: 12000, dueDate: '2027-01-10', category: 'car', updated: '2026-12-12T00:00:00Z' }],
+    dayNotes: { '2026-12-20': { text: 'Rainy evening', updated: '2026-12-20T18:00:00Z' } },
+    weekCloses: { '2026-12-14': { week_start: '2026-12-14', received_cents: 55000, closed_at: '2026-12-21', updated: '2026-12-21T09:00:00Z' } },
+    odometerReadings: [{ id: 'o1', date: '2026-12-20', km: 81500, note: 'updated', updated: '2026-12-20T18:00:00Z' }],
+  };
+  const merged = mergeData(base, inc);
+  assert.equal(merged.bills[0].name, 'New Phone');
+  assert.equal(merged.billPayments[0].amount, 6800);
+  assert.equal(merged.commitments[0].amount, 12000);
+  assert.equal(merged.dayNotes['2026-12-20'].text, 'Rainy evening');
+  assert.equal(merged.weekCloses['2026-12-14'].received_cents, 55000);
+  assert.equal(merged.odometerReadings[0].km, 81500);
+});
+
+test('mergeData prevents older incoming entry from overwriting newer server entry and preserves receipt', () => {
+  const base = {
+    v: 1,
+    entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 5500, receipt: 'data:image/jpeg;base64,AAA', updated: '2026-12-20T12:00:00Z' }],
+    shifts: [],
+  };
+  const stale = mergeData(base, {
+    entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 1000, updated: '2026-12-20T09:00:00Z' }],
+  });
+  assert.equal(stale.entries[0].amount, 5500);
+
+  const newerNoReceipt = mergeData(base, {
+    entries: [{ id: 'e1', date: '2026-12-20', type: 'expense', cat: 'fuel', amount: 5600, updated: '2026-12-20T13:00:00Z' }],
+  });
+  assert.equal(newerNoReceipt.entries[0].amount, 5600);
+  assert.equal(newerNoReceipt.entries[0].receipt, 'data:image/jpeg;base64,AAA');
+});
+
+test('mergeData merges category lists and enforces deletedCats tombstones', () => {
+  const base = {
+    v: 1,
+    updatedAt: '2026-12-20T10:00:00Z',
+    entries: [],
+    shifts: [],
+    settings: { cats: { in: [{ id: 'grab', label: 'Grab' }], out: [{ id: 'food', label: 'Food' }, { id: 'old', label: 'Old' }] } },
+  };
+  const merged = mergeData(
+    base,
+    {
+      updatedAt: '2026-12-21T10:00:00Z',
+      entries: [],
+      shifts: [],
+      settings: { cats: { in: [{ id: 'tip', label: 'Tip' }], out: [{ id: 'parking', label: 'Parking' }] } },
+    },
+    { deletedCats: ['old'] },
+  );
+  assert.deepEqual(merged.settings.cats.in.map(c => c.id).sort(), ['grab', 'tip']);
+  assert.deepEqual(merged.settings.cats.out.map(c => c.id).sort(), ['food', 'parking']);
+});
+
+test('write integrity guard blocks >50% shift drops unless ?force=1', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    const shifts = Array.from({ length: 10 }, (_, i) => ({
+      id: `sh-${i}`,
+      date: '2026-12-20',
+      start: '08:00',
+      hours: 4,
+      km: 60,
+      gross: 12000,
+      updated: '2026-12-20T12:00:00Z',
+    }));
+    await fetch(`${baseUrl}/api/data`, { method: 'POST', headers, body: JSON.stringify({ data: { entries: [], shifts } }) });
+    const dropRes = await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ data: { entries: [], shifts: [] }, deletedIds: shifts.slice(0, 8).map(s => s.id) }),
+    });
+    assert.equal(dropRes.status, 409);
+  });
+});
+
+test('POST /api/backup/now fails cleanly with 400 when neither passphrase nor token is configured', async () => {
+  await withServer({ serverOpts: {} }, async ({ baseUrl }) => {
+    const res = await fetch(`${baseUrl}/api/backup/now`, { method: 'POST' });
+    assert.equal(res.status, 400);
+  });
+});
+
+test('GET /dl returns HTML download index referencing latest release APK', async () => {
+  await withServer({
+    setup: async ({ apkDir }) => {
+      const { mkdir } = await import('node:fs/promises');
+      await mkdir(apkDir, { recursive: true });
+      await writeFile(join(apkDir, 'baki-compose-0.155.0.apk'), 'apk-bytes');
+    },
+    serverOpts: { token: 'tok' },
+  }, async ({ baseUrl }) => {
+    const res = await fetch(`${baseUrl}/dl`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes('0.155.0'));
+  });
+});
