@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +41,7 @@ import kotlin.math.roundToLong
  * true net profit, real RM/hr vs target floor, RM/km, GPS moving/waiting breakdown,
  * and a 1-tap shortcut to log fuel before heading home.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShiftDebriefSheet(
     store: Store,
@@ -142,9 +145,10 @@ fun ShiftDebriefSheet(
             color = scheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(Space.l),
+                verticalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 DebriefStat(
                     label = "RATE",

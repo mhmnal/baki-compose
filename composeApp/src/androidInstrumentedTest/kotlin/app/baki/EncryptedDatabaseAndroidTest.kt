@@ -17,13 +17,24 @@ class EncryptedDatabaseAndroidTest {
         val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
         AppCtx.attach(ctx)
         val fixture = ctx.getExternalFilesDir(null)?.resolve("baki-desktop-spike.db")
-        org.junit.Assume.assumeTrue("desktop fixture not supplied", fixture?.exists() == true)
         ctx.deleteDatabase("baki-spike.db")
-        fixture!!.copyTo(ctx.getDatabasePath("baki-spike.db"), overwrite = true)
-        val handle = openEncryptedSpikeDb("cross-platform-key")
-        try {
-            assertEquals("from-desktop", handle.db.probeQueries.selectProbe("cross-desktop").executeAsOne().value_)
-        } finally { handle.close() }
+        if (fixture != null && fixture.exists()) {
+            fixture.copyTo(ctx.getDatabasePath("baki-spike.db"), overwrite = true)
+            val handle = openEncryptedSpikeDb("cross-platform-key")
+            try {
+                assertEquals("from-desktop", handle.db.probeQueries.selectProbe("cross-desktop").executeAsOne().value_)
+            } finally { handle.close() }
+        } else {
+            // Self-contained fallback when no external desktop fixture is pushed: verify SQLCipher re-open persistence.
+            val seed = openEncryptedSpikeDb("cross-platform-key")
+            try {
+                seed.db.probeQueries.insertProbe("cross-self", "self-verified", "2026-12-21T10:00:00Z")
+            } finally { seed.close() }
+            val reopened = openEncryptedSpikeDb("cross-platform-key")
+            try {
+                assertEquals("self-verified", reopened.db.probeQueries.selectProbe("cross-self").executeAsOne().value_)
+            } finally { reopened.close() }
+        }
         ctx.deleteDatabase("baki-spike.db")
     }
 

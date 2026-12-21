@@ -142,14 +142,16 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     if (liveHere) "Where you've been" else "Where you went",
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Text(
                     buildString {
@@ -157,7 +159,10 @@ fun TodayRouteCard(store: Store, day: String, live: LiveShift?, modifier: Modifi
                         append(" · %.1f km".format(km))
                         if (liveHere) append(" · live")
                     },
-                    color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
             Box(

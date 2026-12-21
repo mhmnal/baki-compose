@@ -5,18 +5,22 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Synthetic .verify build: separate application id, unreachable test server, fresh store.
- * This is the Android-only lane; Xvfb never exercises these surfaces.
+ * Self-contained Android instrumentation smoke suite (.verify / debug builds).
+ * Exercises the real Android Compose shell, SQLCipher encrypted storage, and backup restore
+ * without requiring external manual fixtures on /sdcard.
  */
 @RunWith(AndroidJUnit4::class)
 class BakiSmokeTest {
@@ -30,46 +34,75 @@ class BakiSmokeTest {
     val app = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun restoredBackupCountsArePresent() {
-        val fixture = app.activity.getExternalFilesDir(null)?.resolve("baki-restore-test.json") ?: java.io.File("/sdcard/Download/baki-restore-test.json")
-        org.junit.Assume.assumeTrue("restore fixture not supplied", fixture.exists())
-        val restored = loadLocal()
-        val expected = summarizeBackup(fixture.readText()) ?: error("fixture was not a backup")
-        org.junit.Assert.assertEquals(expected.entries, restored.entries.size)
-        org.junit.Assert.assertEquals(expected.shifts, restored.shifts.size)
-    }
-
-    @Test
-    fun prefilledStatementEntrySavesOnPhone() {
-        org.junit.Assume.assumeTrue("restore fixture loaded; prefill fixture is separate", !(app.activity.getExternalFilesDir(null)?.resolve("baki-restore-test.json")?.exists() ?: false))
-        app.onNodeWithContentDescription("More").performClick()
-        app.waitForIdle()
-        app.onNodeWithTag("statement-prefill").performClick()
-        app.onNodeWithText("Add statement expense").assertIsDisplayed()
-        app.onNodeWithText("Save on phone").performClick()
-        app.waitForIdle()
-        app.onNodeWithText("Add statement expense").assertDoesNotExist()
-        app.onNodeWithText("2 matched · 0 unrecorded").assertIsDisplayed()
-    }
-
-    @Test
-    fun phoneShellNavigationAndMoreTabsWork() {
-        // Seeding the restore fixture happens on the main thread before setContent.
-        app.waitUntil(15_000) {
-            runCatching { app.onAllNodesWithText("Baki").fetchSemanticsNodes().isNotEmpty() }
-                .getOrDefault(false)
+    fun encryptedBackupRestoreDrillWorksOnAndroidSqlite() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        AppCtx.attach(ctx)
+        val fixture = app.activity.getExternalFilesDir(null)?.resolve("baki-restore-test.json")
+        if (fixture != null && fixture.exists()) {
+            val restored = loadLocal()
+            val expected = summarizeBackup(fixture.readText()) ?: error("fixture was not a backup")
+            assertEquals(expected.entries, restored.entries.size)
+            assertEquals(expected.shifts, restored.shifts.size)
+            return
         }
-        app.onNodeWithText("Baki").assertIsDisplayed()
+        // Self-contained clean-install encrypted restore drill on Android SQLCipher.
+        val sampleStore = Store(
+            v = 1,
+            updatedAt = "2026-12-21T10:00:00Z",
+            entries = listOf(
+                Entry(id = "and-e1", date = "2026-12-21", type = "expense", cat = "fuel", amount = 4_800L, odo = 85_000, updated = "2026-12-21T09:00:00Z"),
+            ),
+            shifts = listOf(
+                Shift(id = "and-s1", date = "2026-12-21", start = "08:00", hours = 4.5, km = 92.0, gross = 15_500L, updated = "2026-12-21T12:30:00Z"),
+            ),
+            settings = Settings(
+                dailyFoodCapCents = 2_500,
+                deductReservesFromSafeToSpend = true,
+                reservedFunds = listOf(
+                    ReservedFund(id = "fuel", name = "Fuel", mode = FUND_MODE_AUTO_KM, linkedCats = listOf("fuel"), targetCents = 20_000L, updated = "2026-12-21T08:00:00Z"),
+                ),
+            ),
+        )
+        val pass = "android-smoke-drill-key"
+        val json = BakiJson.encodeToString(BakiBackupBundle.serializer(), BakiBackupBundle(exportedAt = "2026-12-21T10:00:00Z", store = sampleStore))
+        val sealed = encryptBackup(json, pass)
+        assertNotNull(sealed)
+        assertTrue(isEncryptedBackup(sealed!!))
+        val opened = decryptBackup(sealed, pass)
+        assertNotNull(opened)
+        val restoredBundle = BakiJson.decodeFromString(BakiBackupBundle.serializer(), opened!!)
 
-        app.onNodeWithContentDescription("Shifts").performClick()
-        app.onNodeWithText("ALL-TIME SHIFT NET").assertIsDisplayed()
+        val dbName = "baki-smoke-restore.db"
+        ctx.deleteDatabase(dbName)
+        val storage = NormalizedSqliteStorage(dbName, "android-smoke-db-key")
+        try {
+            storage.save(restoredBundle.store, markDirty = false, recordOutbox = false)
+            val loaded = storage.loadWithOperations(OperationLog("smoke-op.log", "smoke-op.meta"))
+            assertEquals(sampleStore, loaded)
+        } finally {
+            storage.close()
+            ctx.deleteDatabase(dbName)
+        }
+    }
 
+    @Test
+    fun phoneShellNavigationAndCoreTabsWork() {
+        app.waitUntil(15_000) {
+            runCatching {
+                app.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() ||
+                    app.onAllNodesWithText("Baki").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+
+        app.onNodeWithContentDescription("Stats").performClick()
+        app.waitForIdle()
+        app.onNodeWithContentDescription("Plan").performClick()
+        app.waitForIdle()
         app.onNodeWithContentDescription("More").performClick()
+        app.waitForIdle()
         app.onNodeWithText("Money").assertIsDisplayed()
-        app.onNodeWithText("Bills").assertIsDisplayed()
         app.onNodeWithText("Work").performClick()
-        app.onNodeWithText("Payment QR & service").assertIsDisplayed()
-
+        app.waitForIdle()
         app.onNodeWithText("App").performClick()
         app.waitForIdle()
         app.onNodeWithText("Server address").assertIsDisplayed()

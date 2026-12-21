@@ -69,4 +69,56 @@ class PerformanceTest {
         assertTrue(time.inWholeMilliseconds < 500, "decoding ${s.entries.size} entries took $time")
         assertTrue(decoded.entries.size == s.entries.size)
     }
+
+    @Test
+    fun analyticsCacheRepeatedMonthReadsAreSubMillisecond() {
+        val s = store()
+        AnalyticsCache.clear()
+        AnalyticsCache.computeStats(s, "2026-06-15") // warm cache
+        val (_, time) = measureTimedValue {
+            repeat(100) { AnalyticsCache.computeStats(s, "2026-06-15") }
+        }
+        assertTrue(time.inWholeMilliseconds < 25, "100 cached AnalyticsCache reads took $time")
+    }
+
+    @Test
+    fun largeStoreMergeWithFieldTimestampsStaysFast() {
+        val a = store(entries = 1500, shifts = 300).copy(
+            updatedAt = "2026-12-20T10:00:00Z",
+            settings = Settings(
+                dailyFoodCapCents = 2500,
+                fieldUpdated = mapOf("dailyFoodCapCents" to "2026-12-20T10:00:00Z"),
+            ),
+        )
+        val b = store(entries = 1500, shifts = 300).copy(
+            updatedAt = "2026-12-21T10:00:00Z",
+            settings = Settings(
+                coverAnchorMs = 1_797_700_000_000L,
+                fieldUpdated = mapOf("coverAnchorMs" to "2026-12-21T10:00:00Z"),
+            ),
+        )
+        mergeStores(a, b) // warm
+        val (merged, time) = measureTimedValue { mergeStores(a, b) }
+        assertTrue(time.inWholeMilliseconds < 250, "merging 1500 entries + 300 shifts took $time")
+        assertTrue(merged.entries.size == 1500)
+    }
+
+    @Test
+    fun reservedFundsAndDeskIntelStayInteractive() {
+        val s = store().copy(
+            settings = Settings(
+                reservedFunds = listOf(
+                    ReservedFund(id = "fuel", name = "Fuel", mode = FUND_MODE_AUTO_KM, linkedCats = listOf("fuel"), targetCents = 20_000L),
+                    ReservedFund(id = "wear", name = "Wear", mode = FUND_MODE_AUTO_KM, linkedCats = listOf("maintenance"), targetCents = 50_000L),
+                    ReservedFund(id = "tyres", name = "Tyres", mode = FUND_MODE_SINKING, targetCents = 80_000L),
+                ),
+            ),
+        )
+        computeDeskOverviewIntel(s, "2026-06", "2026-06-15") // warm
+        val (intel, time) = measureTimedValue {
+            computeDeskOverviewIntel(s, "2026-06", "2026-06-15")
+        }
+        assertTrue(time.inWholeMilliseconds < 250, "computeDeskOverviewIntel on 2400 entries took $time")
+        assertTrue(intel.reservedBalances.size == 3)
+    }
 }
