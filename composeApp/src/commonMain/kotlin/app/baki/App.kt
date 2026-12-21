@@ -42,6 +42,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedContent
@@ -177,17 +179,37 @@ fun App(initialRepo: BakiRepo? = null) {
         reducedMotion = repo.config.reducedMotion,
         atmosphere = repo.config.atmosphere && !repo.config.highContrast,
     ) {
+        val reducedMotionNow = LocalReducedMotion.current
+        val highContrastNow = LocalBakiHighContrast.current
+        val sheetBackdropBlur by animateDpAsState(
+            targetValue = if (BakiSheetOverlayState.openCount > 0 && !reducedMotionNow && !highContrastNow) 16.dp else 0.dp,
+            animationSpec = BakiMotion.tweenOrSnap(180),
+            label = "sheetBackdropBlur",
+        )
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             AtmosphereBackdrop(
                 active = repo.config.atmosphere && !repo.config.highContrast,
                 dark = LocalBakiDark.current,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (Caps.isDesktop && !PhonePreview.active) {
-                // Desktop is a separate read-only review surface, not a stretched phone.
-                DeskApp(repo)
-            } else {
-                AppContent(repo)
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (sheetBackdropBlur > 0.5.dp) {
+                            Modifier.blur(
+                                radius = sheetBackdropBlur,
+                                edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                            )
+                        } else Modifier,
+                    ),
+            ) {
+                if (Caps.isDesktop && !PhonePreview.active) {
+                    // Desktop is a separate read-only review surface, not a stretched phone.
+                    DeskApp(repo)
+                } else {
+                    AppContent(repo)
+                }
             }
             val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ActionFeedbackOverlay(Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp + gestureInset))

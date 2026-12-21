@@ -1,52 +1,17 @@
 package app.baki
 
 import android.os.Build
-import android.view.WindowManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import kotlin.math.roundToInt
 
+/**
+ * Android 12+ supports GPU RenderEffect `Modifier.blur()` directly in Compose without relying
+ * on flaky cross-window `FLAG_BLUR_BEHIND` (which conflicts with Activity wallpaper blur and
+ * often delays until scroll).
+ */
 @Composable
-actual fun rememberSheetBlurSupported(enabled: Boolean): Boolean {
-    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-    val context = LocalContext.current
-    return remember(context, enabled) {
-        runCatching {
-            val wm = context.getSystemService(WindowManager::class.java)
-            wm?.isCrossWindowBlurEnabled == true
-        }.getOrDefault(false)
-    }
-}
+actual fun rememberSheetBlurSupported(enabled: Boolean): Boolean =
+    enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+/** Sheet blur is applied directly in-app on Compose's GPU via [BakiSheetOverlayState]. */
 @Composable
-actual fun PlatformApplySheetBlur(enabled: Boolean, blurRadiusDp: Float) {
-    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    val view = LocalView.current
-    val blurPx = with(LocalDensity.current) { (blurRadiusDp * density).roundToInt().coerceIn(8, 120) }
-    DisposableEffect(view, enabled, blurPx) {
-        val window = (view.parent as? DialogWindowProvider)?.window
-        if (window != null) {
-            applyHardwareWindowBlur(
-                window = window,
-                enabled = true,
-                blurPx = blurPx,
-                includeWallpaper = false,
-            )
-        }
-        onDispose {
-            if (window != null) {
-                applyHardwareWindowBlur(
-                    window = window,
-                    enabled = false,
-                    blurPx = 0,
-                    includeWallpaper = false,
-                )
-            }
-        }
-    }
-}
+actual fun PlatformApplySheetBlur(enabled: Boolean, blurRadiusDp: Float) = Unit

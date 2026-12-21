@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,25 +54,26 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * Apply or clear Android 12+ hardware window frost (`FLAG_BLUR_BEHIND` + `setBackgroundBlurRadius`)
- * and immediately nudge SurfaceFlinger via `updateViewLayout` + `invalidate` so the blur appears
- * on frame 1 instead of waiting for the user's first touch/scroll.
+ * Configure Android 12–17's native `BackgroundBlurDrawable` + `FLAG_BLUR_BEHIND` on an Activity
+ * window. Per AOSP `PhoneWindow`, `window.setBackgroundDrawable(...)` MUST receive a **non-zero-alpha**
+ * translucent drawable *before* `window.setBackgroundBlurRadius(blurPx)` so SurfaceFlinger never
+ * skips the blur pass on launch, idle, or resume frames.
  */
-internal fun applyHardwareWindowBlur(
+internal fun applyHardwareWallpaperFrost(
     window: android.view.Window,
     enabled: Boolean,
     blurPx: Int,
-    includeWallpaper: Boolean,
+    frostedTintArgb: Int,
+    opaqueFallbackArgb: Int,
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     runCatching {
         if (enabled) {
-            if (includeWallpaper) {
-                window.setFormat(PixelFormat.TRANSLUCENT)
-                window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            }
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            // Order matters in AOSP PhoneWindow: non-zero-alpha drawable FIRST, then blur radius!
+            window.setBackgroundDrawable(ColorDrawable(frostedTintArgb))
             window.setBackgroundBlurRadius(blurPx)
             val lp = window.attributes
             lp.blurBehindRadius = blurPx
@@ -82,6 +84,7 @@ internal fun applyHardwareWindowBlur(
             lp.blurBehindRadius = 0
             window.attributes = lp
             window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.setBackgroundDrawable(ColorDrawable(opaqueFallbackArgb or (0xFF shl 24)))
         }
         val decor = window.decorView
         decor.post {
@@ -99,13 +102,12 @@ internal fun applyHardwareWindowBlur(
 /**
  * Fullscreen wallpaper atmosphere.
  *
- * - **API 31+ (Android 12–17, Pixel 8a & Nothing 3a):** Uses Android's native SurfaceFlinger
- *   live-wallpaper compositor (`FLAG_SHOW_WALLPAPER` + `FLAG_BLUR_BEHIND` + `setBackgroundBlurRadius`
- *   + transparent window background). Works with zero storage permissions, supports live wallpapers,
- *   auto-updates immediately on wallpaper changes, and uses the exact same GPU blur engine as
- *   Android 17 Quick Settings.
- * - **Fallback (Battery Saver / cross-window blur off / API < 31):** Attempts legacy bitmap read on
- *   API < 31, or degrades cleanly to [AtmosphereFallback] color wash without nagging.
+ * - **API 31+ (Android 12–17, Pixel 8a & Nothing 3a):** Uses declarative `windowIsTranslucent=true` +
+ *   `windowShowWallpaper=true` + `windowBackgroundBlurRadius` backed by a non-zero-alpha tinted
+ *   `ColorDrawable` in `PhoneWindow`'s `BackgroundBlurDrawable`. Shows real frosted wallpaper
+ *   silhouettes from frame 0 with zero storage permissions and auto-updates live on wallpaper swap.
+ * - **Fallback (Battery Saver / Reduce Blur / API < 31):** Immediately switches the window background
+ *   to opaque and renders [AtmosphereFallback] so raw unblurred wallpaper can never leak through.
  */
 @Composable
 internal actual fun AtmosphereBackdrop(
@@ -115,7 +117,9 @@ internal actual fun AtmosphereBackdrop(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    val blurPx = with(LocalDensity.current) { (34f * density).roundToInt().coerceIn(48, 120) }
+    val blurPx = with(LocalDensity.current) { (36f * density).roundToInt().coerceIn(56, 128) }
+    val dynamic = LocalBakiDynamicColor.current
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
 
     var crossWindowBlurEnabled by remember(context) {
         mutableStateOf(
@@ -127,7 +131,7 @@ internal actual fun AtmosphereBackdrop(
         )
     }
 
-    // Track live changes to cross-window blur (e.g., Battery Saver toggled on/off) on API 31+.
+    // Track live changes to cross-window blur (Battery Saver or "Reduce Blur" in Accessibility).
     DisposableEffect(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wm = context.getSystemService(WindowManager::class.java)
@@ -143,33 +147,32 @@ internal actual fun AtmosphereBackdrop(
 
     val useHardwareWallpaperFrost = active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && crossWindowBlurEnabled && activity != null
 
-    // Toggle SurfaceFlinger live-wallpaper frost on the Activity window cleanly.
-    DisposableEffect(activity, useHardwareWallpaperFrost, blurPx) {
+    // Single translucent QS-grade tint applied directly onto the window's BackgroundBlurDrawable
+    // (alpha > 0 guarantees SurfaceFlinger always composites the hardware blur pass).
+    val frostedWindowTint = when {
+        dynamic && dark -> lerp(Color(0xFF0A080A), scheme.background, 0.50f).copy(alpha = 0.52f)
+        dynamic -> lerp(Color.White, scheme.background, 0.40f).copy(alpha = 0.60f)
+        dark -> BraunCarbon.copy(alpha = 0.76f)
+        else -> BraunChalk.copy(alpha = 0.72f)
+    }
+    val frostedTintArgb = frostedWindowTint.toArgb()
+    val opaqueFallbackArgb = scheme.surface.toArgb()
+
+    DisposableEffect(activity, useHardwareWallpaperFrost, blurPx, frostedTintArgb, opaqueFallbackArgb) {
         val window = activity?.window
         if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            applyHardwareWindowBlur(
+            applyHardwareWallpaperFrost(
                 window = window,
                 enabled = useHardwareWallpaperFrost,
                 blurPx = blurPx,
-                includeWallpaper = true,
+                frostedTintArgb = frostedTintArgb,
+                opaqueFallbackArgb = opaqueFallbackArgb,
             )
         }
-        onDispose {
-            if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && useHardwareWallpaperFrost) {
-                applyHardwareWindowBlur(
-                    window = window,
-                    enabled = false,
-                    blurPx = 0,
-                    includeWallpaper = true,
-                )
-            }
-        }
+        onDispose {}
     }
 
     if (!active) return
-
-    val dynamic = LocalBakiDynamicColor.current
-    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
 
     // Keep wallpaper color listener alive so Dynamic Color + Atmosphere refresh on wallpaper swap.
     DisposableEffect(active) {
@@ -185,24 +188,17 @@ internal actual fun AtmosphereBackdrop(
     }
 
     if (useHardwareWallpaperFrost) {
-        // Real hardware-blurred live wallpaper is composited behind this transparent window.
-        // Paint only the translucent QS-style frosted tint + depth vignette + fine grain on top.
-        val frostedScrim = when {
-            dynamic && dark -> lerp(Color(0xFF0A080A), scheme.background, 0.50f).copy(alpha = 0.56f)
-            dynamic -> lerp(Color.White, scheme.background, 0.40f).copy(alpha = 0.64f)
-            dark -> BraunCarbon.copy(alpha = 0.78f)
-            else -> BraunChalk.copy(alpha = 0.74f)
-        }
+        // The window's BackgroundBlurDrawable already renders the frosted live wallpaper + tint.
+        // Add only a subtle vertical depth vignette + fine grain so silhouettes stay crisp and alive.
         Box(modifier) {
-            Box(Modifier.fillMaxSize().background(frostedScrim))
             if (dynamic) {
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
                             listOf(
-                                (if (dark) Color.Black else Color.White).copy(alpha = if (dark) 0.20f else 0.08f),
+                                (if (dark) Color.Black else Color.White).copy(alpha = if (dark) 0.18f else 0.08f),
                                 Color.Transparent,
-                                (if (dark) Color.Black else scheme.primaryContainer).copy(alpha = if (dark) 0.26f else 0.08f),
+                                (if (dark) Color.Black else scheme.primaryContainer).copy(alpha = if (dark) 0.24f else 0.08f),
                             ),
                         ),
                     ),
@@ -213,7 +209,7 @@ internal actual fun AtmosphereBackdrop(
         return
     }
 
-    // Legacy bitmap path (API < 31 or cross-window blur disabled in Battery Saver / Developer Options).
+    // Fallback when cross-window blur is off (Battery Saver / Accessibility Reduce Blur / API < 31).
     val version = AtmosphereRefresh.version
     val image by produceState<ImageBitmap?>(initialValue = null, active, version) {
         value = withContext(Dispatchers.Default) { loadWallpaperAtmosphere(context) }
@@ -240,13 +236,13 @@ internal actual fun AtmosphereBackdrop(
                 Modifier.fillMaxSize()
             },
         )
-        val frostedScrim = when {
+        val fallbackScrim = when {
             dynamic && dark -> lerp(Color(0xFF0A080A), scheme.background, 0.55f).copy(alpha = 0.58f)
             dynamic -> lerp(Color.White, scheme.background, 0.45f).copy(alpha = 0.68f)
             dark -> BraunCarbon.copy(alpha = 0.86f)
             else -> BraunChalk.copy(alpha = 0.78f)
         }
-        Box(Modifier.fillMaxSize().background(frostedScrim))
+        Box(Modifier.fillMaxSize().background(fallbackScrim))
         AtmosphereGrainOverlay(dark = dark, modifier = Modifier.fillMaxSize())
     }
 }

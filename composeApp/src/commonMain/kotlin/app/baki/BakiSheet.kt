@@ -23,9 +23,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -35,11 +38,17 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
 
+/** Tracks active frosted sheets so the app root applies frame-0 GPU Modifier.blur() behind them. */
+internal object BakiSheetOverlayState {
+    var openCount by mutableIntStateOf(0)
+}
+
 /**
  * Standard Material 3 modal bottom sheet.
  *
- * The sheet owns the scrim, drag handle, 28dp shape and dismiss gesture. It uses a tonal-glass
- * container so the already-blurred atmosphere remains perceptible without sacrificing text contrast.
+ * The sheet owns the scrim, drag handle, 28dp shape and dismiss gesture. Instead of flaky
+ * cross-window `FLAG_BLUR_BEHIND`, it signals [BakiSheetOverlayState] so Compose blurs the
+ * underlying app directly on the GPU from frame 0 with zero scroll delay or wallpaper conflict.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,19 +73,28 @@ fun BakiSheet(
     val highContrast = LocalBakiHighContrast.current
     val blurActive = rememberSheetBlurSupported(enabled = !reduced && !highContrast)
 
+    DisposableEffect(blurActive) {
+        if (blurActive) BakiSheetOverlayState.openCount++
+        onDispose {
+            if (blurActive) {
+                BakiSheetOverlayState.openCount = (BakiSheetOverlayState.openCount - 1).coerceAtLeast(0)
+            }
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (blurActive) 0.86f else 0.98f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (blurActive) 0.90f else 0.98f),
         shape = MaterialTheme.shapes.extraLarge.copy(
             bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp),
             bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp),
         ),
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = if (blurActive) 0.28f else 0.42f),
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = if (blurActive) 0.30f else 0.44f),
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)) },
         tonalElevation = 0.dp,
     ) {
-        PlatformApplySheetBlur(enabled = blurActive, blurRadiusDp = 22f)
+        PlatformApplySheetBlur(enabled = blurActive, blurRadiusDp = 18f)
         Box(
             Modifier
                 .fillMaxWidth()
