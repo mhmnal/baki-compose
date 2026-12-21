@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.158.0 (2026-12-21)
+
+| | |
+|---|---|
+| Version | **0.158.0** |
+| versionCode | **384** |
+| APK | `dist/baki-compose-0.158.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `63af5f2f303adc2b2a36ae7d6a69931ae810e562b05fefb216fcb5cda9c1e931` |
+| Tests | **387 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.158.0 installed** |
+| Handoff | `feat/0.158-verification-benchmarks-polish` |
+
+### Changed
+
+- Release handoff.
+
 ## Release — 0.157.0 (2026-12-21)
 
 | | |
