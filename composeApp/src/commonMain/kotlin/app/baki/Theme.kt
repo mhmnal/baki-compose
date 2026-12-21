@@ -128,22 +128,24 @@ private fun bakiMonoFamily(): FontFamily = FontFamily(
 )
 
 @Composable
-private fun bakiDisplayFamily(): FontFamily = FontFamily(
-    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
-    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
-    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
-    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.width(96f), FontVariation.Setting("opsz", 36f))),
-    Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.width(94f), FontVariation.Setting("opsz", 48f))),
-)
+private fun bakiDisplayFamily(): FontFamily {
+    val f400 = Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400), FontVariation.width(96f), FontVariation.Setting("opsz", 36f)))
+    val f500 = Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.width(96f), FontVariation.Setting("opsz", 36f)))
+    val f600 = Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600), FontVariation.width(96f), FontVariation.Setting("opsz", 36f)))
+    val f700 = Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.width(96f), FontVariation.Setting("opsz", 36f)))
+    val f800 = Font(Res.font.bricolage_grotesque_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.width(94f), FontVariation.Setting("opsz", 48f)))
+    return remember { FontFamily(f400, f500, f600, f700, f800) }
+}
 
 @Composable
-private fun bakiSansFamily(): FontFamily = FontFamily(
-    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400))),
-    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600))),
-    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700))),
-    Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800))),
-)
+private fun bakiSansFamily(): FontFamily {
+    val f400 = Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(400), variationSettings = FontVariation.Settings(FontVariation.weight(400)))
+    val f500 = Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(500), variationSettings = FontVariation.Settings(FontVariation.weight(500)))
+    val f600 = Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(600), variationSettings = FontVariation.Settings(FontVariation.weight(600)))
+    val f700 = Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700)))
+    val f800 = Font(Res.font.plus_jakarta_sans_variable, weight = FontWeight(800), variationSettings = FontVariation.Settings(FontVariation.weight(800)))
+    return remember { FontFamily(f400, f500, f600, f700, f800) }
+}
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 private fun bakiTypography(display: FontFamily, sans: FontFamily): Typography {

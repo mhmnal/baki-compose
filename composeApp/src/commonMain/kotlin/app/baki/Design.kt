@@ -433,17 +433,16 @@ fun bakiDisplayVariableFontFamily(
     val w = weight.coerceIn(200, 800)
     val wd = width.coerceIn(75f, 100f)
     val opsz = opticalSize.coerceIn(12f, 96f)
-    return FontFamily(
-        Font(
-            Res.font.bricolage_grotesque_variable,
-            weight = FontWeight(w),
-            variationSettings = FontVariation.Settings(
-                FontVariation.weight(w),
-                FontVariation.width(wd),
-                FontVariation.Setting("opsz", opsz),
-            ),
+    val font = Font(
+        Res.font.bricolage_grotesque_variable,
+        weight = FontWeight(w),
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(w),
+            FontVariation.width(wd),
+            FontVariation.Setting("opsz", opsz),
         ),
     )
+    return remember(w, wd, opsz) { FontFamily(font) }
 }
 
 /** Backwards-compatible alias delegating to Bricolage Grotesque variable display font. */

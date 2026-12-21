@@ -35,15 +35,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,7 +89,6 @@ fun BakiBottomNavigation(
     onSelect: (Int) -> Unit,
     action: (@Composable () -> Unit)? = null,
     compactDock: Boolean = false,
-    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -110,7 +104,6 @@ fun BakiBottomNavigation(
             selected = selected,
             onSelect = onSelect,
             compactDock = compactDock,
-            backdrop = backdrop,
             isDark = isDark,
             reduced = reduced,
             modifier = modifier,
@@ -118,38 +111,26 @@ fun BakiBottomNavigation(
         return
     }
 
-    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
-            scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
-        ),
-    )
-    val dockGlass = if (backdrop != null && !reduced) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { CircleShape },
-            effects = {
-                vibrancy()
-                blur(18.dp.toPx())
-            },
-            onDrawSurface = {
-                drawRect(scheme.surfaceContainerLow.copy(alpha = if (isDark) 0.86f else 0.90f))
-            },
+    val rimBrush = remember(isDark, scheme.outlineVariant) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
+                scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
+            ),
         )
-    } else {
-        Modifier.background(scheme.surfaceContainerLow, CircleShape)
     }
+    val dockFill = scheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.94f else 0.96f)
     val boxMod = if (compactDock) modifier.fillMaxWidth() else modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
     Box(
         boxMod
             .height(64.dp)
             .graphicsLayer {
-                shadowElevation = if (backdrop != null) 8.dp.toPx() else 3.dp.toPx()
+                shadowElevation = 6.dp.toPx()
                 shape = CircleShape
                 clip = false
             }
             .clip(CircleShape)
-            .then(dockGlass)
+            .background(dockFill, CircleShape)
             .border(1.dp, rimBrush, CircleShape),
     ) {
         Row(
@@ -188,7 +169,6 @@ private fun LiquidGlassNavBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     compactDock: Boolean,
-    backdrop: Backdrop?,
     isDark: Boolean,
     reduced: Boolean,
     modifier: Modifier = Modifier,
@@ -196,7 +176,7 @@ private fun LiquidGlassNavBar(
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val count = labels.size.coerceAtLeast(1)
-    var barWidthPx by remember { mutableStateOf(0f) }
+    var barWidthPx by remember { mutableFloatStateOf(0f) }
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var lastDragIdx by remember { mutableStateOf(selected) }
 
@@ -222,40 +202,28 @@ private fun LiquidGlassNavBar(
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.m)
     }
 
-    val rimBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
-            scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
-        ),
-    )
-    val dockGlassModifier = if (backdrop != null && !reduced) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { CircleShape },
-            effects = {
-                vibrancy()
-                blur(18.dp.toPx())
-            },
-            onDrawSurface = {
-                drawRect(scheme.surfaceContainerLow.copy(alpha = if (isDark) 0.82f else 0.88f))
-            },
+    val rimBrush = remember(isDark, scheme.outlineVariant) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.16f else 0.72f),
+                scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.25f),
+            ),
         )
-    } else {
-        Modifier.background(scheme.surfaceContainerLow, CircleShape)
     }
+    val dockFill = scheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.94f else 0.96f)
 
-    // Android 17 frosted-depth floating dock with M3E spring-driven sliding keycap
+    // Translucent frosted floating dock (zero offscreen full-screen backdrop capture per scroll frame)
     Box(
         outerBase
             .height(60.dp)
             .onSizeChanged { barWidthPx = it.width.toFloat() }
             .graphicsLayer {
-                shadowElevation = if (backdrop != null) 8.dp.toPx() else 4.dp.toPx()
+                shadowElevation = 6.dp.toPx()
                 shape = CircleShape
                 clip = false
             }
             .clip(CircleShape)
-            .then(dockGlassModifier)
+            .background(dockFill, CircleShape)
             .border(1.dp, rimBrush, CircleShape)
             .let { mod ->
                 val curSelected by androidx.compose.runtime.rememberUpdatedState(selected)

@@ -72,11 +72,10 @@ internal fun M3eContractingHeroScaffold(
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val maxCollapsePx = with(density) { 104.dp.toPx() }
-    var collapsePx by remember(resetKey) { mutableStateOf(0f) }
+    var collapsePx by remember(resetKey) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val heroCollapsed by remember(maxCollapsePx, listState, resetKey) {
         derivedStateOf { collapsePx >= maxCollapsePx * 0.45f || listState.firstVisibleItemIndex > 0 }
     }
-    val collapseFraction = if (maxCollapsePx > 0f) (collapsePx / maxCollapsePx).coerceIn(0f, 1f) else 0f
     var prevCollapsed by remember(resetKey) { mutableStateOf(false) }
     LaunchedEffect(heroCollapsed) {
         if (heroCollapsed != prevCollapsed) {
@@ -153,10 +152,13 @@ internal fun M3eContractingHeroScaffold(
                 label = "m3eHeroMorph",
             ) { collapsed ->
                 if (!collapsed) {
-                    val scaleAnticipation = if (reduced) 1f else 1f - (collapseFraction * 0.045f)
-                    val alphaAnticipation = if (reduced) 1f else 1f - (collapseFraction * 0.22f)
                     Box(
                         Modifier.fillMaxWidth().graphicsLayer {
+                            // Read collapsePx strictly inside graphicsLayer (draw phase only) so
+                            // scrolling the first 104dp causes zero recompositions of expandedHero().
+                            val frac = if (maxCollapsePx > 0f) (collapsePx / maxCollapsePx).coerceIn(0f, 1f) else 0f
+                            val scaleAnticipation = if (reduced) 1f else 1f - (frac * 0.045f)
+                            val alphaAnticipation = if (reduced) 1f else 1f - (frac * 0.22f)
                             scaleX = scaleAnticipation
                             scaleY = scaleAnticipation
                             alpha = alphaAnticipation

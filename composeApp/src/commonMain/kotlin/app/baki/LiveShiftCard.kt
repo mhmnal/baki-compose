@@ -1,7 +1,4 @@
 package app.baki
-
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.platform.testTag
 
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
