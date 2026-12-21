@@ -56,7 +56,19 @@ data class ShiftMetrics(
     val km: Double, val fuel: Double, val wear: Double, val running: Double,
     val gross: Double, val extraCost: Double, val grabFee: Double, val net: Double,
     val hrs: Double, val netHr: Double?,
+    val grossCents: Long = cents(gross),
+    val fuelCents: Long = cents(fuel),
+    val wearCents: Long = cents(wear),
+    val extraCostCents: Long = cents(extraCost),
+    val grabFeeCents: Long = cents(grabFee),
+    val overheadCents: Long = 0L,
 ) {
+    /** Exact integer-cent running cost (fuel + wear). */
+    val runningCents: Long get() = fuelCents + wearCents
+    /** Exact integer-cent net profit: gross - running - extra - grabFee - overhead (zero float drift). */
+    val netCents: Long get() = grossCents - runningCents - extraCostCents - grabFeeCents - overheadCents
+    /** Exact integer-cent hourly net rate, or null when hours <= 0. */
+    val netPerHourCents: Long? get() = if (hrs > 0.0) (netCents.toDouble() / hrs).roundToLong() else null
     /** Gross per km is a yield check that does not pretend to be net profit. */
     val grossPerKm: Double? get() = if (km > 0.01) gross / km else null
     /** Descriptive yield bands; deliberately independent of the configurable floor. */
@@ -106,13 +118,36 @@ fun shiftMetrics(sh: Shift, cfg: Profit = Profit(), overheadPerHour: Double = 0.
     val fuel = km * c.fuel
     val wear = km * c.wear
     val running = fuel + wear
-    // money is stored in cents; the maths is in ringgit
-    val gross = sh.gross / 100.0 + sh.incentive / 100.0
-    val extra = if (sh.reimbursedTolls) 0.0 else sh.extra / 100.0
-    val grabFee = sh.grabFee?.let { it / 100.0 } ?: cfg.grabInsurance
+    val grossCents = sh.gross + sh.incentive
+    val extraCostCents = if (sh.reimbursedTolls) 0L else sh.extra
+    val grabFeeCents = sh.grabFee ?: cents(cfg.grabInsurance)
+    val fuelCents = cents(fuel)
+    val wearCents = cents(wear)
+    val overheadCents = cents(overheadPerHour * sh.hours)
+    // Preserve Double display fields for callers while deriving exact integer-cent accounting fields.
+    val gross = grossCents / 100.0
+    val extra = extraCostCents / 100.0
+    val grabFee = grabFeeCents / 100.0
     val net = gross - running - extra - grabFee - overheadPerHour * sh.hours
     val netHr = if (sh.hours > 0) net / sh.hours else null
-    return ShiftMetrics(km, fuel, wear, running, gross, extra, grabFee, net, sh.hours, netHr)
+    return ShiftMetrics(
+        km = km,
+        fuel = fuel,
+        wear = wear,
+        running = running,
+        gross = gross,
+        extraCost = extra,
+        grabFee = grabFee,
+        net = net,
+        hrs = sh.hours,
+        netHr = netHr,
+        grossCents = grossCents,
+        fuelCents = fuelCents,
+        wearCents = wearCents,
+        extraCostCents = extraCostCents,
+        grabFeeCents = grabFeeCents,
+        overheadCents = overheadCents,
+    )
 }
 
 /**

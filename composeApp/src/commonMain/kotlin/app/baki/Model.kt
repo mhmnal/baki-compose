@@ -344,7 +344,22 @@ data class Statement(
     @SerialName("insurance_count") val insuranceCount: Int? = null,
     val consistent: Boolean = false,
     @SerialName("imported_at") val importedAt: String = "",
-)
+) {
+    /** Canonical integer-cent accessors over the legacy Double wire fields. */
+    val incomeCents: Long get() = cents(income)
+    val deductionsCents: Long get() = cents(deductions)
+    val weeklyCents: Long get() = cents(weekly)
+    val transportNetCents: Long get() = cents(transportNet)
+    val deliveryNetCents: Long get() = cents(deliveryNet)
+    val pickupFaresCents: Long get() = cents(pickupFares)
+    val tripFaresCents: Long get() = cents(tripFares)
+    val otherIncomeCents: Long get() = cents(otherIncome)
+    val otherPaymentsCents: Long get() = cents(otherPayments)
+    val incentivesCents: Long get() = cents(incentives)
+    val tipsCents: Long get() = cents(tips)
+    val netGsfCents: Long get() = cents(netGsf)
+    val deliveryIncentiveCents: Long get() = cents(deliveryIncentive)
+}
 
 @Serializable
 data class Store(
