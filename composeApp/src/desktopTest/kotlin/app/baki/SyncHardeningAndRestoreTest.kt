@@ -94,9 +94,11 @@ class SyncHardeningAndRestoreTest {
                 lastSeq = log.append("store", "store", "replace", BakiJson.encodeToString(Store.serializer(), snap), snap.updatedAt)!!
             }
             val ops = log.readAll()
-            assertEquals(1, ops.size, "Full-store snapshots must coalesce to a single latest record")
-            assertEquals(lastSeq, ops.single().seq)
-            assertEquals("store", ops.single().entity)
+            val entryOps = ops.filter { it.entity == "entry" }
+            val storeOps = ops.filter { it.entity == "store" && it.kind == "replace" }
+            assertEquals(3, entryOps.size, "Entry outbox operations must be preserved")
+            assertEquals(1, storeOps.size, "Repeated full-store snapshots must coalesce to a single latest record")
+            assertEquals(lastSeq, storeOps.single().seq)
             val replayed = applyOperations(Store(), ops)
             assertEquals("snap-4", replayed.entries.single().id)
         } finally {

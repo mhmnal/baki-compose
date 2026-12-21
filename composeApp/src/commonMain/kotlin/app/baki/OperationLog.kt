@@ -73,10 +73,15 @@ class OperationLog(
                     createdAt = nowMillis(),
                 )
                 val record = encodeRecord(op)
-                // Full-store snapshots supersede every earlier un-acked operation in the log,
-                // so rewrite compactly instead of letting repeated offline snapshots grow unbounded.
-                if (entity == "store" && kind == "replace") {
-                    LocalStore.writeBytes(fileName, MAGIC + record)
+                // Coalesce repeated un-acked full-store snapshots down to the latest one while
+                // preserving durable per-entry outbox operations in order.
+                if (entity == "store" && kind == "replace" && LocalStore.exists(fileName)) {
+                    val kept = readAllLocked().filterNot { it.entity == "store" && it.kind == "replace" }
+                    val rebuilt = ByteArrayOutputStream()
+                    rebuilt.write(MAGIC)
+                    kept.forEach { rebuilt.write(encodeRecord(it)) }
+                    rebuilt.write(record)
+                    LocalStore.writeBytes(fileName, rebuilt.toByteArray())
                 } else if (!LocalStore.exists(fileName)) {
                     LocalStore.writeBytes(fileName, MAGIC + record)
                 } else {
