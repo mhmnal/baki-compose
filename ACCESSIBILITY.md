@@ -1,68 +1,38 @@
 # Accessibility
 
-Updated 2026-12-02 for **0.91.0**. Two surfaces with different constraints: the desk is a custom
-canvas, the phone is Material 3. Accessibility is enforced where tests can prove it and documented
-honestly where they cannot.
+Updated 2026-12-21 for **0.157.0**. Baki runs across two surfaces sharing one Compose Multiplatform codebase: Android Material 3 Expressive + Dynamic Color on phone, and Braun Chalk & Carbon on Linux Desktop. Accessibility is enforced in automated tests wherever possible and documented honestly where real hardware checks are still needed.
 
 ## Enforced by tests
 
 | Check | Test | Threshold |
 |---|---|---|
-| Body text on every palette | `ContrastTest.bodyTextIsReadable` | WCAG AA 4.5:1 (onSurface, muted, up, down, warn) |
-| Text on the custom canvas | `ContrastTest.canvasTextMeetsTheReadableFloors` | 4.5:1 on the computed canvas tone |
-| Non-text UI boundaries | `ContrastTest.nonTextUiMeetsTheThreeToOneFloor` | 3:1 |
-| Filled controls / accent text | `ContrastTest.filledControlsStayReadable` | 4.5:1 |
-| Control size floors | `AccessibilityTest.interactiveControlFloorsMeet48dp` | 48 dp |
-| Action tab visibility rule | `FabScrollTest` | retreat on scroll-down, return on scroll-up/top |
-| No Material chrome on the desk | `DesktopConsistencyTest.noMaterialChromeInTheDesktopShell` | source assertion |
-| Tab switches are instant | `DesktopConsistencyTest.tabSwitchesAreNotCrossfaded` | source assertion |
-| Desk never writes | `ReadOnlyShellTest` | repository assertion |
-| Surface depth is native | `ShadowEngineTest` | source assertion (no library, tokens, clipping) |
+| Body text on every palette | `ContrastTest.bodyTextIsReadable` | WCAG AA 4.5:1 (`onSurface`, `muted`, `up`, `down`, `warn`) |
+| Dynamic & custom surface contrast | `ColorContrastTest` / `ContrastTest` | WCAG AA 4.5:1 text, 3:1 boundaries |
+| Control touch target floors | `AccessibilityTest.interactiveControlFloorsMeet48dp` | 48 dp minimum |
+| Design token & shape law | `DesignTokensTest` | Enforced token usage across screens |
+| Golden & 2× font scale screens | `GoldenScreensTest` | 7 screens including `2×` scale |
+| Desktop read-only contract | `ReadOnlyShellTest` | Repository write-block assertion |
+| Desktop typography scaling | `DeskWave2Test.deskFontScaleClampsAndPersistsInClientConfig` | `100%` / `115%` / `130%` clamp & persistence |
 
-Run them with `./scripts/test-safe.sh :composeApp:desktopTest`.
+Run with `./scripts/test-safe.sh :composeApp:desktopTest --offline`.
 
 ## Phone
 
-- **48 dp targets.** `Control.primary` / `Control.secondary` are asserted; the header privacy toggle is
-  a 48 dp target around a 40 dp disc; the docked action tab is 48 dp and dock items are 56 dp tall. Bill row
-  actions and Spend's repeat chips were 30–40 dp on a real device and are now 48 dp, re-measured with
-  `uiautomator dump` on 0.88.1.
-- **Ledger rows are operable without gestures.** `RowCard` exposes `Open`, `Edit`, `Delete` and any
-  trailing action as custom accessibility actions, plus one spoken description (title, amount, action).
-  Today rows and payout rows carry the same pattern. Swipe and long-press remain shortcuts, not the
-  only path.
-- **Dock semantics.** Each destination is `Role.Tab` with its selected state; labels stay one line.
-- **Action tab.** Labelled "Open quick actions" / "Close quick actions"; docked as the dock's sixth
-  slot, never over a record. Press squish has no semantics cost; the scrim is labelled
-  "Dismiss quick actions".
-- **Live seal.** The breathing/stamp animation is decorative; it carries no semantics and is
-  disabled entirely by reduced motion.
-- **Charts.** Month in Ink has a spoken summary plus a "Select next day" action; the hour heatmap
-  describes every block; the route map exposes a summary.
-- **Large type.** Previews render a 1.6× frame set to `build/preview/<mode>/phone-xl/`. Receipt
-  headers (week, spend day) stack the total under the title at ≥1.3× rather than competing for one
-  line.
+- **48 dp interactive targets:** Primary/secondary controls, header actions, widget actions (`BakiLiveWidget`), and bottom dock items meet 48 dp touch floors.
+- **Gesture-free ledger actions:** `RowCard` and Today/payout rows expose custom accessibility actions (`Open`, `Edit`, `Delete`) and spoken summaries so TalkBack users never depend on swipe gestures alone.
+- **Dynamic Color & High Contrast:** Android 12–17 Dynamic Color uses luminous tinted surfaces while `Braun Chalk & Carbon` stays strictly neutral in both standard and High Contrast modes.
+- **Reduce Motion:** Disables expressive overshoots, slides, and live-shift pulse animations across both phone and desktop.
+- **Large font previews:** `PhoneShot` renders `phone-xl` (1.6×) preview frames alongside standard dark/light/high-contrast sets.
 
 ## Desktop
 
-- Focus is drawn on custom buttons; tab navigation works without the mouse.
-- Contrast is computed per palette and tested; `ContrastTest` is the gate for any palette change.
-- Charts expose a spoken summary through `semantics` (running net, week bars, trajectory).
-- Scrollbars were removed by request; the wheel/trackpad is the only scroll affordance.
+- **Accessible text scaling (`0.156.0`):** `Settings → Appearance → Text size` lets Desktop users scale typography cleanly (`100%`, `115%`, `130%`) via `LocalDensity` font-scale override, persisted in `ClientConfig.deskFontScale`.
+- **Keyboard-first navigation:** Full keyboard support including `Ctrl+K` command palette, `Ctrl+1–7` section jumps, `Ctrl+F` / `/` ledger search, `Ctrl+B` rail collapse, `Alt+←/→` period stepping, `F5`/`Ctrl+R` sync, and `?` shortcuts sheet (safely suppressed while text fields hold focus).
+- **Reduce Motion & High Contrast:** Both toggles are live in `DeskSettings` and applied globally.
+- **Spoken chart summaries:** Canvas charts expose semantic summaries (`running net`, `week bars`, `net-by-hour`).
 
-## Still open (needs a real device or a decision)
+## Still open (hardware verification)
 
-- **TalkBack pass.** The semantics above are source-level; focus order, sheet announcements and the
-  swipe-to-dismiss interaction have not been walked on a phone since the 0.8x redesign.
-- **Dynamic colour** was removed in 0.86.0 (fixed palette only); no wallpaper-derived contrast to
-  clamp.
-- **Desk font scaling and reduced motion.** Desktop still uses fixed type sizes and the standard
-  motion scheme.
-- **Per-point chart values on the desk.** The canvas exposes one summary, not a point-by-point read.
-
-## Known exceptions
-
-- Decorative separators may be below 3:1 because they carry no information.
-- Muted text at small sizes on the desk is tested at 4.5:1; placeholders use the same tone.
-- The 1.6× preview set covers the five phone tabs at their initial scroll; it cannot prove focus
-  order or gesture behaviour.
+- **Full TalkBack walkthrough on Android 17** (Pixel 8a & Nothing Phone 3a) for sheet focus order, frost backdrop announcements, and widget screen-reader descriptions.
+- **360 dp + 1.6× wrapping audit** on `ShiftDebriefSheet`, `RouteMap`, and `RouteCards` (scheduled in Wave 4).
+- **Per-point keyboard/screen-reader readout** on Desktop canvas charts (currently summary-level).

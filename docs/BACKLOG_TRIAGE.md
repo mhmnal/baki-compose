@@ -1,43 +1,48 @@
-# Backlog & QA Checklist — 2026-12-20
+# Backlog & QA Checklist — 2026-12-21
 
-Current release baseline: **0.144.0** (`6b41b1e`, 330 tests green; Desktop installed, R8 APK published on `/dl`).
-In flight on `feat/0.145-reliability-widgets-envelope-spec`: deferred reliability/desktop/sync sweep, remaining 4 widget XML scale/font hardenings, and Envelope + Reserve consolidation spec.
+Current release baseline: **0.156.0** (`17e80a8`, 382 tests green — 356 app + 26 server; Desktop `0.156.0` installed, R8 APK published on `/dl`).
 
 ## Fast dev commands
 
-- Targeted unit test: `./scripts/fastcheck.sh app.baki.CompareTest`
-- Filtered dark/light/HC preview: `./scripts/preview.sh dark,light,dark-hc settings,plan`
-- Clear corrupt Kotlin test IC cache if `source-to-classes.tab` fails: `./scripts/preview.sh --clean-ic ...`
-- Server unit tests: `node --test server/server.test.mjs`
+- Targeted unit test: `./scripts/fastcheck.sh app.baki.SyncHardeningAndRestoreTest`
+- Filtered dark/light/HC preview: `./scripts/preview.sh dark,light overview,audit,settings`
+- Clear corrupt Kotlin test IC cache if `source-to-classes.tab` fails: `rm -rf composeApp/build/kotlin/compileTestKotlinDesktop`
+- Server unit tests (26 tests): `node --test server/server.test.mjs`
 - Optional side-by-side debug phone install (Neon): `./scripts/install-debug-device.sh <serial>`
 
-## Deferred / Next work
+## Completed in 0.149–0.156
 
-### 1. Envelope + Reserve consolidation (spec ready)
-Design, migration shape, and test matrix are written in [docs/ENVELOPE_RESERVE_DESIGN.md](ENVELOPE_RESERVE_DESIGN.md). Next step after review: implement Phase 1 migration tests first, then dual-read `ReservedFund` without bumping SQLite schema v4.
+- Unified `ReservedFund` (`auto_km`, `sinking`, `monthly_cap`) + Safe-to-Spend deduction toggle (`0.149.0`).
+- Android 17 QS AOSP `BackgroundBlurDrawable` frost, Compose GPU sheet blur, Dynamic Color adaptive icon & splash (`0.150–0.153`).
+- Speed & Lightness overhaul: dropped `kyant:backdrop`, `AnalyticsCache`, `RouteOverlayCache`, `RepoPreloader`, 90ms tabs (`0.154.0`).
+- Sync & Server hardening: `explicitNulls` wire contract, field-level `Settings.fieldUpdated` merge, `OperationLog` snapshot coalescing, HTTPS→HTTP downgrade guard, timestamped `TOMB_MAX`, route-bundled encrypted backups, 26 server tests, clean-install SQLite restore drill (`0.155.0`).
+- Desktop companion upgrade: `Ctrl+K` command palette, global search, persisted workspace & window placement, truthful sync status, `ReservedFund` + `DriverAnalytics`/`CoPilot` overview cards, `DeskAudit` `All`/`Closed`/`Open` week filter, and accessible `100%`/`115%`/`130%` text scaling (`0.156.0`).
 
-### 2. Sync wire format (`explicitNulls = true`)
-Clearing nullable fields (`Settings` fields, `Entry.odo`) across sync needs an explicit-nulls wire contract that stays backward-compatible with older deployed clients.
+## Active / Next Work
 
-### 3. Remaining low-priority sweep items
-- `DeskScreens`: `DeskAudit` closed-only weeks filter.
-- `ServerDiscovery`: HTTPS→HTTP downgrade guard when auto-rediscovering over an already-HTTPS manual URL.
-- Phone polish: `ShiftDebriefSheet` / `RouteMap` / `RouteCards` row wrapping at 360dp + 1.6× scale.
-- Repo/Server: `OperationLog` snapshot coalescing, `server.mjs` encrypted backup route blobs & `TOMB_MAX` timestamping.
+### 1. Wave 3 (`0.157.0`) — Architecture & Pure-Cents Cleanup (in progress)
+- Split monolithic UI files (`DeskScreens.kt`, `SummaryScreen.kt`, `App.kt`, `MoreScreen.kt`) into focused single-responsibility modules.
+- Add exact integer-cent accounting fields on `ShiftMetrics` and `Statement` (`PureCentsPrecisionTest`).
+- Refresh `BUGS.md`, `ACCESSIBILITY.md`, and `docs/BACKLOG_TRIAGE.md`.
 
-### 4. JSON runtime-engine removal (deferred)
-Keep JSON engine until clean-install encrypted restore + real-snapshot JSON → SQLite migration + rollback are proven.
+### 2. Wave 4 (`0.158.0`) — Verification, Perf Benchmarks & Android Polish
+- Un-gate fixture-dependent Android instrumented tests (`BakiSmokeTest`, `EncryptedDatabaseAndroidTest`) so all Android tests run self-contained.
+- Add real-hardware cold-start & frame-jank benchmark script (`scripts/perf-device.sh`) and tighter `PerformanceTest` assertions.
+- Fix `360dp` + `1.6×` wrapping in `ShiftDebriefSheet`, `RouteMap`, and `RouteCards`.
+- Run blind dual-agent 100-point re-audit vs `0.154.0` baseline (`73.5 / 100`).
 
-### 5. Watchlist
-- Post-launch frame burst and Liquid Glass nav cost on lower-end hardware.
+### 3. Deferred / Watchlist
+- Retire legacy JSON runtime storage engine once real-device clean-install encrypted restore is also confirmed on hardware.
+- Automate off-laptop Google Drive mirror (`BAKI_BACKUP_MIRROR_DIR` or scheduled upload).
+- Close historical 7-week Grab statement reconciliation gaps when ready.
 
 ## Post-`ship` Hardware Smoke Checklist
 
-Previews prove layout and palette; tap through these on real hardware after a release:
+Previews prove layout and palette; verify these on real hardware after installing from `/dl`:
 
-- [ ] **Nothing 3a (API 37) Live Shift notification:** start a shift, verify Live Update chip + `+ Fare` tap opens payout sheet, `Pause`/`Resume` and `+ Expense` work.
-- [ ] **Android widgets (dark & light):** check `BakiQuickWidget` contrast and `BakiLiveWidget` expanded sizing without bottom clipping.
+- [ ] **Nothing Phone (3a) (API 37) Live Shift notification:** start a shift, verify Live Update chip + `+ Fare` opens payout sheet, `Pause`/`Resume` and `+ Expense` work.
+- [ ] **Android widgets (dark & light):** check `BakiLiveWidget` expanded sizing, 1-tap Start Shift / Grab Cover, and `BakiPebbleWidget` proportions.
 - [ ] **Quick Settings tile (`BakiTile`):** tap while locked (prompts unlock) and unlocked.
-- [ ] **GPS (`DistanceTracker`):** short drive verifies distance accumulation and route trace save.
-- [ ] **Pixel 8a:** verify automatic Atmosphere wallpaper extraction + Dynamic Color parity.
-- [ ] **Desktop:** toggle High Contrast (no Pine green clash), confirm `Pair phone` + API token `Copy`/`Show`, type `/` and `?` inside Ledger search & Settings fields without triggering shortcuts, test CSV/GPX export toast.
+- [ ] **GPS (`DistanceTracker`):** short drive verifies distance accumulation and HD route trace save.
+- [ ] **Pixel 8a:** verify AOSP `BackgroundBlurDrawable` frost, GPU sheet blur, Dynamic Color icon/splash, and Tailscale 5G sync (`http://100.76.195.59:8787`).
+- [ ] **Desktop (`0.156.0+`):** verify `Ctrl+K` palette, `DeskOverview` Reserved Funds & Driver Intelligence cards, `DeskAudit` `All`/`Closed`/`Open` filter, and `Settings → Text size` (`100%`/`115%`/`130%`).
