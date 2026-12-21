@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.157.0 (2026-12-21)
+
+| | |
+|---|---|
+| Version | **0.157.0** |
+| versionCode | **383** |
+| APK | `dist/baki-compose-0.157.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `6e9a2cfa5b281ceb1234092b00e179636fce797ecdb46d77ae3bdace69f7c54b` |
+| Tests | **384 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.157.0 installed** |
+| Handoff | `feat/0.157-architecture-pure-cents-docs` |
+
+### Changed
+
+- feat(money): add exact integer-cent accounting fields on ShiftMetrics and Statement
+- refactor(ui): split DeskScreens, SummaryScreen, and App monoliths into focused modules
+- docs: refresh BUGS.md, ACCESSIBILITY.md, and BACKLOG_TRIAGE.md for 0.157
+
 ## Release — 0.156.0 (2026-12-21)
 
 | | |
