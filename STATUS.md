@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.154.0 (2026-12-21)
+
+| | |
+|---|---|
+| Version | **0.154.0** |
+| versionCode | **380** |
+| APK | `dist/baki-compose-0.154.0.apk` · R8 · **8608004 bytes** |
+| SHA-256 | `ab20d7092e16b85317b0a72a5574a73090fdb43ce6eaaf46283617f4c639d08a` |
+| Tests | **347 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.154.0 installed** |
+| Handoff | `feat/0.154-speed-lightness-overhaul` |
+
+### Changed
+
+- perf(ui): drop kyant backdrop capture, memoize variable fonts, fix scroll hero, add Compose stability config
+- perf(startup): add AnalyticsCache, instant 90ms tabs, RepoPreloader cold-start warmup, and deferred housekeeping
+
 ## Release — 0.153.0 (2026-12-21)
 
 | | |
