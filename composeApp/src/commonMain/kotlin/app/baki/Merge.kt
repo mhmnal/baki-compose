@@ -102,48 +102,97 @@ fun mergeStores(
             val remoteIsNewer = b.updatedAt.isNotEmpty() && b.updatedAt >= a.updatedAt
             val newer = if (pickRemote) b.settings else a.settings
             val older = if (pickRemote) a.settings else b.settings
+            val aFieldTs = a.settings.fieldUpdated
+            val bFieldTs = b.settings.fieldUpdated
+            val mergedFieldUpdated = LinkedHashMap<String, String>(aFieldTs)
+            for ((k, ts) in bFieldTs) {
+                val cur = mergedFieldUpdated[k]
+                if (cur == null || ts >= cur) mergedFieldUpdated[k] = ts
+            }
+            fun <T> pickField(key: String, localVal: T, remoteVal: T, legacyFallback: () -> T): T {
+                val tsA = aFieldTs[key].orEmpty()
+                val tsB = bFieldTs[key].orEmpty()
+                return when {
+                    tsA.isNotEmpty() && tsB.isNotEmpty() -> if (tsB >= tsA) remoteVal else localVal
+                    tsB.isNotEmpty() -> if (aFieldTs.isNotEmpty() || a.updatedAt.isEmpty() || tsB >= a.updatedAt) remoteVal else localVal
+                    tsA.isNotEmpty() -> if (bFieldTs.isNotEmpty() || b.updatedAt.isEmpty() || tsA >= b.updatedAt) localVal else remoteVal
+                    else -> legacyFallback()
+                }
+            }
             Settings(
-                name = newer.name.ifEmpty { older.name },
+                name = pickField("name", a.settings.name, b.settings.name) { newer.name.ifEmpty { older.name } },
                 cats = Cats(catsIn.values.toList(), catsOut.values.toList()),
-                profit = newer.profit,
-                gpsCorrection = newer.gpsCorrection,
-                budgets = if (remoteIsNewer) b.settings.budgets else a.settings.budgets.ifEmpty { b.settings.budgets },
-                dailyFoodCapCents = newer.dailyFoodCapCents,
-                nextServiceKm = newer.nextServiceKm,
-                nextServiceOn = newer.nextServiceOn,
+                profit = pickField("profit", a.settings.profit, b.settings.profit) { newer.profit },
+                gpsCorrection = pickField("gpsCorrection", a.settings.gpsCorrection, b.settings.gpsCorrection) { newer.gpsCorrection },
+                budgets = pickField("budgets", a.settings.budgets, b.settings.budgets) {
+                    if (remoteIsNewer) b.settings.budgets else a.settings.budgets.ifEmpty { b.settings.budgets }
+                },
+                dailyFoodCapCents = pickField("dailyFoodCapCents", a.settings.dailyFoodCapCents, b.settings.dailyFoodCapCents) {
+                    newer.dailyFoodCapCents
+                },
+                nextServiceKm = pickField("nextServiceKm", a.settings.nextServiceKm, b.settings.nextServiceKm) {
+                    newer.nextServiceKm
+                },
+                nextServiceOn = pickField("nextServiceOn", a.settings.nextServiceOn, b.settings.nextServiceOn) {
+                    newer.nextServiceOn
+                },
                 // Newer timestamped stores win cleanly (allowing settings to be disabled/cleared);
                 // legacy servers without updatedAt preserve local Phase 3 fields.
-                envelopeCarry = if (remoteIsNewer) b.settings.envelopeCarry else (b.settings.envelopeCarry || a.settings.envelopeCarry),
-                reserveTargets = if (remoteIsNewer) b.settings.reserveTargets else (b.settings.reserveTargets + a.settings.reserveTargets),
-                serviceOdoBase = if (remoteIsNewer) b.settings.serviceOdoBase else (a.settings.serviceOdoBase ?: b.settings.serviceOdoBase),
-                serviceOdoBaseOn = if (remoteIsNewer) b.settings.serviceOdoBaseOn else (a.settings.serviceOdoBaseOn ?: b.settings.serviceOdoBaseOn),
-                setAsidePercent = if (remoteIsNewer) b.settings.setAsidePercent else if (a.settings.setAsidePercent > 0) a.settings.setAsidePercent else b.settings.setAsidePercent,
-                goals = if (remoteIsNewer) b.settings.goals.ifEmpty { a.settings.goals } else a.settings.goals.ifEmpty { b.settings.goals },
-                reserveBaseOn = if (remoteIsNewer) (b.settings.reserveBaseOn ?: a.settings.reserveBaseOn) else (a.settings.reserveBaseOn ?: b.settings.reserveBaseOn),
-                cashOffsetCents = if (remoteIsNewer) {
-                    if (b.settings.cashAnchoredOn != null) b.settings.cashOffsetCents else a.settings.cashOffsetCents
-                } else {
-                    if (a.settings.cashAnchoredOn != null) a.settings.cashOffsetCents else b.settings.cashOffsetCents
+                envelopeCarry = pickField("envelopeCarry", a.settings.envelopeCarry, b.settings.envelopeCarry) {
+                    if (remoteIsNewer) b.settings.envelopeCarry else (b.settings.envelopeCarry || a.settings.envelopeCarry)
                 },
-                cashAnchoredOn = if (remoteIsNewer) {
-                    b.settings.cashAnchoredOn ?: a.settings.cashAnchoredOn
-                } else {
-                    a.settings.cashAnchoredOn ?: b.settings.cashAnchoredOn
+                reserveTargets = pickField("reserveTargets", a.settings.reserveTargets, b.settings.reserveTargets) {
+                    if (remoteIsNewer) b.settings.reserveTargets else (b.settings.reserveTargets + a.settings.reserveTargets)
                 },
-                coverAnchorMs = if (remoteIsNewer) {
-                    b.settings.coverAnchorMs ?: a.settings.coverAnchorMs
-                } else {
-                    a.settings.coverAnchorMs ?: b.settings.coverAnchorMs
+                serviceOdoBase = pickField("serviceOdoBase", a.settings.serviceOdoBase, b.settings.serviceOdoBase) {
+                    if (remoteIsNewer) b.settings.serviceOdoBase else (a.settings.serviceOdoBase ?: b.settings.serviceOdoBase)
                 },
-                dailyNetTargetCents = if (remoteIsNewer) {
-                    b.settings.dailyNetTargetCents ?: a.settings.dailyNetTargetCents
-                } else {
-                    a.settings.dailyNetTargetCents ?: b.settings.dailyNetTargetCents
+                serviceOdoBaseOn = pickField("serviceOdoBaseOn", a.settings.serviceOdoBaseOn, b.settings.serviceOdoBaseOn) {
+                    if (remoteIsNewer) b.settings.serviceOdoBaseOn else (a.settings.serviceOdoBaseOn ?: b.settings.serviceOdoBaseOn)
                 },
-                vehicleTrackers = if (remoteIsNewer) {
-                    b.settings.vehicleTrackers.ifEmpty { a.settings.vehicleTrackers }
-                } else {
-                    a.settings.vehicleTrackers.ifEmpty { b.settings.vehicleTrackers }
+                setAsidePercent = pickField("setAsidePercent", a.settings.setAsidePercent, b.settings.setAsidePercent) {
+                    if (remoteIsNewer) b.settings.setAsidePercent else if (a.settings.setAsidePercent > 0) a.settings.setAsidePercent else b.settings.setAsidePercent
+                },
+                goals = pickField("goals", a.settings.goals, b.settings.goals) {
+                    if (remoteIsNewer) b.settings.goals.ifEmpty { a.settings.goals } else a.settings.goals.ifEmpty { b.settings.goals }
+                },
+                reserveBaseOn = pickField("reserveBaseOn", a.settings.reserveBaseOn, b.settings.reserveBaseOn) {
+                    if (remoteIsNewer) (b.settings.reserveBaseOn ?: a.settings.reserveBaseOn) else (a.settings.reserveBaseOn ?: b.settings.reserveBaseOn)
+                },
+                cashOffsetCents = pickField("cashOffsetCents", a.settings.cashOffsetCents, b.settings.cashOffsetCents) {
+                    if (remoteIsNewer) {
+                        if (b.settings.cashAnchoredOn != null) b.settings.cashOffsetCents else a.settings.cashOffsetCents
+                    } else {
+                        if (a.settings.cashAnchoredOn != null) a.settings.cashOffsetCents else b.settings.cashOffsetCents
+                    }
+                },
+                cashAnchoredOn = pickField("cashAnchoredOn", a.settings.cashAnchoredOn, b.settings.cashAnchoredOn) {
+                    if (remoteIsNewer) {
+                        b.settings.cashAnchoredOn ?: a.settings.cashAnchoredOn
+                    } else {
+                        a.settings.cashAnchoredOn ?: b.settings.cashAnchoredOn
+                    }
+                },
+                coverAnchorMs = pickField("coverAnchorMs", a.settings.coverAnchorMs, b.settings.coverAnchorMs) {
+                    if (remoteIsNewer) {
+                        b.settings.coverAnchorMs ?: a.settings.coverAnchorMs
+                    } else {
+                        a.settings.coverAnchorMs ?: b.settings.coverAnchorMs
+                    }
+                },
+                dailyNetTargetCents = pickField("dailyNetTargetCents", a.settings.dailyNetTargetCents, b.settings.dailyNetTargetCents) {
+                    if (remoteIsNewer) {
+                        b.settings.dailyNetTargetCents ?: a.settings.dailyNetTargetCents
+                    } else {
+                        a.settings.dailyNetTargetCents ?: b.settings.dailyNetTargetCents
+                    }
+                },
+                vehicleTrackers = pickField("vehicleTrackers", a.settings.vehicleTrackers, b.settings.vehicleTrackers) {
+                    if (remoteIsNewer) {
+                        b.settings.vehicleTrackers.ifEmpty { a.settings.vehicleTrackers }
+                    } else {
+                        a.settings.vehicleTrackers.ifEmpty { b.settings.vehicleTrackers }
+                    }
                 },
                 reservedFunds = run {
                     val merged = LinkedHashMap<String, ReservedFund>()
@@ -154,11 +203,18 @@ fun mergeStores(
                     }
                     merged.values.toList()
                 },
-                deductReservesFromSafeToSpend = if (remoteIsNewer) {
-                    b.settings.deductReservesFromSafeToSpend
-                } else {
-                    a.settings.deductReservesFromSafeToSpend
+                deductReservesFromSafeToSpend = pickField(
+                    "deductReservesFromSafeToSpend",
+                    a.settings.deductReservesFromSafeToSpend,
+                    b.settings.deductReservesFromSafeToSpend,
+                ) {
+                    if (remoteIsNewer) {
+                        b.settings.deductReservesFromSafeToSpend
+                    } else {
+                        a.settings.deductReservesFromSafeToSpend
+                    }
                 },
+                fieldUpdated = mergedFieldUpdated,
             )
         },
         // bills merge by id (newest wins); a payment is unique per bill+period

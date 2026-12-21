@@ -73,7 +73,11 @@ class OperationLog(
                     createdAt = nowMillis(),
                 )
                 val record = encodeRecord(op)
-                if (!LocalStore.exists(fileName)) {
+                // Full-store snapshots supersede every earlier un-acked operation in the log,
+                // so rewrite compactly instead of letting repeated offline snapshots grow unbounded.
+                if (entity == "store" && kind == "replace") {
+                    LocalStore.writeBytes(fileName, MAGIC + record)
+                } else if (!LocalStore.exists(fileName)) {
                     LocalStore.writeBytes(fileName, MAGIC + record)
                 } else {
                     LocalStore.appendBytes(fileName, record)

@@ -243,7 +243,40 @@ data class Settings(
     val reservedFunds: List<ReservedFund> = emptyList(),
     /** Opt-in: subtract positive reserved fund balances from Plan's Safe to Spend hero. */
     val deductReservesFromSafeToSpend: Boolean = false,
+    /** Per-field ISO timestamps so concurrent offline settings edits merge cleanly instead of whole-object LWW. */
+    val fieldUpdated: Map<String, String> = emptyMap(),
 )
+
+/** Stamp [fieldUpdated] for every [Settings] field that differs between [prev] and [next]. */
+fun stampChangedSettingsFields(prev: Settings, next: Settings, at: String = nowIso()): Settings {
+    if (prev == next) return next
+    val stamps = LinkedHashMap<String, String>(prev.fieldUpdated)
+    stamps.putAll(next.fieldUpdated)
+    fun check(key: String, a: Any?, b: Any?) {
+        if (a != b) stamps[key] = at
+    }
+    check("name", prev.name, next.name)
+    check("profit", prev.profit, next.profit)
+    check("gpsCorrection", prev.gpsCorrection, next.gpsCorrection)
+    check("budgets", prev.budgets, next.budgets)
+    check("dailyFoodCapCents", prev.dailyFoodCapCents, next.dailyFoodCapCents)
+    check("nextServiceKm", prev.nextServiceKm, next.nextServiceKm)
+    check("nextServiceOn", prev.nextServiceOn, next.nextServiceOn)
+    check("envelopeCarry", prev.envelopeCarry, next.envelopeCarry)
+    check("reserveTargets", prev.reserveTargets, next.reserveTargets)
+    check("serviceOdoBase", prev.serviceOdoBase, next.serviceOdoBase)
+    check("serviceOdoBaseOn", prev.serviceOdoBaseOn, next.serviceOdoBaseOn)
+    check("setAsidePercent", prev.setAsidePercent, next.setAsidePercent)
+    check("goals", prev.goals, next.goals)
+    check("reserveBaseOn", prev.reserveBaseOn, next.reserveBaseOn)
+    check("cashOffsetCents", prev.cashOffsetCents, next.cashOffsetCents)
+    check("cashAnchoredOn", prev.cashAnchoredOn, next.cashAnchoredOn)
+    check("coverAnchorMs", prev.coverAnchorMs, next.coverAnchorMs)
+    check("dailyNetTargetCents", prev.dailyNetTargetCents, next.dailyNetTargetCents)
+    check("vehicleTrackers", prev.vehicleTrackers, next.vehicleTrackers)
+    check("deductReservesFromSafeToSpend", prev.deductReservesFromSafeToSpend, next.deductReservesFromSafeToSpend)
+    return if (stamps == next.fieldUpdated) next else next.copy(fieldUpdated = stamps)
+}
 
 /** Unified set-aside fund stored inside Settings (zero SQLite schema version bump). */
 @Serializable
@@ -347,4 +380,15 @@ val BakiJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
     explicitNulls = false
+}
+
+/**
+ * Sync wire JSON encoder that emits explicit `null` for cleared nullable fields
+ * (e.g. `Entry.odo`, `Settings.dailyFoodCapCents`, `Settings.coverAnchorMs`) while
+ * staying 100% decode-compatible with older clients that omit absent fields.
+ */
+val BakiSyncJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = true
 }

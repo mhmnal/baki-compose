@@ -57,6 +57,7 @@ class BakiRepo(
 
     var store by mutableStateOf(storage.loadWithOperations(operationLog))
         private set
+    private var lastObservedSettings: Settings = store.settings
     var live by mutableStateOf(loadLive())
         private set
     var status by mutableStateOf("local")
@@ -111,7 +112,23 @@ class BakiRepo(
         markDirty: Boolean = true,
         recordOutbox: Boolean = markDirty,
     ) = withContext(Dispatchers.Default) {
-        storage.save(store, markDirty = markDirty, recordOutbox = recordOutbox)
+        val toSave = if (markDirty && store.settings != lastObservedSettings) {
+            val stampedSettings = stampChangedSettingsFields(
+                lastObservedSettings,
+                store.settings,
+                store.updatedAt.ifBlank { nowIso() },
+            )
+            lastObservedSettings = stampedSettings
+            if (stampedSettings != store.settings) {
+                val updated = store.copy(settings = stampedSettings)
+                if (this@BakiRepo.store === store) this@BakiRepo.store = updated
+                updated
+            } else store
+        } else {
+            lastObservedSettings = store.settings
+            store
+        }
+        storage.save(toSave, markDirty = markDirty, recordOutbox = recordOutbox)
     }
 
     private fun persistConfig(snapshot: ClientConfig = config) {
@@ -320,6 +337,10 @@ class BakiRepo(
 
         val found = runCatching { discoverServer() }.getOrNull() ?: return false to null
         if (found.url.trimEnd('/') == config.serverUrl.trimEnd('/')) return false to null
+        // Never silently downgrade an explicit HTTPS server URL to plain HTTP via LAN discovery.
+        val configuredHttps = config.serverUrl.trim().startsWith("https://", ignoreCase = true)
+        val discoveredHttp = found.url.trim().startsWith("http://", ignoreCase = true)
+        if (configuredHttps && discoveredHttp) return false to null
 
         val candidate = TrackerClient(found.url, config.serverToken)
         return try {

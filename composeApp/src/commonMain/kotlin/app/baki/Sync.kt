@@ -248,7 +248,7 @@ class TrackerClient(
         val res = http.post("$baseUrl/api/data") {
             auth()
             contentType(ContentType.Application.Json)
-            setBody(BakiJson.encodeToString(PushBody.serializer(), PushBody(store, deletedIds, undeleteIds)))
+            setBody(BakiSyncJson.encodeToString(PushBody.serializer(), PushBody(store, deletedIds, undeleteIds)))
         }
         checkStatus(res.status, "Sync upload")
         val env = BakiJson.decodeFromString<DataEnvelope>(res.bodyAsText())
