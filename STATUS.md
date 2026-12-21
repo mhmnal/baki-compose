@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.156.0 (2026-12-21)
+
+| | |
+|---|---|
+| Version | **0.156.0** |
+| versionCode | **382** |
+| APK | `dist/baki-compose-0.156.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `b2ec17708b69c2ee5b467269f9b00d3c13f33c461d0fef107ef9823d00ceb330` |
+| Tests | **382 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.156.0 installed** |
+| Handoff | `feat/0.156-desktop-companion-upgrade` |
+
+### Changed
+
+- feat(desktop): persist workspace, Ctrl+K palette, truthful sync status
+- feat(desktop): add ReservedFund & Driver Intelligence overview, DeskAudit week filter, and accessible text scaling
+
 ## Release — 0.155.0 (2026-12-21)
 
 | | |
