@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
         AppCtx.ctx = applicationContext
         lastPaletteFingerprint = paletteFingerprint()
         LocalStore.attach(filesDir)
+        // Start opening the encrypted ledger immediately on Dispatchers.Default in parallel with
+        // Compose view inflation to shave cold-start latency off frame 1.
+        RepoPreloader.warmUp()
         // Sync hardware live-wallpaper frost before frame 0: if Atmosphere is off, High Contrast is on,
         // or Battery Saver/Accessibility disabled cross-window blur, swap immediately to an opaque
         // background so raw unblurred wallpaper can never flash or leak through.
@@ -115,7 +118,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         seedVerifyStatements()
-        installShortcuts()
+        // Defer ShortcutManager IPC off the cold-start critical path so frame 1 stays unblocked.
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed) runCatching { installShortcuts() }
+        }, 1500L)
         if (savedInstanceState == null) {
             drainIntent(intent)
             setIntent(Intent(Intent.ACTION_MAIN))

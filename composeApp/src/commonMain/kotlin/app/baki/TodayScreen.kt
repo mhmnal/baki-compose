@@ -123,10 +123,10 @@ fun TodayScreen(
     onEndShift: () -> Unit = {},
     openCoverDialogNonce: Int = 0,
     onOpenPlan: (() -> Unit)? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     bottomInset: androidx.compose.ui.unit.Dp = 190.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val listState = rememberLazyListState()
     val store = repo.store
     // memoised: a sync tick or the 1s live tick must not re-scan the whole store
     val t = remember(store, day) { dayTotals(store, day) }

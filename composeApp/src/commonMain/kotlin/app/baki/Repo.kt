@@ -180,10 +180,9 @@ class BakiRepo(
     fun start() {
         ensureTollCategory()
         ensureReservedFundsMigrated()
-        // enforce retention and drop paths whose shift no longer exists, even if no shift is ended.
-        // The id of a shift in progress is NOT in store.shifts yet: sweeping without it deletes the
-        // path being recorded right now, which is what made a drive appear to restart after a stop.
+        // Defer route-store pruning past startup frames so post-launch frame bursts settle cleanly to 0.
         scope.launch {
+            delay(3_000)
             runCatching {
                 RouteStore.prune()
                 RouteStore.pruneOrphans(routeKeysInUse())
@@ -191,12 +190,12 @@ class BakiRepo(
         }
         live?.let { PlatformEffects.liveChanged(it.start, liveTotalCents(it)) }
         // the location tracker, widget, and quick tile write live.json outside this process;
-        // always sync all fields (start, km, pauses, payouts) into memory so breaks are never lost.
+        // poll every 4s while a shift is live and back off to 12s while idle to avoid unnecessary wakeups.
         scope.launch {
             while (true) {
+                delay(if (live != null) 4_000 else 12_000)
                 val disk = loadLive()
                 if (disk != live) live = disk
-                delay(4_000)
             }
         }
         // Clean up any legacy provisional fee-live-* entries from older versions by tombstoning them.

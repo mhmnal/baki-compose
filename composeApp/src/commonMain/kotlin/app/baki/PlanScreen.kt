@@ -56,11 +56,11 @@ fun PlanScreen(
     onOpenUnpaidShifts: (() -> Unit)? = null,
     onManageBills: () -> Unit = {},
     onEditCaps: (() -> Unit)? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     bottomInset: Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
     val allTimeCash = remember(store) { cashTruth(store, null) }
     val fundAccounts = remember(store, month) { reservesAndCaps(store, month) }
     val bills = remember(store, month) { Bills.due(store, month).sortedBy { it.dueDay ?: 99 } }
@@ -133,11 +133,12 @@ fun PlanScreen(
         verticalArrangement = Arrangement.spacedBy(Space.s),
         contentPadding = PaddingValues(top = Space.xs, bottom = bottomInset),
     ) {
-        item {
+        item(key = "plan-summary-strip", contentType = "strip") {
             Column(Modifier.fillMaxWidth()) {
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = scheme.surfaceContainerLow,
+                    border = bakiGlassBorder(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val cashLabel = if (repo.readOnly) "CASH" else "CASH ✎"
@@ -284,7 +285,7 @@ fun PlanScreen(
             }
         }
 
-        item {
+        item(key = "plan-obligations", contentType = "plate") {
             ObligationsTimelineCard(
                 store = store,
                 todayIso = todayIso(),
@@ -311,7 +312,7 @@ fun PlanScreen(
             )
         }
 
-        item {
+        item(key = "plan-goals", contentType = "plate") {
             InstrumentPlate(
                 title = "Savings goals",
                 trailing = if (goals.isEmpty()) "none set" else "${goals.size} active",
@@ -430,7 +431,7 @@ fun PlanScreen(
             }
         }
 
-        item {
+        item(key = "plan-reserved", contentType = "plate") {
             InstrumentPlate(
                 "Reserved",
                 if (reservedSavingsCents > 0L) "RM ${rm(reservedSavingsCents)}" else "${fundAccounts.size} funds",

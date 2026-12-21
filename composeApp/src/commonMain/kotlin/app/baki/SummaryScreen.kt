@@ -113,17 +113,23 @@ fun SummaryScreen(
     onOpenDay: ((String) -> Unit)? = null,
     onOpenCategory: ((String) -> Unit)? = null,
     onOpenVehicle: () -> Unit = {},
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     bottomInset: Dp = 188.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val listState = rememberLazyListState()
     val t = remember(store, month) { monthTotals(store, month) }
     val days = remember(store, month) { monthDays(store, month) }
     val cats = remember(store, month) { expensesByCategory(store, month) }
     val cost = remember(store, month) { monthCost(store, month) }
-    val economy = remember(store) { measuredEconomy(store) }
-    val svc = remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
-    val prevMonth = addDays("$month-01", -1).take(7)
+    val today = remember { todayIso() }
+    val heavy = if (PhonePreview.active) {
+        remember(store, today) { AnalyticsCache.computeStats(store, today) }
+    } else {
+        rememberAsyncStatsBundle(store, today)
+    }
+    val economy = heavy?.economy
+    val svc = heavy?.service ?: remember(store) { serviceInfo(store, store.settings.serviceOdoBase, store.settings.serviceOdoBaseOn) }
+    val prevMonth = remember(month) { addDays("$month-01", -1).take(7) }
     val prevNet = remember(store, prevMonth) { monthTotals(store, prevMonth).net }
     val delta = t.net - prevNet
     val dayLabel = if (days.size == 1) "1 active day" else "${days.size} active days"
@@ -261,20 +267,20 @@ fun SummaryScreen(
                 }
             }
         }
-        if (cats.isNotEmpty()) item {
+        if (cats.isNotEmpty()) item(key = "stats-cats", contentType = "plate") {
             InstrumentPlate("Where it went", "RM ${rm(t.expense)}") {
                 WhereItWent(cats = cats, total = t.expense, store = store, onOpenCategory = onOpenCategory)
             }
         }
-        item {
+        item(key = "stats-calendar", contentType = "plate") {
             InstrumentPlate("Calendar", monthLabel(month)) {
                 CalendarHeat(store, month, compact = true, onOpenDay = onOpenDay)
             }
         }
-        item {
-            val rhythm = remember(store) { computeDriverRhythm(store) }
-            val fatigue = remember(store) { computeFatigueCurve(store) }
-            if (rhythm.sampleShifts > 0) {
+        item(key = "stats-rhythm", contentType = "plate") {
+            val rhythm = heavy?.rhythm
+            val fatigue = heavy?.fatigue
+            if (rhythm != null && rhythm.sampleShifts > 0) {
                 InstrumentPlate(
                     title = "Driver rhythm",
                     trailing = "${rhythm.sampleShifts} shifts · 90d",
@@ -283,25 +289,28 @@ fun SummaryScreen(
                 }
             }
         }
-        item {
-            InstrumentPlate("Net by hour", "4h blocks") {
-                HoursHeatmap(store)
+        item(key = "stats-hours", contentType = "plate") {
+            val blocks = heavy?.hourBlocks
+            if (!blocks.isNullOrEmpty()) {
+                InstrumentPlate("Net by hour", "4h blocks") {
+                    HoursHeatmap(store, precomputedBlocks = blocks)
+                }
             }
         }
-        item {
+        item(key = "stats-routes", contentType = "routes") {
             ThirtyDayRoutesCard(store = store)
         }
-        item {
-            val coverAudit = remember(store) { auditCoverSpillover(store) }
-            val statementTrends = remember(store) { computeStatementTrends(store) }
+        item(key = "stats-copilot", contentType = "plate") {
+            val coverAudit = heavy?.coverAudit
+            val statementTrends = heavy?.statementTrends
             if (coverAudit != null || statementTrends != null) {
                 CoPilotInsightsCard(coverAudit = coverAudit, statementTrends = statementTrends)
             }
         }
-        item {
-            val runway = remember(store) { computeVehicleRunway(store) }
-            val nearestTracker = remember(store.settings.vehicleTrackers, svc.latestOdo, runway.trailingKmPerDay) {
-                nearestVehicleTrackerSummary(store.settings.vehicleTrackers, svc.latestOdo, kmPerDay = runway.trailingKmPerDay)
+        item(key = "stats-vehicle", contentType = "vehicle") {
+            val runway = heavy?.runway
+            val nearestTracker = remember(store.settings.vehicleTrackers, svc.latestOdo, runway?.trailingKmPerDay) {
+                nearestVehicleTrackerSummary(store.settings.vehicleTrackers, svc.latestOdo, kmPerDay = runway?.trailingKmPerDay ?: 0.0)
             }
             Surface(
                 onClick = {

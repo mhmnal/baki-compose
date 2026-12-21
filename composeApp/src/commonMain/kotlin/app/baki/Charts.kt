@@ -54,9 +54,9 @@ import kotlin.math.roundToLong
 /** Net per day across the month, as bars above and below a zero line. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HoursHeatmap(store: Store) {
+fun HoursHeatmap(store: Store, precomputedBlocks: List<HourBlock>? = null) {
     val scheme = MaterialTheme.colorScheme
-    val blocks = remember(store) { hourHeatmap(store) }
+    val blocks = precomputedBlocks ?: remember(store) { hourHeatmap(store) }
     if (blocks.isEmpty()) return
     val peak = blocks.maxOf { it.rate }.coerceAtLeast(1.0)
     val days = listOf("M", "T", "W", "T", "F", "S", "S")

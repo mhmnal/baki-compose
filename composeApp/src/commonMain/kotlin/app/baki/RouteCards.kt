@@ -224,12 +224,24 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
     val lowColor = scheme.onSurfaceVariant.copy(alpha = 0.45f)
     val midColor = scheme.primary.copy(alpha = 0.72f)
     val highColor = scheme.tertiary
-    var overlay by remember { mutableStateOf<OverlaySummary?>(null) }
-    var hotspots by remember { mutableStateOf<List<SpatialHotspot>>(emptyList()) }
+    val lowArgb = lowColor.hashCode()
+    val midArgb = midColor.hashCode()
+    val highArgb = highColor.hashCode()
+    val cachedInitial = remember(store, today, lowArgb, midArgb, highArgb) {
+        AnalyticsCache.peekRouteOverlay(store, today, lowArgb, midArgb, highArgb)
+    }
+    var overlay by remember(store, today, lowArgb, midArgb, highArgb) { mutableStateOf(cachedInitial?.first) }
+    var hotspots by remember(store, today, lowArgb, midArgb, highArgb) { mutableStateOf(cachedInitial?.second ?: emptyList()) }
     var showHotspots by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(store, today, lowColor, midColor, highColor) {
+    LaunchedEffect(store, today, lowArgb, midArgb, highArgb) {
+        val hit = AnalyticsCache.peekRouteOverlay(store, today, lowArgb, midArgb, highArgb)
+        if (hit != null) {
+            overlay = hit.first
+            hotspots = hit.second
+            return@LaunchedEffect
+        }
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val cutoff = addDays(today, -30)
             val map = LinkedHashMap<String, ShiftRoute>()
@@ -250,6 +262,7 @@ fun ThirtyDayRoutesCard(store: Store, modifier: Modifier = Modifier) {
             val hs = buildSpatialHotspots(store, map, today = today, days = 30)
             ov to hs
         }
+        AnalyticsCache.putRouteOverlay(store, today, lowArgb, midArgb, highArgb, loaded)
         overlay = loaded.first
         hotspots = loaded.second
     }

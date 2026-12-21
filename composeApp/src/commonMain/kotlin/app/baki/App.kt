@@ -1,7 +1,5 @@
 package app.baki
 
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.platform.testTag
 
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -134,7 +132,7 @@ fun App(initialRepo: BakiRepo? = null) {
     var loadedRepo by remember(initialRepo) { mutableStateOf(initialRepo) }
     if (loadedRepo == null) {
         LaunchedEffect(Unit) {
-            loadedRepo = withContext(Dispatchers.Default) { BakiRepo() }
+            loadedRepo = withContext(Dispatchers.Default) { RepoPreloader.awaitOrCreate() }
         }
         StartupGate()
         return
@@ -181,11 +179,9 @@ fun App(initialRepo: BakiRepo? = null) {
     ) {
         val reducedMotionNow = LocalReducedMotion.current
         val highContrastNow = LocalBakiHighContrast.current
-        val sheetBackdropBlur by animateDpAsState(
-            targetValue = if (BakiSheetOverlayState.openCount > 0 && !reducedMotionNow && !highContrastNow) 16.dp else 0.dp,
-            animationSpec = BakiMotion.tweenOrSnap(180),
-            label = "sheetBackdropBlur",
-        )
+        // Single constant GPU RenderEffect radius while a modal sheet is open (never recompiles
+        // Android's RenderEffect 12+ times per sheet slide via animated radius).
+        val sheetBlurActive = BakiSheetOverlayState.openCount > 0 && !reducedMotionNow && !highContrastNow
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             AtmosphereBackdrop(
                 active = repo.config.atmosphere && !repo.config.highContrast,
@@ -196,9 +192,9 @@ fun App(initialRepo: BakiRepo? = null) {
                 Modifier
                     .fillMaxSize()
                     .then(
-                        if (sheetBackdropBlur > 0.5.dp) {
+                        if (sheetBlurActive) {
                             Modifier.blur(
-                                radius = sheetBackdropBlur,
+                                radius = 14.dp,
                                 edgeTreatment = BlurredEdgeTreatment.Unbounded,
                             )
                         } else Modifier,
@@ -506,7 +502,9 @@ private fun AppContent(repo: BakiRepo) {
             }
         }
         // ---- level 1: the app itself. The modal sheet owns the standard MD3 scrim. ----
-        val navBackdrop = rememberLayerBackdrop()
+        val todayListState = rememberLazyListState()
+        val statsListState = rememberLazyListState()
+        val planListState = rememberLazyListState()
         Box(Modifier.fillMaxSize()) {
 
     Box(Modifier.fillMaxSize()) {
@@ -565,10 +563,8 @@ private fun AppContent(repo: BakiRepo) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(if (atmosphereActive) Color.Transparent else scheme.surface)
-                    .layerBackdrop(navBackdrop),
+                    .background(if (atmosphereActive) Color.Transparent else scheme.surface),
             ) {
-            SharedTransitionLayout {
             AnimatedContent(
                 targetState = when {
                     settingsOpen -> 4
@@ -579,15 +575,14 @@ private fun AppContent(repo: BakiRepo) {
                     if (reduceMotion) {
                         androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
                     } else {
-                        val fade = motion.fastEffectsSpec<Float>()
-                        val sharedHeroHop = initialState in 0..2 && targetState in 0..2 && initialState != targetState
-                        if (sharedHeroHop) {
-                            // The shared money hero already carries the spatial movement; clear the
-                            // outgoing amount in 65ms before fading in the incoming screen.
-                            fadeIn(tween(durationMillis = 140, delayMillis = 65))
-                                .togetherWith(fadeOut(tween(durationMillis = 65)))
+                        val coreTabSwitch = initialState in 0..2 && targetState in 0..2 && initialState != targetState
+                        if (coreTabSwitch) {
+                            // Snappy 90ms crossfade — skips SharedTransitionLayout lookahead pass for instant feel.
+                            fadeIn(tween(durationMillis = 90))
+                                .togetherWith(fadeOut(tween(durationMillis = 70)))
                         } else {
                             val dir = if (targetState >= initialState) 1 else -1
+                            val fade = motion.fastEffectsSpec<Float>()
                             val slide = motion.defaultSpatialSpec<IntOffset>()
                             (fadeIn(fade) + slideInHorizontally(slide) { dir * (it / 24) })
                                 .togetherWith(fadeOut(fade) + slideOutHorizontally(slide) { -dir * (it / 24) })
@@ -612,10 +607,6 @@ private fun AppContent(repo: BakiRepo) {
                     },
                 label = "tab",
             ) { current ->
-            CompositionLocalProvider(
-                LocalBakiSharedTransitionScope provides this@SharedTransitionLayout,
-                LocalBakiAnimatedVisibilityScope provides this,
-            ) {
             when (current) {
                 0 -> TodayScreen(
                     repo = repo,
@@ -674,6 +665,7 @@ private fun AppContent(repo: BakiRepo) {
                     },
                     onSeeAll = { openActivity(ActivityFilter.ALL) },
                     onOpenPlan = { settingsOpen = false; activityOpen = false; tab = 2 },
+                    listState = todayListState,
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 1 -> SummaryScreen(
@@ -693,6 +685,7 @@ private fun AppContent(repo: BakiRepo) {
                         activityOpen = false
                         settingsOpen = true
                     },
+                    listState = statsListState,
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 2 -> PlanScreen(
@@ -711,6 +704,7 @@ private fun AppContent(repo: BakiRepo) {
                         settingsOpen = true
                     },
                     onEditCaps = { adding = 5 },
+                    listState = planListState,
                     bottomInset = measuredNavHeight + 24.dp,
                 )
                 3 -> ActivityScreen(
@@ -773,8 +767,6 @@ private fun AppContent(repo: BakiRepo) {
                         adding = 2
                     },
                 )
-            }
-            }
             }
             }
             }
@@ -867,7 +859,6 @@ private fun AppContent(repo: BakiRepo) {
                     onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; activityOpen = false; tab = i },
                     action = null,
                     compactDock = true,
-                    backdrop = navBackdrop,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("bottom-navigation"),
@@ -887,7 +878,6 @@ private fun AppContent(repo: BakiRepo) {
                 selected = if (settingsOpen || activityOpen) -1 else tab,
                 onSelect = { i -> PlatformEffects.haptic(Haptic.SegmentTick); addMenuOpen = false; settingsOpen = false; activityOpen = false; tab = i },
                 action = null,
-                backdrop = navBackdrop,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = navFloatLift)
