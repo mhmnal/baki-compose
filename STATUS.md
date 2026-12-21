@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.153.0 (2026-12-21)
+
+| | |
+|---|---|
+| Version | **0.153.0** |
+| versionCode | **379** |
+| APK | `dist/baki-compose-0.153.0.apk` · R8 · **8640772 bytes** |
+| SHA-256 | `81cf3bd04dee693455db9ce7c6021e363bcb80ff64165dfe87261de44bbc4422` |
+| Tests | **344 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.153.0 installed** |
+| Handoff | `feat/0.153-proper-aosp-wallpaper-and-sheet-blur` |
+
+### Changed
+
+- fix(frost): proper AOSP windowIsTranslucent BackgroundBlurDrawable and Compose GPU sheet blur
+
 ## Release — 0.152.0 (2026-12-20)
 
 | | |
