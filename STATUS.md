@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.155.0 (2026-12-21)
+
+| | |
+|---|---|
+| Version | **0.155.0** |
+| versionCode | **381** |
+| APK | `dist/baki-compose-0.155.0.apk` · R8 · **8608004 bytes** |
+| SHA-256 | `a79a6bd55e2195bdc4a1c40f2c6acf33e0dece96c6d708df4024474420e14f63` |
+| Tests | **374 tests, 0 failures** |
+| Phone | **Mobile install pending — no ADB devices enumerated** |
+| Desktop | **0.155.0 installed** |
+| Handoff | `feat/0.155-sync-server-dr-hardening` |
+
+### Changed
+
+- feat(sync): explicit-null wire contract, field-level settings merge, opLog coalescing, HTTPS downgrade guard, and clean-install restore drill
+- feat(server): field-level settings merge, timestamped TOMB_MAX eviction, route-bundled encrypted backups, and 26-test server suite
+- fix(outbox): coalesce only prior store-replace snapshots while preserving durable entry ops
+
 ## Release — 0.154.0 (2026-12-21)
 
 | | |
