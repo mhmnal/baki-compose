@@ -1845,6 +1845,13 @@ class BakiRepo(
         persistConfig(config)
     }
 
+    fun setDeskFontScale(scale: Float) {
+        val clamped = clampDeskFontScale(scale)
+        if (config.deskFontScale == clamped) return
+        config = config.copy(deskFontScale = clamped)
+        persistConfig(config)
+    }
+
     suspend fun setServiceBaseline(km: Int?, date: String?) {
         val ok = mutex.withLock {
             if (blocked()) return@withLock false

@@ -47,6 +47,8 @@ data class ClientConfig(
     val deskSort: String = "Newest",
     /** Restorable Desktop workspace (devices/window/section/date). Never synced. */
     val deskWorkspace: DeskWorkspace = DeskWorkspace(),
+    /** Desktop accessibility text-scale multiplier (1.0f = 100%, 1.15f = 115%, 1.30f = 130%). */
+    val deskFontScale: Float = 1.0f,
     /** Desk-local statement matching hints; never synced. */
     /**
      * Durable outbox bit: a local mutation has not reached the server yet. Default true so the first

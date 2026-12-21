@@ -521,15 +521,21 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator, syn
             val unpaidCents = unpaidBills + unpaidCommitments
             val goals = store.settings.goals
             val goalsSaved = remember(goals) { goals.sumOf { it.savedCents } }
+            val intel = remember(store, month) { computeDeskOverviewIntel(store, month) }
             val anchoredCash = allTimeCash.cashNet + store.settings.cashOffsetCents
-            val safeCents = anchoredCash - unpaidCents - goalsSaved
+            val safeCents = anchoredCash - unpaidCents - goalsSaved - intel.reservedDeductionCents
             DeskCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DeskLabel("SAFE TO SPEND & GOALS")
                     Spacer(Modifier.weight(1f))
+                    val formula = buildString {
+                        append("cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidBills)}")
+                        if (unpaidCommitments > 0L) append(" − commitments RM ${rm(unpaidCommitments)}")
+                        append(" − goals RM ${rm(goalsSaved)}")
+                        if (intel.reservedDeductionCents > 0L) append(" − reserves RM ${rm(intel.reservedDeductionCents)}")
+                    }
                     Text(
-                        if (unpaidCommitments > 0L) "cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidBills)} − commitments RM ${rm(unpaidCommitments)} − goals RM ${rm(goalsSaved)}"
-                        else "cash RM ${rm(anchoredCash)} − bills RM ${rm(unpaidBills)} − goals RM ${rm(goalsSaved)}",
+                        formula,
                         color = scheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     )
@@ -561,6 +567,81 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator, syn
                 } else {
                     Spacer(Modifier.height(Space.xs))
                     Text("No savings goals set on phone yet.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            val intel = remember(store, month) { computeDeskOverviewIntel(store, month) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalAlignment = Alignment.Top) {
+                DeskCard(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DeskLabel("RESERVED FUNDS")
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (intel.deductReservesFromSafeToSpend) "deducted from Safe to Spend" else "ring-fenced · informational",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                    Spacer(Modifier.height(Space.s))
+                    if (intel.reservedBalances.isEmpty()) {
+                        Text(
+                            "No unified reserved funds yet — add or migrate funds on phone Plan tab.",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        intel.reservedBalances.take(6).forEach { bal ->
+                            val modeTag = when (bal.fund.mode) {
+                                FUND_MODE_AUTO_KM -> "auto/km"
+                                FUND_MODE_MONTHLY_CAP -> "monthly cap"
+                                else -> "sinking"
+                            }
+                            val tone = if (bal.warning) scheme.error else scheme.onSurface
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(bal.fund.name, color = scheme.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(modeTag, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text(
+                                    bal.limitCents?.let { lim -> "RM ${rm(bal.balanceCents)} / ${rm(lim)}" } ?: "RM ${rm(bal.balanceCents)}",
+                                    color = tone,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                )
+                            }
+                        }
+                    }
+                }
+                DeskCard(Modifier.weight(1f)) {
+                    DeskLabel("DRIVER INTELLIGENCE")
+                    Spacer(Modifier.height(Space.s))
+                    val lines = buildList {
+                        intel.rhythmHeadline?.let { add("Rhythm" to it) }
+                        intel.billsMilestoneTag?.let { add("Bills pace" to it) }
+                        intel.fatigueDropPct?.let { drop ->
+                            add("Fatigue curve" to "Hour 6+ yield drops ~${drop}% vs early shift")
+                        }
+                        intel.statementTrend?.let { tr ->
+                            add("Statement GSF" to "Latest ${"%.1f".format(tr.latestGsfRatePct)}% · avg ${"%.1f".format(tr.avgGsfRatePct)}% · promos ${"%.0f".format(tr.avgPromoSharePct)}%")
+                        }
+                        intel.vehicleRunway.rolling5FillKml?.let { kml ->
+                            add("Fuel economy" to "${"%.1f".format(kml)} km/L rolling 5-fill (${"%.0f".format(intel.vehicleRunway.trailingKmPerDay)} km/day)")
+                        }
+                    }
+                    if (lines.isEmpty()) {
+                        Text(
+                            "Log at least 3 completed shifts to unlock driver rhythm and CoPilot insights.",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        lines.forEach { (label, text) ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Text(label, color = scheme.primary, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                Text(text, color = scheme.onSurface, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1865,10 +1946,14 @@ internal fun DeskAudit(
     val scheme = MaterialTheme.colorScheme
     val clipboard = LocalClipboardManager.current
     var weekMenuOpen by remember { mutableStateOf(false) }
+    var weekFilter by remember { mutableStateOf(AuditWeekFilter.ALL) }
     val allWeeks = remember(store) {
-        (store.shifts.map { weekStartOf(it.date) } + store.statements.keys)
+        (store.shifts.map { weekStartOf(it.date) } + store.statements.keys + store.weekCloses.keys)
             .distinct()
             .sortedDescending()
+    }
+    val filteredWeeks = remember(store, allWeeks, weekFilter) {
+        filterAuditWeeks(store, allWeeks, weekFilter)
     }
     val view = remember(store, week) { weekCloseView(store, week) }
     val cfg = store.settings.profit
@@ -1895,39 +1980,71 @@ internal fun DeskAudit(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Space.m, bottom = Space.xl),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    PhoneSectionLabel("weekly audit", color = scheme.primary)
-                    Spacer(Modifier.height(Space.xs))
-                    Text(
-                        "${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}",
-                        color = scheme.onSurface,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
-                TextButton(onClick = { onWeek(addDays(week, -7)) }) { Text("Previous", color = scheme.onSurfaceVariant) }
-                Box {
-                    TextButton(onClick = { weekMenuOpen = true }) {
-                        Text("Pick week", color = scheme.primary, fontWeight = FontWeight.Bold)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        PhoneSectionLabel("weekly audit", color = scheme.primary)
+                        Spacer(Modifier.height(Space.xs))
+                        Text(
+                            "${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}",
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    DropdownMenu(expanded = weekMenuOpen, onDismissRequest = { weekMenuOpen = false }) {
-                        allWeeks.take(16).forEach { w ->
-                            DropdownMenuItem(
-                                text = { Text("${prettyDate(w)} – ${prettyDate(addDays(w, 6))}") },
-                                onClick = { onWeek(w); weekMenuOpen = false },
-                            )
+                    TextButton(onClick = { onWeek(addDays(week, -7)) }) { Text("Previous", color = scheme.onSurfaceVariant) }
+                    Box {
+                        TextButton(onClick = { weekMenuOpen = true }) {
+                            val countTag = if (weekFilter == AuditWeekFilter.ALL) "" else " (${filteredWeeks.size})"
+                            Text("Pick week$countTag", color = scheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(expanded = weekMenuOpen, onDismissRequest = { weekMenuOpen = false }) {
+                            if (filteredWeeks.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("No ${weekFilter.label.lowercase()} weeks") },
+                                    onClick = { weekMenuOpen = false },
+                                )
+                            } else {
+                                filteredWeeks.take(16).forEach { w ->
+                                    val closedTag = if (w in store.weekCloses) " · closed" else ""
+                                    DropdownMenuItem(
+                                        text = { Text("${prettyDate(w)} – ${prettyDate(addDays(w, 6))}$closedTag") },
+                                        onClick = { onWeek(w); weekMenuOpen = false },
+                                    )
+                                }
+                            }
                         }
                     }
+                    TextButton(onClick = { onWeek(addDays(week, 7)) }) { Text("Next", color = scheme.onSurfaceVariant) }
+                    TextButton(onClick = {
+                        val summary = "Week ${view.weekStart}..${view.weekEnd}: operating net RM ${rm(view.recordedNet)}, ${view.shiftCount} shifts, ${"%.1f".format(hours)}h, received RM ${rm(view.received)}"
+                        clipboard.setText(AnnotatedString(summary))
+                        nav.toast("Week summary copied")
+                    }) { Text("Copy summary", color = scheme.primary, fontWeight = FontWeight.Bold) }
+                    if (statement != null) {
+                        Spacer(Modifier.width(Space.m))
+                        BakiStamp(if (view.statementReconciled) "RECONCILED" else "STATEMENT", tone = if (view.statementReconciled) StampTone.Lime else StampTone.Outline)
+                    }
                 }
-                TextButton(onClick = { onWeek(addDays(week, 7)) }) { Text("Next", color = scheme.onSurfaceVariant) }
-                TextButton(onClick = {
-                    val summary = "Week ${view.weekStart}..${view.weekEnd}: operating net RM ${rm(view.recordedNet)}, ${view.shiftCount} shifts, ${"%.1f".format(hours)}h, received RM ${rm(view.received)}"
-                    clipboard.setText(AnnotatedString(summary))
-                    nav.toast("Week summary copied")
-                }) { Text("Copy summary", color = scheme.primary, fontWeight = FontWeight.Bold) }
-                if (statement != null) {
-                    Spacer(Modifier.width(Space.m))
-                    BakiStamp(if (view.statementReconciled) "RECONCILED" else "STATEMENT", tone = if (view.statementReconciled) StampTone.Lime else StampTone.Outline)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                    Box(Modifier.width(240.dp)) {
+                        ConnectedChoiceGroup(
+                            options = AuditWeekFilter.entries.map { it.label },
+                            selected = weekFilter.label,
+                            onSelect = { label ->
+                                val next = AuditWeekFilter.entries.firstOrNull { it.label == label } ?: AuditWeekFilter.ALL
+                                weekFilter = next
+                                val nextWeeks = filterAuditWeeks(store, allWeeks, next)
+                                if (nextWeeks.isNotEmpty() && week !in nextWeeks) onWeek(nextWeeks.first())
+                            },
+                        )
+                    }
+                    Text(
+                        "${filteredWeeks.size} ${if (filteredWeeks.size == 1) "week" else "weeks"} matching · ${store.weekCloses.size} closed",
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    )
                 }
             }
         }
@@ -2883,6 +3000,19 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator, sync: DeskSyncStat
                 }
                 BakiSwitch(checked = repo.config.reducedMotion, onCheckedChange = { repo.setReducedMotion(it) })
             }
+            Spacer(Modifier.height(Space.m))
+            Text("Text size", color = scheme.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+            Text("scales desktop typography for readability", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(Space.xs))
+            ConnectedChoiceGroup(
+                options = DESK_FONT_SCALE_OPTIONS.map { it.first },
+                selected = deskFontScaleLabel(repo.config.deskFontScale),
+                onSelect = { label ->
+                    val chosen = DESK_FONT_SCALE_OPTIONS.firstOrNull { it.first == label }?.second ?: 1.0f
+                    repo.setDeskFontScale(chosen)
+                    note("Desktop text size $label")
+                },
+            )
         }
         DeskCard(Modifier.fillMaxWidth(), shape = m3eGroupShape(1, 3)) {
             DeskLabel("EXPORT & BACKUP")

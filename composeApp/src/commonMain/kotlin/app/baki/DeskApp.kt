@@ -263,8 +263,20 @@ fun DeskApp(repo: BakiRepo) {
         }
     }
 
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val deskScale = clampDeskFontScale(repo.config.deskFontScale)
+    val scaledDensity = remember(baseDensity, deskScale) {
+        androidx.compose.ui.unit.Density(
+            density = baseDensity.density,
+            fontScale = baseDensity.fontScale * deskScale,
+        )
+    }
+
     DeskTypography {
-    androidx.compose.runtime.CompositionLocalProvider(LocalDeskTextInputFocus provides { deskTextFocused = it }) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides scaledDensity,
+        LocalDeskTextInputFocus provides { deskTextFocused = it },
+    ) {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(scheme.surface).onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
