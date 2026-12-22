@@ -173,6 +173,7 @@ class Wave2ReliabilityTest {
             ),
         )
         val report = dataHealth(store, lastBackupAt = 1_800_000_000_000L, lastBackupEntries = 0, now = 1_800_000_000_000L, today = today)
-        assertNull(report.openWeek)
+        assertFalse(report.hasIssues)
+        assertEquals(0, report.issueCount)
     }
 }

@@ -42,8 +42,6 @@ data class DataHealthReport(
     val backupAgeDays: Long?,
     val backupBehindEntries: Boolean,
     val backupFileMissing: Boolean = false,
-    val openWeek: WeekOption?,
-    val weekVariances: List<WeekCloseView>,
     val coverMismatches: List<StatementCheck> = emptyList(),
     val serverSyncConfigured: Boolean = false,
 ) {
@@ -53,7 +51,7 @@ data class DataHealthReport(
     val issueCount: Int get() = payoutGaps.size + missingDueBills.size + inactiveBills.size +
         overdueCommitments.size + staleCommitments.size +
         (if (needsOdometer) 1 else 0) + (if (backupStale) 1 else 0) +
-        (if (openWeek != null) 1 else 0) + weekVariances.size + coverMismatches.size
+        coverMismatches.size
 
     val hasIssues: Boolean get() = issueCount > 0
 }
@@ -109,10 +107,6 @@ fun dataHealth(
             lastBackupCommitments < store.commitments.count { it.active }
         )
 
-    // Manual Week Close ceremony was retired in 0.148 in favor of read-only Weekly Review + Statement checks.
-    val open: WeekOption? = null
-    val variances: List<WeekCloseView> = emptyList()
-
     val coverMismatches = store.statements.values
         .sortedByDescending { it.weekStart }
         .map { statementCheck(store, it) }
@@ -130,8 +124,6 @@ fun dataHealth(
         backupAgeDays = backupAge,
         backupBehindEntries = backupBehind,
         backupFileMissing = backupFileMissing,
-        openWeek = open,
-        weekVariances = variances,
         coverMismatches = coverMismatches,
         serverSyncConfigured = serverSyncConfigured,
     )
@@ -178,8 +170,6 @@ fun DataHealthCard(report: DataHealthReport, onOpen: () -> Unit) {
                             else -> "backup is ${report.backupAgeDays?.let { "${it}d old" } ?: "missing"}"
                         },
                     )
-                    if (report.openWeek != null) add("week ${report.openWeek.weekStart} is open")
-                    if (report.weekVariances.isNotEmpty()) add("week close differs from statement")
                     if (report.inactiveBills.isNotEmpty()) add("${report.inactiveBills.size} inactive bill link${if (report.inactiveBills.size == 1) "" else "s"}")
                     if (report.coverMismatches.isNotEmpty()) add("${report.coverMismatches.size} Grab cover mismatch${if (report.coverMismatches.size == 1) "" else "es"}")
                 }
@@ -286,11 +276,6 @@ fun DataHealthSheet(
             )
         }
 
-        if (report.openWeek != null) {
-            HealthSection("OPEN WEEK", report.openWeek.weekStart)
-            HealthRow("This week is still open", "Close it with the payout actually received", "Open week", onOpenWeek)
-        }
-
         if (report.overdueCommitments.isNotEmpty()) {
             HealthSection("OVERDUE COMMITMENTS", "${report.overdueCommitments.size} due")
             report.overdueCommitments.take(5).forEach { c ->
@@ -315,16 +300,6 @@ fun DataHealthSheet(
                     onOpenWeek,
                 )
             }
-        }
-
-        report.weekVariances.take(3).forEach { view ->
-            HealthSection("WEEK CLOSE VARIANCE", "week of ${view.weekStart}")
-            HealthRow(
-                "Received RM ${rm(view.received)}",
-                "Statement weekly RM ${rm(view.statement?.weekly ?: 0.0)} · difference RM ${rm(kotlin.math.abs(view.cashVariance ?: 0L))}",
-                "Open week",
-                onOpenWeek,
-            )
         }
     }
 }

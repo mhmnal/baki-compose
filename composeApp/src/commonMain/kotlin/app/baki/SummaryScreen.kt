@@ -399,186 +399,17 @@ fun SummaryScreen(
 }
 
 @Composable
-private fun WeekCloseCard(repo: BakiRepo, store: Store, reduceMotion: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    val currentWeek = weekStartOf(todayIso())
-    val options = remember(store, currentWeek) { weekOptions(store, todayIso()) }
-    var selectedWeek by remember { mutableStateOf(currentWeek) }
-    val weekStart = selectedWeek
-    val view = remember(store, weekStart) { weekCloseView(store, weekStart) }
-    var open by remember { mutableStateOf(false) }
-    var auditOpen by remember { mutableStateOf(false) }
-    var pickerOpen by remember { mutableStateOf(false) }
-
-    Column(Modifier.fillMaxWidth()) {
-        ReceiptCard(modifier = Modifier.fillMaxWidth(), reduceMotion = reduceMotion, delayMillis = 80) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    PhoneSectionLabel(
-                        "weekly review",
-                        color = scheme.primary,
-                        style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                    )
-                    Text("${prettyDate(view.weekStart)} – ${prettyDate(view.weekEnd)}", color = scheme.onSurface, style = MaterialTheme.typography.titleSmall)
-                }
-                if (view.statement != null) {
-                    BakiStamp(
-                        if (view.statementReconciled) "RECONCILED" else "STATEMENT",
-                        tone = if (view.statementReconciled) StampTone.Lime else StampTone.Outline,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Space.s))
-            val stackClose = LocalDensity.current.fontScale >= 1.3f
-            val recordedNetStyle = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = archivoVariableFontFamily(850, 82f),
-                fontFeatureSettings = "tnum",
-                fontWeight = FontWeight.Bold,
-            )
-            val rightLabel = if (view.statement != null) "Statement weekly" else "Logged gross"
-            val rightValue = view.statement?.let { "RM ${rm((it.weekly * 100).roundToLong())}" } ?: "RM ${rm(view.reconciledGross)}"
-            if (stackClose) {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Column {
-                        Text("Operating net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = recordedNetStyle)
-                    }
-                    Column {
-                        Text(rightLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            rightValue,
-                            color = scheme.onSurface,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        )
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Operating net", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text("RM ${rm(view.recordedNet)}", color = scheme.onSurface, style = recordedNetStyle)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(rightLabel, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            rightValue,
-                            color = scheme.onSurface,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(Space.xs))
-            Text(
-                when {
-                    view.statement == null -> "${view.shiftCount} shift${if (view.shiftCount == 1) "" else "s"} · no statement imported yet"
-                    view.statementReconciled -> "Statement reconciled · gap ${signedMoney(view.grossGap ?: 0L)}"
-                    else -> "Statement imported · gap ${signedMoney(view.grossGap ?: 0L)}"
-                },
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Spacer(Modifier.height(Space.s))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(
-                onClick = { auditOpen = true },
-                modifier = Modifier.weight(1f).testTag("week-close-review"),
-                enabled = view.hasActivity,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = scheme.primary,
-                    contentColor = scheme.onPrimary,
-                ),
-            ) {
-                Text("Review week", style = MaterialTheme.typography.labelLargeEmphasized)
-            }
-            TextButton(onClick = { pickerOpen = true }, modifier = Modifier.heightIn(min = Control.primary).testTag("week-close-picker")) {
-                Text("Weeks", color = scheme.primary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-            }
-        }
-        if (weekStart != currentWeek) {
-            TextButton(onClick = { selectedWeek = currentWeek }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                Text("Back to this week", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-    if (open) WeekCloseSheet(repo = repo, weekStart = weekStart, initial = view, onDismiss = { open = false })
-    if (auditOpen) WeeklyAuditPage(
-        repo = repo,
-        weekStart = weekStart,
-        onDismiss = { auditOpen = false },
-        onQuickClose = { auditOpen = false; open = true },
-    )
-    if (pickerOpen) WeekPickerSheet(
-        options = options,
-        selectedWeek = weekStart,
-        currentWeek = currentWeek,
-        onSelect = { selectedWeek = it; pickerOpen = false },
-        onDismiss = { pickerOpen = false },
-    )
-}
-
-@Composable
-private fun WeekPickerSheet(
-    options: List<WeekOption>,
-    selectedWeek: String,
-    currentWeek: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    BakiSheet(onDismiss = onDismiss) {
-        Text("WEEK HISTORY", color = scheme.onSurfaceVariant, letterSpacing = 1.2.sp, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-        Text("Choose a week", color = scheme.onSurface, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-        Text("Weeks with shifts, statements or a saved close.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        options.forEach { option ->
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = if (option.weekStart == selectedWeek) scheme.secondaryContainer else scheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().testTag("week-option-${option.weekStart}").clickable { onSelect(option.weekStart) },
-            ) {
-                Row(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${prettyDate(option.weekStart)} – ${prettyDate(option.weekEnd)}" + if (option.weekStart == currentWeek) " · this week" else "",
-                            color = if (option.weekStart == selectedWeek) scheme.onPrimaryContainer else scheme.onSurface,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        )
-                        Text(
-                            "${option.shiftCount} shift${if (option.shiftCount == 1) "" else "s"}" +
-                                if (option.hasStatement) " · statement" else "",
-                            color = if (option.weekStart == selectedWeek) scheme.onPrimaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Text(
-                        if (option.hasStatement) "STATEMENT" else "SHIFTS",
-                        color = if (option.weekStart == selectedWeek) scheme.onPrimaryContainer else if (option.hasStatement) scheme.tertiary else scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekCloseView, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var breakdownOpen by remember { mutableStateOf(initial.statement != null) }
-    var bIncentives by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.incentives * 100).roundToLong()) } ?: "") }
-    var bTips by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.tips * 100).roundToLong()) } ?: "") }
-    var bNetGsf by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.netGsf * 100).roundToLong()) } ?: "") }
+    var bIncentives by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits(it.incentivesCents) } ?: "") }
+    var bTips by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits(it.tipsCents) } ?: "") }
+    var bNetGsf by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits(it.netGsfCents) } ?: "") }
     var bRate by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { if (it.netGsfRate > 0) "%.1f".format(it.netGsfRate) else "" } ?: "") }
-    var bDelivery by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.deliveryIncentive * 100).roundToLong()) } ?: "") }
-    var bOtherPayments by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits((it.otherPayments * 100).roundToLong()) } ?: "") }
+    var bDelivery by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits(it.deliveryIncentiveCents) } ?: "") }
+    var bOtherPayments by remember(weekStart, initial.statement != null) { mutableStateOf(initial.statement?.let { centsDigits(it.otherPaymentsCents) } ?: "") }
     val view = remember(repo.store, weekStart) { weekCloseView(repo.store, weekStart) }
     BakiSheet(
         onDismiss = onDismiss,
@@ -608,16 +439,16 @@ internal fun WeekCloseSheet(repo: BakiRepo, weekStart: String, initial: WeekClos
         view.statement?.let { st ->
             Spacer(Modifier.height(Space.xs))
             Text("STATEMENT", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-            WeekCloseRow("Gross", "RM ${rm((st.income * 100).roundToLong())}")
-            WeekCloseRow("Deductions", "− RM ${rm((kotlin.math.abs(st.deductions) * 100).roundToLong())}")
-            WeekCloseRow("Weekly payout", "RM ${rm((st.weekly * 100).roundToLong())}")
-            if (st.deliveryNet > 0) WeekCloseRow("Delivery net · PDF", "RM ${rm((st.deliveryNet * 100.0).roundToLong())}")
-            if (st.netGsf > 0) WeekCloseRow("Net GSF · informational", "RM ${rm((st.netGsf * 100.0).roundToLong())}")
+            WeekCloseRow("Gross", "RM ${rm(st.incomeCents)}")
+            WeekCloseRow("Deductions", "− RM ${rm(kotlin.math.abs(st.deductionsCents))}")
+            WeekCloseRow("Weekly payout", "RM ${rm(st.weeklyCents)}")
+            if (st.deliveryNetCents > 0L) WeekCloseRow("Delivery net · PDF", "RM ${rm(st.deliveryNetCents)}")
+            if (st.netGsfCents > 0L) WeekCloseRow("Net GSF · informational", "RM ${rm(st.netGsfCents)}")
             if (st.netGsfRate > 0) WeekCloseRow("Net GSF rate", "${"%.1f".format(st.netGsfRate)}%")
-            if (st.deliveryIncentive > 0) WeekCloseRow("Delivery incentive · app", "RM ${rm((st.deliveryIncentive * 100.0).roundToLong())}")
-            if (st.otherPayments > 0) WeekCloseRow("Other payments · PDF", "RM ${rm((st.otherPayments * 100.0).roundToLong())}")
-            if (st.incentives > 0 || st.tips > 0) {
-                WeekCloseRow("Incentives / tips", "RM ${rm((st.incentives * 100.0).roundToLong())} / ${rm((st.tips * 100.0).roundToLong())}")
+            if (st.deliveryIncentiveCents > 0L) WeekCloseRow("Delivery incentive · app", "RM ${rm(st.deliveryIncentiveCents)}")
+            if (st.otherPaymentsCents > 0L) WeekCloseRow("Other payments · PDF", "RM ${rm(st.otherPaymentsCents)}")
+            if (st.incentivesCents > 0L || st.tipsCents > 0L) {
+                WeekCloseRow("Incentives / tips", "RM ${rm(st.incentivesCents)} / ${rm(st.tipsCents)}")
             }
             view.grossGap?.let { WeeklyVarianceRow("Logged gross vs statement gross", it) }
             WeekCloseRow("Reconciled", if (view.statementReconciled) "yes" else "no")
@@ -774,65 +605,6 @@ internal fun Md3Card(
             shapes = MaterialTheme.shapes,
         ) {
             Column(Modifier.padding(padding), content = content)
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun StatementCover(
-    month: String,
-    t: Totals,
-    days: List<Pair<String, Totals>>,
-    cost: MonthCost,
-    prevNet: Long,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val delta = t.net - prevNet
-    val dayLabel = if (days.size == 1) "1 active day" else "${days.size} active days"
-
-    Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(vertical = Space.s)) {
-        PhoneSectionLabel(
-            "monthly statement",
-            color = scheme.primary,
-            style = if (LocalDensity.current.fontScale >= 1.6f) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-        )
-        Spacer(Modifier.height(Space.xs))
-        EasedMoney(
-            t.net,
-            scheme.onSurface,
-            MaterialTheme.typography.displayMedium.copy(
-                fontFamily = archivoVariableFontFamily(850, 82f),
-                fontWeight = FontWeight.ExtraBold,
-                fontFeatureSettings = "tnum",
-            ),
-        )
-        val board = LocalBakiBoard.current
-        val dynamic = LocalBakiDynamicColor.current
-        val positive = if (dynamic) scheme.secondaryContainer else board.edge
-        val positiveInk = if (dynamic) scheme.onSecondaryContainer else board.face
-        Surface(
-            color = if (delta >= 0) positive else scheme.errorContainer,
-            contentColor = if (delta >= 0) positiveInk else scheme.onErrorContainer,
-            shape = ReceiptCorner,
-        ) {
-            Text(
-                if (delta >= 0) "+RM ${rm(delta)} vs last month" else "−RM ${rm(-delta)} vs last month",
-                modifier = Modifier.padding(horizontal = Space.s, vertical = 3.dp),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            )
-        }
-        Text(
-            "$dayLabel · in RM ${rm(t.income)} · out RM ${rm(t.expense)}",
-            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
-        )
-        Text(
-            if (cost.km > 0.01) "running RM ${rm(cost.running / cost.km)}/km · upkeep RM ${rm(cost.upkeep / cost.km)}/km"
-            else "No distance recorded this month.",
-            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(Space.xs))
         }
     }
 }

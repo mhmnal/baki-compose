@@ -42,7 +42,6 @@ class DataHealthTest {
         assertEquals(2, report.fuelFills)
         assertTrue(report.needsOdometer)
         assertTrue(report.backupStale)
-        assertNull(report.openWeek)
         assertTrue(report.hasIssues)
 
         // When server sync is configured, local phone Downloads backup staleness is suppressed.
