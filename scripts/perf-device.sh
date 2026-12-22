@@ -6,7 +6,7 @@ set -euo pipefail
 SERIAL="${1:-}"
 RUNS="${2:-5}"
 PKG="${BAKI_PKG:-app.baki.compose}"
-ACTIVITY="${PKG}/.MainActivity"
+ACTIVITY="${PKG}/app.baki.MainActivity"
 
 ADB=(adb)
 if [ -n "$SERIAL" ]; then
@@ -26,6 +26,8 @@ echo "- Package: ${PKG}"
 echo "- Cold-start runs: ${RUNS}"
 echo ""
 
+"${ADB[@]}" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+"${ADB[@]}" shell wm dismiss-keyguard >/dev/null 2>&1 || true
 "${ADB[@]}" shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 
 TIMES=()
@@ -51,5 +53,16 @@ echo ""
 echo "## Cold-Start Summary"
 echo "- Min: **${MIN} ms** · Median: **${MEDIAN} ms** · Max: **${MAX} ms**"
 echo ""
-echo "## Frame Timing (dumpsys gfxinfo)"
+echo "## Cold-Start Frame Timing (dumpsys gfxinfo)"
+"${ADB[@]}" shell dumpsys gfxinfo "$PKG" | tr -d '\r' | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile" || true
+echo ""
+echo "## Interactive Scroll Frame Timing (10 flings)"
+"${ADB[@]}" shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
+sleep 1
+for _ in 1 2 3 4 5; do
+  "${ADB[@]}" shell input swipe 540 1600 540 500 220
+  sleep 0.6
+  "${ADB[@]}" shell input swipe 540 600 540 1600 220
+  sleep 0.6
+done
 "${ADB[@]}" shell dumpsys gfxinfo "$PKG" | tr -d '\r' | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile" || true

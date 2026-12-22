@@ -98,7 +98,7 @@ class BakiSmokeTest {
         app.waitForIdle()
         app.onNodeWithContentDescription("Plan").performClick()
         app.waitForIdle()
-        app.onNodeWithContentDescription("More").performClick()
+        app.onNodeWithContentDescription("Settings").performClick()
         app.waitForIdle()
         app.onNodeWithText("Money").assertIsDisplayed()
         app.onNodeWithText("Work").performClick()

@@ -12,7 +12,7 @@ AVD="${AVD:-baki_api36}"
 OUT="${OUT:-/tmp/baki-android-lane}"; mkdir -p "$OUT"
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMU="$ANDROID_HOME/emulator/emulator"
-APP_ID="app.baki.compose.verify"
+APP_ID="app.baki.compose.verify.debug"
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 
 adb_cmd() { "$ADB" -s "$SERIAL" "$@"; }
@@ -74,7 +74,7 @@ adb_cmd exec-out screencap -p >"$OUT/smoke-launch.png"
 adb_cmd logcat -d -v time >"$OUT/logcat.txt"
 
 wake_device
-ANDROID_SERIAL="$SERIAL" ./scripts/gradle-capped.sh :composeApp:connectedDebugAndroidTest -PbakiVerify=true >"$OUT/instrumentation.log" 2>&1
+ANDROID_SERIAL="$SERIAL" ./scripts/gradle-capped.sh :composeApp:connectedDebugAndroidTest -PbakiVerify=true --offline >"$OUT/instrumentation.log" 2>&1
 echo "Android lane passed. Artifacts: $OUT"
 echo "  smoke: $OUT/smoke-launch.png"
 echo "  tests: $OUT/instrumentation.log"

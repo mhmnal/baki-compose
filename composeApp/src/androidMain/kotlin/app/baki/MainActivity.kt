@@ -123,8 +123,18 @@ class MainActivity : ComponentActivity() {
             if (!isFinishing && !isDestroyed) runCatching { installShortcuts() }
         }, 1500L)
         if (savedInstanceState == null) {
+            val hadAction = intent?.action != Intent.ACTION_MAIN ||
+                intent?.hasExtra("scheme.action") == true ||
+                intent?.hasExtra("baki.type") == true
             drainIntent(intent)
-            setIntent(Intent(Intent.ACTION_MAIN))
+            if (hadAction) {
+                setIntent(
+                    Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        component = intent?.component
+                    },
+                )
+            }
         }
         if (isFinishing) return
         askLocationPermission()
