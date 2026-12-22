@@ -1,9 +1,8 @@
 # Performance audit
 
-> **Last refreshed:** 2026-12-23 (`0.159.0` pre-ship branch, JDK 21 on HP Victus 16, 16 GB RAM).
-> JVM algorithmic benchmarks below were re-measured live on `2026-12-23`. Real-device Android cold-start
-> and `dumpsys gfxinfo` frame-pacing numbers for `0.158–0.159` are **pending USB ADB hardware measurement**
-> via `./scripts/perf-device.sh` (Pixel 8a / Nothing Phone 3a).
+> **Last refreshed:** 2026-12-23 (`0.159.0` R8, code `385`).
+> Both JVM algorithmic benchmarks (HP Victus 16, JDK 21) and real Android hardware benchmarks
+> (**Nothing Phone (3a)** `A059`, Android 17 / API 37, signed R8 `0.159.0`) were measured live on `2026-12-23`.
 
 ## How to run
 
@@ -71,13 +70,21 @@ on 2,400 entries / 520 shifts (catching accidental O(n²) regressions or cache m
    - R8 + resource shrinking runs inside a memory-capped systemd cgroup (`./scripts/release-r8-safe.sh`, `MemoryMax=6G`).
    - Current signed R8 APK (`0.158.0`): **8.62 MB** (`8,624,388` bytes, includes SQLCipher native libs + PDFBox + Compose Multiplatform + variable fonts).
 
-## Real-hardware Android benchmarks (pending ADB run)
+## Real-hardware Android benchmarks (`2026-12-23` · Nothing Phone (3a) `A059`, Android 17 / API 37)
 
-| Metric | Historical v0.18 baseline | Current (`0.159+`) status |
-|---|---|---|
-| Cold start (`TotalTime`) | 352–437 ms (R8, Nothing Phone) | **Pending** `./scripts/perf-device.sh` on Pixel 8a & Nothing Phone (3a) |
-| Frame pacing (`Janky frames %`, p90/p95/p99) | Not recorded in v0.18 | **Pending** `./scripts/perf-device.sh` (`dumpsys gfxinfo`) |
-| Post-launch frame burst / Liquid Glass nav | Watchlist on low-end GPU | Verify via `gfxinfo` during tab switch & Today/Summary fling |
+Measured on signed R8 **`0.159.0`** (`app.baki.compose`, code `385`, live encrypted SQLCipher ledger) via
+`./scripts/perf-device.sh 001511517000957 5`:
+
+| Metric | Historical v0.18 baseline | Measured `0.159.0` R8 (`A059`, API 37) | Notes |
+|---|---|---|---|
+| Cold start (`TotalTime`, 5 runs) | 352–437 ms *(pre-SQLCipher JSON)* | **914 – 973 ms (median 932 ms)** | Includes native dynamic splash held until SQLCipher opens the encrypted DB & loads the live ledger |
+| Interactive scroll (`815` frames, 10 rapid flings) | Not recorded in v0.18 | **9 / 815 janky frames (`1.10%`)** | **98.9% smooth frames**; zero frames > 28 ms |
+| Scroll frame percentiles (`dumpsys gfxinfo`) | Not recorded in v0.18 | **p50 `11 ms` · p90 `13 ms` · p95 `14 ms` · p99 `18 ms`** | GPU histogram clustered at **7 ms** (`649/815` frames) |
+| Android instrumentation lane (`./scripts/android-test.sh`) | Not run on API 37 | **6 / 6 PASS (`11.20 s`, 0 skipped)** | Compose UI nav + clean-install SQLCipher `.bak` restore + cross-platform Desktop→Android SQLCipher DB read |
+
+### Cold-start run log (`0.159.0` R8 on `A059`)
+- Run 1: `973 ms` · Run 2: `932 ms` · Run 3: `925 ms` · Run 4: `963 ms` · Run 5: `914 ms`
+- Cold-start splash/first-render burst: `10` frames (`p50 14 ms`, `p90 125 ms`) during initial encrypted DB open + first Compose layout, then settles immediately (`1.10%` jank across 815 interactive scroll frames).
 
 ## Remaining optimization opportunities
 

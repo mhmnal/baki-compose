@@ -1,6 +1,6 @@
 # Backlog & QA Checklist — 2026-12-23
 
-Current shipped baseline: **0.158.0** (`2c91b89`, 387 tests green — 361 app + 26 server; Desktop `0.158.0` installed, R8 APK published on `/dl`). Branch `feat/0.159-pure-cents-cleanup-docs` queued for **0.159.0**.
+Current shipped baseline: **0.159.0** (`da07186`, 388 tests green — 362 app + 26 server; Desktop `0.159.0` + Nothing Phone (3a) `0.159.0` R8 installed, APK published on `/dl`). Branch `feat/0.159-hardware-proof-benchmarks` verified **6/6** Android instrumentation tests & real hardware perf benchmarks on Nothing Phone (3a) (`A059`, API 37).
 
 ## Fast dev commands
 
@@ -25,25 +25,20 @@ Current shipped baseline: **0.158.0** (`2c91b89`, 387 tests green — 361 app + 
 
 ## Active / Next Work
 
-### 1. Pure-Cents Caller Migration, Dead-Code Cleanup & Doc Refresh (`0.159.0` — in progress)
-- Migrate remaining aggregate/UI callers (`Totals.kt`, `ReservedFunds.kt`, `WeekClose.kt`, `StatementIncome.kt`, `DriverAnalytics.kt`, `ShiftDebriefSheet.kt`, `SummaryScreen.kt`, `DeskShiftsAndRoutesScreens.kt`) onto `ShiftMetrics.*Cents`, `Statement.*Cents`, and `Fund.*Cents`.
-- Align `PureCentsPrecisionTest` with Grab's negative-deduction parser convention (`incomeCents + deductionsCents == weeklyCents`) and verify multi-caller exact-cent parity.
-- Remove dead retired Week Close UI/model stubs (`SummaryScreen.kt` unused `WeekCloseCard` / `WeekPickerSheet` / `StatementCover`; `DataHealth.kt` retired `openWeek` / `weekVariances`).
-- Split `MoreScreen.kt` (1,718 LOC) into `MoreScreen.kt` + `MoreMoneySection.kt` + `MoreWorkAndAppSections.kt`.
-- Refresh `README.md` and `PERFORMANCE.md` with live `2026-12-23` JVM benchmark numbers.
+### 1. Real-Hardware Proof & Benchmarks (completed on Nothing Phone 3a — ready for patch/minor ship)
+- Fixed `MainActivity.onCreate` intent reset stripping `CATEGORY_LAUNCHER`/`component` (broke AndroidX `ActivityScenario`), fixed `scripts/android-test.sh` `.verify.debug` package ID, fixed `scripts/perf-device.sh` `app.baki.MainActivity` + wake + 10-fling scroll `gfxinfo`, and updated `BakiSmokeTest` top-bar `"Settings"` matcher.
+- Ran full Android instrumentation suite on Nothing Phone (3a) (`A059`, API 37): **6 / 6 PASS** (`11.20 s`, 0 skipped) including live Compose tab navigation & clean-install Android SQLCipher backup-restore drill.
+- Measured real `0.159.0` R8 performance on `A059`: **932 ms median cold start** (`914–973 ms`), **1.10% scroll jank** (`9/815` frames; `p50 11 ms`, `p90 13 ms`, `p95 14 ms`, `p99 18 ms`); recorded in `PERFORMANCE.md`.
 
-### 2. Historical 7-Week Grab Statement Audit (`2026-W44`–`W50`)
-- Compare the 7 uploaded Grab weekly statement PDFs against the live ledger (`~/.local/share/baki-server/data.json`), accounting for standalone income entries without shift records and auto-posted statement extras, and produce an actionable gap-closure checklist.
+### 2. Historical 7-Week Grab Statement Audit (`2026-W44`–`W50` — audit complete)
+- Forensic audit complete: re-importing 5 pre-`0.146` PDFs (`W45`, `W46`, `W48`, `W49`, `W50`) recovers RM 248.01 of missing auto-posted extras; recategorizing 2 standalone `otherin` jobs in W50 (`12-09`, `12-10`) + cleaning W49's manual gap entry & W48's baked-in shift tips closes almost every gap. Ready to apply whenever the user confirms.
 
-### 3. Real-Hardware Proof & Benchmarks (when Pixel 8a or Nothing Phone 3a connects via ADB)
-- Install `0.159.0` signed APK via ADB, run `./scripts/android-test.sh` and `./scripts/perf-device.sh`.
-- Record real cold-start ms & `dumpsys gfxinfo` frame timings in `PERFORMANCE.md`.
-- Run a fresh blind dual-agent 100-point audit (Gemini + DeepSeek) targeting **85+/100**.
-
-### 4. Deferred / Watchlist
-- Retire legacy JSON runtime storage engine once real-device clean-install encrypted SQLite restore is also confirmed on hardware.
-- Automate off-laptop Google Drive mirror (`BAKI_BACKUP_MIRROR_DIR` or scheduled upload).
-- Split remaining large files (`Repo.kt`, `App.kt`, `server/server.mjs`) incrementally when touching those domains (note `DurabilityTest.kt` reads `Repo.kt` by filename).
+### 3. Next Engineering Opportunities
+- **Trim Android cold-start time (`932 ms → <550 ms`)**: regenerate `baseline-prof.txt` on API 37 hardware and profile SQLCipher open + initial Compose layout on startup.
+- **Pixel 8a visual & Dynamic Color hardware smoke** (when Pixel 8a is connected): verify AOSP `BackgroundBlurDrawable` frost, GPU sheet blur, Dynamic Color adaptive icon/splash, and Tailscale 5G sync.
+- **Retire legacy JSON runtime storage engine** (now that clean-install Android SQLCipher restore is proven on real hardware — confirm on one final production-size restore drill before removing JSON engine).
+- **Automate off-laptop Google Drive mirror** (`BAKI_BACKUP_MIRROR_DIR` or scheduled upload).
+- **Split remaining large files** (`Repo.kt`, `App.kt`, `server/server.mjs`) incrementally when touching those domains (note `DurabilityTest.kt` reads `Repo.kt` by filename).
 
 ## Post-`ship` Hardware Smoke Checklist
 
@@ -55,4 +50,4 @@ Previews prove layout and palette; verify these on real hardware after installin
 - [ ] **GPS (`DistanceTracker`):** short drive verifies distance accumulation and HD route trace save.
 - [ ] **Pixel 8a:** verify AOSP `BackgroundBlurDrawable` frost, GPU sheet blur, Dynamic Color icon/splash, and Tailscale 5G sync (`http://100.76.195.59:8787`).
 - [ ] **Desktop (`0.158.0+`):** verify `Ctrl+K` palette, `DeskOverview` Reserved Funds & Driver Intelligence cards, `DeskAudit` `All`/`Closed`/`Open` filter, and `Settings → Text size` (`100%`/`115%`/`130%`).
-- [ ] **Hardware perf & instrumentation:** run `./scripts/android-test.sh` and `./scripts/perf-device.sh` via USB ADB and log numbers into `PERFORMANCE.md`.
+- [x] **Hardware perf & instrumentation (`Nothing Phone 3a`, API 37):** `6/6` Android tests passed (`11.20 s`), `0.159.0` R8 measured at `932 ms` median cold start and `1.10%` scroll jank (`p95 14 ms`, `p99 18 ms`) in `PERFORMANCE.md`.
