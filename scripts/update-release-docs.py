@@ -54,6 +54,7 @@ for name in ["AGENTS.md", "HANDOFF.md"]:
     text = re.sub(r"(?m)^Phone         .*$", f"Phone         {args.phone}", text)
     text = re.sub(r"(?m)^Desktop       .*$", f"Desktop       {args.desktop}", text)
     text = re.sub(r"dist/baki-compose-[0-9.]+\.apk", args.apk, text)
+    text = re.sub(r"Current release: \*\*[0-9.]+ / code [0-9]+\*\*\.", f"Current release: **{args.version} / code {args.code}**.", text)
     text = re.sub(r"(?m)^Current release: .*$", f"Current release: **{args.version} / code {args.code}**.", text)
     text = re.sub(r"(?m)^Phone: .*$", f"Phone: **{args.phone}**", text)
     text = re.sub(r"(?m)^Desktop: .*$", f"Desktop: **{args.desktop}**", text)
