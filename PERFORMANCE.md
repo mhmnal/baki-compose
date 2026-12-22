@@ -1,110 +1,86 @@
 # Performance audit
 
-> **Baseline note (2026-11-08):** measured 2026-11-06 around v0.18 on the current hardware. The
-> algorithms and test harness have not changed materially; rerun the benchmark before quoting numbers
-> for a newer build.
+> **Last refreshed:** 2026-12-23 (`0.159.0` pre-ship branch, JDK 21 on HP Victus 16, 16 GB RAM).
+> JVM algorithmic benchmarks below were re-measured live on `2026-12-23`. Real-device Android cold-start
+> and `dumpsys gfxinfo` frame-pacing numbers for `0.158–0.159` are **pending USB ADB hardware measurement**
+> via `./scripts/perf-device.sh` (Pixel 8a / Nothing Phone 3a).
 
-Measured on this machine and on the Nothing Phone, 2026-11-06.
-Benchmark harness: `composeApp/src/desktopTest/.../Benchmark.kt` — a synthetic year
-(2,400 entries, 520 shifts) so the numbers are about the algorithms, not the current 6 shifts.
+## How to run
 
-Run it with:
+```bash
+# 1. Synthetic-year JVM hot-path yardstick (2,400 entries, 520 shifts, 20-run average)
+./scripts/test-safe.sh :composeApp:desktopTest --tests app.baki.Benchmark --offline --rerun-tasks
 
+# 2. Regression scale gates (asserts strict upper bounds on 2,400 entries / 520 shifts)
+./scripts/test-safe.sh :composeApp:desktopTest --tests app.baki.PerformanceTest --offline
+
+# 3. Real Android hardware cold-start + scroll gfxinfo benchmark (requires USB/wireless ADB)
+./scripts/perf-device.sh
 ```
-./gradlew :composeApp:desktopTest --tests "app.baki.Benchmark" --rerun-tasks
-```
 
-## Stage 1 — Algorithms and primary bottlenecks
+## Live JVM benchmark baseline (`2026-12-23`)
 
-**`hourHeatmap` was O(n²).** For every shift it called `overheadPerHour(store, month)`, which scans
-every shift. 520 shifts meant 270,400 iterations per redraw.
+Measured via `composeApp/src/desktopTest/kotlin/app/baki/Benchmark.kt` on a synthetic full year of driving
+(**2,400 entries, 520 shifts**, 3 warmup runs + 20 timed runs per hot path):
 
-| | before | after |
+| Hot path | Measured (`2026-12-23`) | Complexity / notes |
+|---|---:|---|
+| `all shifts metrics` (520 shifts) | **0.08 ms/run** | Pure integer-cent `shiftMetrics` pass |
+| `monthCost` | **0.15 ms/run** | Single-month filter + running/upkeep sum |
+| `monthTotals` | **0.28 ms/run** | Integer-cent income/expense roll-up |
+| `measuredEconomy` | **0.30 ms/run** | Odometer-anchored fuel scan |
+| `expensesByCategory(month)` | **0.31 ms/run** | Month category group + sort |
+| `budgetUsage` | **0.38 ms/run** | Bounded 6-month carry walk |
+| `fundStats(all)` | **1.00 ms/run** | Exact-cent Fuel & Wear reserve roll-up |
+| `monthCostSeries(4)` | **1.03 ms/run** | 4-month trailing cost series |
+| `mergeStores` (full year + `fieldUpdated`) | **1.27 ms/run** | Per-record LWW + per-field settings merge |
+| `json encode` (`Store`) | **2.26 ms/run** | `kotlinx.serialization` full store encode |
+| `json decode` (`Store`) | **2.45 ms/run** | `kotlinx.serialization` full store decode |
+| `hourHeatmap` (520 shifts) | **2.98 ms/run** | O(n) single-pass month-hours + memoised DOW (down from 12.71 ms O(n²)) |
+
+## Automated scale regression gates (`PerformanceTest.kt`)
+
+Every release gate (`./scripts/test-safe.sh :composeApp:desktopTest`) enforces 7 non-regression latency floors
+on 2,400 entries / 520 shifts (catching accidental O(n²) regressions or cache misses):
+
+- 20× `monthTotals` < 200 ms
+- 12-month grid (`monthTotals` × 12) < 300 ms
+- 10× `latestWeekWithData` + `targetStreak` < 300 ms
+- Full-store JSON decode < 500 ms
+- 100× cached `AnalyticsCache.computeStats` reads < 25 ms
+- 1,500-entry + 300-shift `mergeStores` with per-field `Settings.fieldUpdated` < 250 ms
+- `computeDeskOverviewIntel` with unified `ReservedFund`s on 2,400 entries < 250 ms
+
+## Architecture optimizations shipped (`0.18 → 0.158`)
+
+1. **Zero-jank UI & rendering (`0.151–0.154`):**
+   - Removed heavy third-party `kyant:backdrop` runtime blur pipeline; replaced with native Android 17 AOSP `BackgroundBlurDrawable` window frost and GPU sheet blur (zero per-frame software blur stalls).
+   - Added `AnalyticsCache` (asynchronous off-main computation + structural cache keyed on store/date) so `Today`, `Summary`, and `DeskOverview` never recompute `hourHeatmap`, `DriverRhythm`, `FatigueCurve`, or `CoPilot` insights during scroll frames.
+   - Added `RouteOverlayCache` so HD route polylines & bounds stay cached across recompositions.
+   - Added `RepoPreloader` + fast `90 ms` tab crossfades (`BakiMotion.TabFadeMs`).
+   - Scoped `repo.status` reads to header pills and keyed all `LazyColumn` items by stable record IDs.
+2. **Encrypted SQLite persistence (`0.64 → 0.155`):**
+   - Normalized encrypted SQLite (SQLCipher on Android, SQLite3MultipleCiphers on Desktop; schema v4) with a single persistent handle and diff-only row writes off the UI dispatcher.
+   - `OperationLog` coalesces redundant `store/replace` snapshots while preserving individual entry ops, keeping outbox replay fast after long offline periods.
+3. **Sync & payload efficiency (`server/server.mjs`):**
+   - `ETag` + `304 Not Modified` on `GET /api/data` (0-byte body when unchanged).
+   - `gzip` response compression on full pulls (~73% wire reduction).
+   - Event-driven uploads (`pendingPush` bit): zero idle uploads when nothing changed.
+   - GPS `live.json` writes coalesced to every **25 m or 3 s**.
+4. **Release packaging (`0.158.0`):**
+   - R8 + resource shrinking runs inside a memory-capped systemd cgroup (`./scripts/release-r8-safe.sh`, `MemoryMax=6G`).
+   - Current signed R8 APK (`0.158.0`): **8.62 MB** (`8,624,388` bytes, includes SQLCipher native libs + PDFBox + Compose Multiplatform + variable fonts).
+
+## Real-hardware Android benchmarks (pending ADB run)
+
+| Metric | Historical v0.18 baseline | Current (`0.159+`) status |
 |---|---|---|
-| `hourHeatmap` | **12.71 ms** | **1.33 – 3.04 ms** (median ≈ 2.5) |
+| Cold start (`TotalTime`) | 352–437 ms (R8, Nothing Phone) | **Pending** `./scripts/perf-device.sh` on Pixel 8a & Nothing Phone (3a) |
+| Frame pacing (`Janky frames %`, p90/p95/p99) | Not recorded in v0.18 | **Pending** `./scripts/perf-device.sh` (`dumpsys gfxinfo`) |
+| Post-launch frame burst / Liquid Glass nav | Watchlist on low-end GPU | Verify via `gfxinfo` during tab switch & Today/Summary fling |
 
-The rewrite does one pass to total hours per month, then a map lookup per shift — O(n). Date parsing
-and `"HH:MM"` splitting are memoised per distinct date. Even the worst observed run is ~4× faster;
-complexity is linear now.
+## Remaining optimization opportunities
 
-**Recomposition was the bigger real-world cost.** Every sync tick (≈20 s) flipped `repo.status`,
-and because the status was read in `AppContent`, the whole tree recomposed and re-ran every
-aggregation. Fixed by:
-
-- `Header` reads `repo.status` itself — a sync tick now re-draws one row
-- `dayTotals` / `entriesOn` / `shiftsOn` / `monthTotals` / `fundStats` / `expensesByCategory` /
-  `monthCost(Series)` / `budgetUsage` / heatmap blocks memoised with `remember(store, …)`
-- `LazyColumn` items keyed by id in Today, Spending and Shifts
-
-## Stage 2 — Data pipelines and memory
-
-**The 20-second loop uploaded the entire store every time.** Each `sync()` pushed the full JSON
-(≈12 KB today, ≈200 KB at a year of data) whether or not anything had changed — every 20 seconds,
-on a mobile connection.
-
-- Pushes are now **event-driven**: a mutation pushes; success clears a `pendingPush` flag; the
-  polling loop only pushes when a previous push failed.
-- `sync()` skips the disk write entirely when the merge changed nothing (encode + AES-GCM + write
-  is ~5 ms and a flash write).
-- The GPS tracker coalesced `live.json` writes from *every fix* to **25 m or 3 s**, whichever comes
-  first. Each write was a JSON encode + encrypt + file write.
-
-## Stage 3 — Network, caching, delivery
-
-Server (`grab-tracker/server.mjs`):
-
-- **ETag + 304** on `GET /api/data`. An unchanged store now costs a header round-trip:
-  `304 Not Modified`, **0 bytes**.
-- **gzip** when the client accepts it: **12,034 → 3,233 bytes** (−73%).
-
-Client:
-
-- `TrackerClient` keeps the last ETag and sends `If-None-Match`; `pull()` returns `null` on 304 and
-  `Repo.sync()` returns early without merging or writing.
-
-Delivery:
-
-- **R8 + resource shrinking** enabled for release.
-  **10,377,655 B → 2,701,566 B (−74%)**.
-- Verified on a real device under a separate package id (`app.baki.compose.verify`): cold launch ok,
-  synced from the server, rendered live data, no `AndroidRuntime` errors. The test package was
-  uninstalled afterwards; nothing was distributed.
-
-## Stage 4 — Rendering and responsiveness
-
-- Aggregations memoised (above), list keys, status reads scoped.
-- Release build cold start: **1,237 – 1,260 ms (debug) → 352 – 437 ms (R8)**.
-
-## Stage 5 — Final numbers
-
-| metric | before | after |
-|---|---|---|
-| `hourHeatmap` (520 shifts) | 12.71 ms | 1.33 – 3.04 ms |
-| pull payload (gzip) | 12,034 B | 3,233 B |
-| pull when unchanged | full body | 304, 0 B |
-| uploads per hour idle | ~180 full-store pushes | 0 |
-| APK size | 10.38 MB | 2.70 MB |
-| cold start | ~1.25 s | ~0.39 s |
-| tests | 52 | **53, all green** |
-
-Non-regressions checked: 53 tests, the writing paths (add/edit/delete/shift/payout), cover logic,
-merge/tombstones, and the app running against the real server.
-
-## Known remaining opportunities
-
-1. **Baseline profile** — would cut the remaining ~350 ms startup further. Needs a device-trace run;
-   worth doing before any public release.
-2. **Incremental sync protocol** — POST currently sends the whole store. A `{since}` delta would
-   matter only well beyond a year of data.
-3. **Haze/glass cost** — the blur re-renders on scroll. Tiering already disables it on weak GPUs
-   (and on this phone it is off); a "pause while scrolling" would help mid-range devices.
-4. **Storage** — JSON + full rewrite is fine at this size. If entries reach tens of thousands,
-   SQLite with indices replaces `saveLocal`.
-
-## Deployment note
-
-The server changes (ETag, gzip) only take effect after the service is restarted:
-
-```
-systemctl --user restart baki-sync
-```
+1. **Fresh Baseline Profile (`baseline-prof.txt`)** — regenerate on API 37 hardware after the `0.154–0.159` UI and pure-cents refactors to trim cold-start JIT time.
+2. **Incremental delta sync (`POST /api/data` `{since}`)** — full-store push is fast at ~200 KB/year (2.3 ms encode), only worth adding if history grows past multi-year / 10k+ entries.
+3. **Retire legacy JSON runtime storage engine** — once real-device clean-install encrypted SQLite restore is also proven on hardware.
