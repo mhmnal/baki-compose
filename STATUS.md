@@ -1,5 +1,23 @@
 # Baki — current status
 
+## Release — 0.159.1 (2026-12-23)
+
+| | |
+|---|---|
+| Version | **0.159.1** |
+| versionCode | **386** |
+| APK | `dist/baki-compose-0.159.1.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `c5b31bc225c7953a5bbbea626332aa5e85f5748887b01cac8ec214076cd4b606` |
+| Tests | **388 tests, 0 failures** |
+| Phone | **0.159.1 R8 installed on Nothing Phone 3a** |
+| Desktop | **0.159.1 installed** |
+| Handoff | `feat/0.159-hardware-proof-benchmarks` |
+
+### Changed
+
+- fix(android): preserve launcher intent for ActivityScenario and fix device test/perf scripts
+- docs(perf): record Nothing Phone 3a 0.159.0 R8 benchmarks and 6/6 Android test proof
+
 ## Release — 0.159.0 (2026-12-23)
 
 | | |
