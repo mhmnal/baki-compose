@@ -97,8 +97,8 @@ fun computeDriverRhythm(
 
     for (sh in recent) {
         val m = operatingMetrics(store, sh)
-        val netHrCents = ((m.netHr ?: 0.0) * 100.0).roundToLong()
-        val netCents = (m.net * 100.0).roundToLong()
+        val netHrCents = m.netPerHourCents ?: 0L
+        val netCents = m.netCents
         val dow = runCatching { LocalDate.parse(sh.date).dayOfWeek.ordinal + 1 }.getOrNull() // 1..7
         if (dow != null && dow in 1..7) {
             dayRates[dow - 1].add(netHrCents to netCents)
@@ -160,7 +160,7 @@ fun computeBillsMilestone(store: Store, month: String): BillsMilestone {
     val recentNets = store.shifts
         .sortedWith(compareByDescending<Shift> { it.date }.thenByDescending { it.start })
         .take(15)
-        .map { (operatingMetrics(store, it).net * 100.0).roundToLong() }
+        .map { operatingMetrics(store, it).netCents }
         .filter { it > 0L }
         .sorted()
 
@@ -224,14 +224,14 @@ fun computeCoverCliffAdvice(
     val remMin = ((paidUntil - nowMs) / 60_000L).toInt()
     if (remMin !in 1..90) return null
 
-    val feeCents = (store.settings.profit.grabInsurance * 100.0).roundToLong().coerceAtLeast(100L)
+    val feeCents = cents(store.settings.profit.grabInsurance).coerceAtLeast(100L)
     val nextInstant = kotlinx.datetime.Instant.fromEpochMilliseconds(paidUntil + 15 * 60_000L)
     val nextDt = nextInstant.toLocalDateTime(tz)
     val nextHour = nextDt.hour
     val nextWindowId = WINDOW_SPECS.firstOrNull { nextHour in it.hours }?.id ?: "late"
     val rhythm = computeDriverRhythm(store, today = nextDt.date.toString())
     val window = rhythm.windows.firstOrNull { it.id == nextWindowId }
-    val targetCents = (store.settings.profit.targetRate.coerceAtLeast(10.0) * 100.0).roundToLong()
+    val targetCents = cents(store.settings.profit.targetRate.coerceAtLeast(10.0))
     val expectedCents = if (window != null && window.shifts >= 2 && window.avgNetPerHourCents > 0L) {
         window.avgNetPerHourCents
     } else {
@@ -247,9 +247,9 @@ fun computeCoverCliffAdvice(
         "Cover renews in $remText · good moment to wrap"
     }
     val detail = if (worthRenewing) {
-        "$blockLabel avg RM ${rm(expectedCents / 100.0)}/h — renewing RM ${rm(feeCents / 100.0)} pays back in ~${breakEvenMins}m."
+        "$blockLabel avg RM ${rm(expectedCents)}/h — renewing RM ${rm(feeCents)} pays back in ~${breakEvenMins}m."
     } else {
-        "$blockLabel avg RM ${rm(expectedCents / 100.0)}/h — crossing 24h needs ~${breakEvenMins}m just to clear RM ${rm(feeCents / 100.0)}."
+        "$blockLabel avg RM ${rm(expectedCents)}/h — crossing 24h needs ~${breakEvenMins}m just to clear RM ${rm(feeCents)}."
     }
     return CoverCliffAdvice(
         minutesRemaining = remMin,

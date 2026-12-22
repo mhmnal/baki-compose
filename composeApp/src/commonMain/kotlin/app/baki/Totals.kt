@@ -30,8 +30,8 @@ data class OperatingTotals(
 private fun operatingFor(store: Store, shifts: List<Shift>): OperatingTotals {
     val cfg = store.settings.profit
     val rows = shifts.map { shiftMetrics(it, cfg, overheadPerHour(store, it.date.take(7))) }
-    val earnings = cents(rows.sumOf { it.gross })
-    val net = cents(rows.sumOf { it.net })
+    val earnings = rows.sumOf { it.grossCents }
+    val net = rows.sumOf { it.netCents }
     return OperatingTotals(earnings, earnings - net, net, rows.sumOf { it.hrs }, rows.size)
 }
 
@@ -112,61 +112,94 @@ data class Fund(
     val monthSpent: Double = spent,
     val manual: Double = 0.0,
     val monthManual: Double = 0.0,
+    val accruedCents: Long = cents(accrued),
+    val spentCents: Long = cents(spent),
+    val monthAccruedCents: Long = cents(monthAccrued),
+    val monthSpentCents: Long = cents(monthSpent),
+    val manualCents: Long = cents(manual),
+    val monthManualCents: Long = cents(monthManual),
 ) {
-    val balance: Double get() = accrued - spent + manual
-    val monthNet: Double get() = monthAccrued - monthSpent + monthManual
+    val balanceCents: Long get() = accruedCents - spentCents + manualCents
+    val monthNetCents: Long get() = monthAccruedCents - monthSpentCents + monthManualCents
+    val balance: Double get() = balanceCents / 100.0
+    val monthNet: Double get() = monthNetCents / 100.0
 }
 
 data class Funds(val fuel: Fund, val wear: Fund)
 
 fun fundStats(store: Store, month: String? = null): Funds {
     val cfg = store.settings.profit
-    var fuelAcc = 0.0
-    var wearAcc = 0.0
-    var monthFuelAcc = 0.0
-    var monthWearAcc = 0.0
+    var fuelAccCents = 0L
+    var wearAccCents = 0L
+    var monthFuelAccCents = 0L
+    var monthWearAccCents = 0L
     val base = store.settings.reserveBaseOn
     // The reserve is as-of the selected month and optional baseline date.
     fun throughSelected(date: String) = (month == null || date.take(7) <= month) && (base == null || date >= base)
     for (s in store.shifts) {
         if (!throughSelected(s.date)) continue
         val m = shiftMetrics(s, cfg)
-        fuelAcc += m.fuel
-        wearAcc += m.wear
+        fuelAccCents += m.fuelCents
+        wearAccCents += m.wearCents
         if (month == null || s.date.startsWith(month)) {
-            monthFuelAcc += m.fuel
-            monthWearAcc += m.wear
+            monthFuelAccCents += m.fuelCents
+            monthWearAccCents += m.wearCents
         }
     }
     val expenses = store.entries.filter { it.type != "income" && throughSelected(it.date) }
-    val fuelSpent = expenses.filter { isFuelCat(it.cat) }.sumOf { it.amount } / 100.0
-    val wearSpent = expenses.filter { it.cat == "maintenance" || it.cat == "carwash" || it.cat == "roadtax" }
-        .sumOf { it.amount } / 100.0
+    val fuelSpentCents = expenses.filter { isFuelCat(it.cat) }.sumOf { it.amount }
+    val wearSpentCents = expenses.filter { it.cat == "maintenance" || it.cat == "carwash" || it.cat == "roadtax" }
+        .sumOf { it.amount }
     val monthExpenses = expenses.filter { month == null || it.date.startsWith(month) }
-    val monthFuelSpent = monthExpenses.filter { isFuelCat(it.cat) }.sumOf { it.amount } / 100.0
-    val monthWearSpent = monthExpenses.filter { it.cat == "maintenance" || it.cat == "carwash" || it.cat == "roadtax" }
-        .sumOf { it.amount } / 100.0
-    var fuelManual = 0.0
-    var wearManual = 0.0
-    var monthFuelManual = 0.0
-    var monthWearManual = 0.0
+    val monthFuelSpentCents = monthExpenses.filter { isFuelCat(it.cat) }.sumOf { it.amount }
+    val monthWearSpentCents = monthExpenses.filter { it.cat == "maintenance" || it.cat == "carwash" || it.cat == "roadtax" }
+        .sumOf { it.amount }
+    var fuelManualCents = 0L
+    var wearManualCents = 0L
+    var monthFuelManualCents = 0L
+    var monthWearManualCents = 0L
     for (tx in store.reserveTxns) {
         if (!throughSelected(tx.date)) continue
-        val amount = tx.amount / 100.0
         when (tx.fund) {
             "fuel" -> {
-                fuelManual += amount
-                if (month == null || tx.date.startsWith(month)) monthFuelManual += amount
+                fuelManualCents += tx.amount
+                if (month == null || tx.date.startsWith(month)) monthFuelManualCents += tx.amount
             }
             "wear" -> {
-                wearManual += amount
-                if (month == null || tx.date.startsWith(month)) monthWearManual += amount
+                wearManualCents += tx.amount
+                if (month == null || tx.date.startsWith(month)) monthWearManualCents += tx.amount
             }
         }
     }
     return Funds(
-        Fund(fuelAcc, fuelSpent, monthFuelAcc, monthFuelSpent, fuelManual, monthFuelManual),
-        Fund(wearAcc, wearSpent, monthWearAcc, monthWearSpent, wearManual, monthWearManual),
+        Fund(
+            accrued = fuelAccCents / 100.0,
+            spent = fuelSpentCents / 100.0,
+            monthAccrued = monthFuelAccCents / 100.0,
+            monthSpent = monthFuelSpentCents / 100.0,
+            manual = fuelManualCents / 100.0,
+            monthManual = monthFuelManualCents / 100.0,
+            accruedCents = fuelAccCents,
+            spentCents = fuelSpentCents,
+            monthAccruedCents = monthFuelAccCents,
+            monthSpentCents = monthFuelSpentCents,
+            manualCents = fuelManualCents,
+            monthManualCents = monthFuelManualCents,
+        ),
+        Fund(
+            accrued = wearAccCents / 100.0,
+            spent = wearSpentCents / 100.0,
+            monthAccrued = monthWearAccCents / 100.0,
+            monthSpent = monthWearSpentCents / 100.0,
+            manual = wearManualCents / 100.0,
+            monthManual = monthWearManualCents / 100.0,
+            accruedCents = wearAccCents,
+            spentCents = wearSpentCents,
+            monthAccruedCents = monthWearAccCents,
+            monthSpentCents = monthWearSpentCents,
+            manualCents = wearManualCents,
+            monthManualCents = monthWearManualCents,
+        ),
     )
 }
 
@@ -283,7 +316,7 @@ fun cashTruth(store: Store, month: String? = null): CashTruth {
     val recorded = incomeEntries + earned - expenseEntries - tolls
 
     val operating = shifts.sumOf {
-        (shiftMetrics(it, store.settings.profit, overheadPerHour(store, it.date.take(7))).net * 100).roundToLong()
+        shiftMetrics(it, store.settings.profit, overheadPerHour(store, it.date.take(7))).netCents
     }
 
     // A statement is the only honest settlement anchor. Before its last covered day, a shift is
@@ -573,20 +606,20 @@ fun reservesAndCaps(store: Store, month: String): List<MoneyBucket> {
             id = "fuel",
             label = "Fuel reserve",
             kind = BucketKind.RESERVE,
-            balanceCents = (funds.fuel.balance * 100.0).roundToLong(),
-            warning = funds.fuel.balance < 0.0,
+            balanceCents = funds.fuel.balanceCents,
+            warning = funds.fuel.balanceCents < 0L,
             mode = FUND_MODE_AUTO_KM,
-            targetCents = ((store.settings.reserveTargets["fuel"] ?: 0.0) * 100.0).roundToLong(),
+            targetCents = cents(store.settings.reserveTargets["fuel"] ?: 0.0),
             linkedCats = listOf("fuel", "petrol"),
         ),
         MoneyBucket(
             id = "wear",
             label = "Wear reserve",
             kind = BucketKind.RESERVE,
-            balanceCents = (funds.wear.balance * 100.0).roundToLong(),
-            warning = funds.wear.balance < 0.0,
+            balanceCents = funds.wear.balanceCents,
+            warning = funds.wear.balanceCents < 0L,
             mode = FUND_MODE_AUTO_KM,
-            targetCents = ((store.settings.reserveTargets["wear"] ?: 0.0) * 100.0).roundToLong(),
+            targetCents = cents(store.settings.reserveTargets["wear"] ?: 0.0),
             linkedCats = listOf("maintenance", "carwash", "roadtax"),
         ),
     )
@@ -674,27 +707,26 @@ fun weeklyReview(store: Store, weekStart: String): WeeklyReview? {
     val end = addDays(weekStart, 7)
     val shifts = store.shifts.filter { it.date >= weekStart && it.date < end }
     if (shifts.isEmpty()) return null
-    val cfg = store.settings.profit
     val hours = shifts.sumOf { it.hours }
     val metrics = shifts.associateWith { operatingMetrics(store, it) }
-    val net = metrics.values.sumOf { it.net }
-    val perHour = if (hours > 0.01) net / hours else 0.0
+    val netCents = metrics.values.sumOf { it.netCents }
+    val perHour = if (hours > 0.01) (netCents / 100.0) / hours else 0.0
     val fuel = store.entries
         .filter { it.date >= weekStart && it.date < end && it.type != "income" && isFuelCat(it.cat) }
         .sumOf { it.amount }
     val km = shifts.sumOf { shiftKm(it, store.settings.profit) }
     val fuelPerKm = if (km > 0.5) fuel / 100.0 / km else 0.0
     val byDay = shifts.groupBy { it.date }
-        .mapValues { (_, rows) -> rows.sumOf { operatingMetrics(store, it).net } }
+        .mapValues { (_, rows) -> rows.sumOf { metrics.getValue(it).netCents } }
     val best = byDay.maxByOrNull { it.value }
     return WeeklyReview(
         days = byDay.size,
         hours = hours,
-        net = (net * 100).roundToLong(),
+        net = netCents,
         perHour = perHour,
         fuelPerKm = fuelPerKm,
         bestDay = best?.key.orEmpty(),
-        bestNet = ((best?.value ?: 0.0) * 100).roundToLong(),
+        bestNet = best?.value ?: 0L,
     )
 }
 

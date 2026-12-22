@@ -28,10 +28,10 @@ fun postStatementIncome(
     val shiftIncentives = store.shifts
         .filter { it.date >= weekStart && it.date <= weekEnd }
         .sumOf { it.incentive }
-    val incentiveCents = ((statement.incentives * 100).roundToLong() - shiftIncentives).coerceAtLeast(0)
-    val tipsCents = (statement.tips * 100).roundToLong().coerceAtLeast(0)
-    val deliveryCents = (statement.deliveryIncentive * 100).roundToLong().coerceAtLeast(0)
-    val otherPayCents = (statement.otherPayments * 100).roundToLong().coerceAtLeast(0)
+    val incentiveCents = (statement.incentivesCents - shiftIncentives).coerceAtLeast(0L)
+    val tipsCents = statement.tipsCents.coerceAtLeast(0L)
+    val deliveryCents = statement.deliveryIncentiveCents.coerceAtLeast(0L)
+    val otherPayCents = statement.otherPaymentsCents.coerceAtLeast(0L)
     val incomeCats = store.settings.cats.catsIn.map { it.id }.toSet()
     fun cat(preferred: String): String =
         when {

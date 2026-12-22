@@ -53,14 +53,14 @@ fun ShiftDebriefSheet(
     val scheme = MaterialTheme.colorScheme
     val metrics = remember(store, shift) { operatingMetrics(store, shift) }
     val targetRate = store.settings.profit.targetRate
-    val netCents = (metrics.net * 100.0).roundToLong()
-    val grossCents = (metrics.gross * 100.0).roundToLong()
-    val fuelCents = (metrics.fuel * 100.0).roundToLong()
-    val wearCents = (metrics.wear * 100.0).roundToLong()
-    val coverCents = (metrics.grabFee * 100.0).roundToLong()
-    val rate = metrics.netHr ?: 0.0
+    val netCents = metrics.netCents
+    val grossCents = metrics.grossCents
+    val fuelCents = metrics.fuelCents
+    val wearCents = metrics.wearCents
+    val coverCents = metrics.grabFeeCents
+    val rate = (metrics.netPerHourCents ?: 0L) / 100.0
     val beatFloor = rate >= targetRate
-    val rmPerKm = if (metrics.km > 0.1) metrics.net / metrics.km else null
+    val rmPerKm = if (metrics.km > 0.1) (netCents / 100.0) / metrics.km else null
 
     var motion by remember(shift.id) { mutableStateOf<RouteMotionStats?>(null) }
     var deadhead by remember(shift.id) { mutableStateOf<ShiftDeadheadStats?>(null) }
@@ -190,9 +190,12 @@ fun ShiftDebriefSheet(
                 if (coverCents > 0L) {
                     DebriefLine("Grab cover", "−RM ${rm(coverCents)}", scheme.onSurfaceVariant)
                 }
-                val extraCents = if (shift.reimbursedTolls) 0L else shift.extra
+                val extraCents = metrics.extraCostCents
                 if (extraCents > 0L) {
                     DebriefLine("Tolls / extra", "−RM ${rm(extraCents)}", scheme.onSurfaceVariant)
+                }
+                if (metrics.overheadCents > 0L) {
+                    DebriefLine("Fixed overhead", "−RM ${rm(metrics.overheadCents)}", scheme.onSurfaceVariant)
                 }
                 HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
                 DebriefLine("True net", "RM ${rm(netCents)}", if (netCents < 0L) scheme.error else scheme.tertiary, bold = true)

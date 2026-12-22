@@ -33,7 +33,7 @@ fun weekCloseView(store: Store, weekStart: String): WeekCloseView {
     val shifts = store.shifts.filter { it.date >= weekStart && it.date < end }
     val statement = store.statements[weekStart]
     val close = store.weekCloses[weekStart]
-    val net = shifts.sumOf { operatingMetrics(store, it).net * 100 }.roundToLong()
+    val net = shifts.sumOf { operatingMetrics(store, it).netCents }
     val gross = shifts.sumOf { it.gross + it.incentive }
     val autoIds = autoStatementEntryIds(weekStart)
     val standaloneEntries = store.entries.filter {
@@ -46,8 +46,8 @@ fun weekCloseView(store: Store, weekStart: String): WeekCloseView {
         .sumOf { it.amount }
     val payouts = shifts.sumOf { sh -> sh.payouts.sumOf { it.c } }
     val received = close?.receivedCents ?: payouts
-    val statementWeekly = statement?.let { (it.weekly * 100).roundToLong() }
-    val statementGross = statement?.let { (it.income * 100).roundToLong() }
+    val statementWeekly = statement?.weeklyCents
+    val statementGross = statement?.incomeCents
     val reconciledGross = gross + standaloneEarnings + statementAutoIncome
     return WeekCloseView(
         weekStart = weekStart,
@@ -125,7 +125,7 @@ fun weekReadiness(
     alreadyAllocated: Boolean,
     closedReceivedCents: Long = 0L,
 ): WeekReadiness {
-    val statementCents = view.statement?.let { (it.weekly * 100).roundToLong() }
+    val statementCents = view.statement?.weeklyCents
     val received = enteredReceivedCents.takeIf { it > 0L } ?: closedReceivedCents
     val receivedMatches = statementCents != null && received == statementCents
     val allocationComplete = alreadyAllocated || remainingCapacityCents <= 0L

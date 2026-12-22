@@ -151,14 +151,14 @@ fun reservedFundBalances(store: Store, month: String): List<ReservedFundBalance>
                     else -> null
                 }
                 if (stat != null) {
-                    val balanceCents = (stat.balance * 100.0).roundToLong()
+                    val balanceCents = stat.balanceCents
                     results += ReservedFundBalance(
                         fund = fund,
                         balanceCents = balanceCents,
                         limitCents = fund.targetCents.takeIf { it > 0L },
-                        accruedCents = (stat.accrued * 100.0).roundToLong(),
-                        spentCents = (stat.spent * 100.0).roundToLong(),
-                        manualCents = (stat.manual * 100.0).roundToLong(),
+                        accruedCents = stat.accruedCents,
+                        spentCents = stat.spentCents,
+                        manualCents = stat.manualCents,
                         warning = balanceCents < 0L,
                     )
                 }
