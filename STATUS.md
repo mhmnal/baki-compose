@@ -1,5 +1,24 @@
 # Baki — current status
 
+## Release — 0.159.0 (2026-12-23)
+
+| | |
+|---|---|
+| Version | **0.159.0** |
+| versionCode | **385** |
+| APK | `dist/baki-compose-0.159.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `7e529ac7886a918e2f8df028441ddaf31c6dec6b8801d6d03b429ecac94d5d76` |
+| Tests | **388 tests, 0 failures** |
+| Phone | **0.159.0 R8 installed on Nothing Phone 3a** |
+| Desktop | **0.159.0 installed** |
+| Handoff | `feat/0.159-pure-cents-cleanup-docs` |
+
+### Changed
+
+- refactor(money): migrate aggregate and UI callers to exact integer cents
+- refactor(ui): remove retired Week Close stubs and split MoreScreen into 3 modules
+- docs: refresh README, PERFORMANCE live JVM benchmarks, and backlog triage
+
 ## Release — 0.158.0 (2026-12-21)
 
 | | |

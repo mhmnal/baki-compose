@@ -19,14 +19,14 @@ Never commit `../grab-tracker/data.json`, `backups/`, `tls/`, `ops.json`, `route
 
 ## State
 
-- Tests: **387 green**
-- APK: `dist/baki-compose-0.158.0.apk`, published to `/dl`
-- Desktop: **0.158.0 installed**
-- Phone: **Mobile install pending — no ADB devices enumerated**
+- Tests: **388 green**
+- APK: `dist/baki-compose-0.159.0.apk`, published to `/dl`
+- Desktop: **0.159.0 installed**
+- Phone: **0.159.0 R8 installed on Nothing Phone 3a**
 - No known release-blocking issue
 
 ## First task
 
-**No release is pending. `master` and `handoff/0.94-seal` are aligned at the 0.158.0
+**No release is pending. `master` and `handoff/0.94-seal` are aligned at the 0.159.0
 release. Next is envelope/reserve research and migration design; do not remove the
 JSON engine or existing envelope balances.**
