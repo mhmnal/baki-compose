@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.161.0 (2026-12-24)
+
+| | |
+|---|---|
+| Version | **0.161.0** |
+| versionCode | **388** |
+| APK | `dist/baki-compose-0.161.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `26d41056357214abba4e2d7aa8a75dae7236a41305e19bc3da61fb233df0c7d7` |
+| Tests | **398 tests, 0 failures** |
+| Phone | **0.161.0 R8 installed on Nothing Phone 3a** |
+| Desktop | **0.161.0 installed** |
+| Handoff | `feat/0.161-ops-safety-cents-backup-ux` |
+
+### Changed
+
+- fix(sync,money,backup): serialize /api/ops, restore server sealedRoutes, off-main PBKDF2, and exact UI netCents
+
 ## Release — 0.160.0 (2026-12-24)
 
 | | |
