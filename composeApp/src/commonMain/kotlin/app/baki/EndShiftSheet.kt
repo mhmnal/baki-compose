@@ -288,8 +288,8 @@ fun EndShiftSheet(
                     Spacer(Modifier.height(Space.xs))
                     FoilSecurityStrip(
                         leading = "EST. OPERATING NET",
-                        trailing = "RM ${rm(m.net)} · RM ${rm(hr)}/hr",
-                        mood = if (m.net < 0) BloomMood.NEGATIVE else BloomMood.NORMAL,
+                        trailing = "RM ${rm(m.netCents)} · RM ${rm(hr)}/hr",
+                        mood = if (m.netCents < 0L) BloomMood.NEGATIVE else BloomMood.NORMAL,
                     )
                 }
             }

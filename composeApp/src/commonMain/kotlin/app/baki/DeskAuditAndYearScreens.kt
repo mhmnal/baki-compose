@@ -143,7 +143,7 @@ internal fun DeskAudit(
     }
     val hours = rows.sumOf { it.second.hrs }
     val km = rows.sumOf { it.second.km }
-    val net = rows.sumOf { cents(it.second.net) }
+    val net = rows.sumOf { it.second.netCents }
     val netHr = if (hours > 0) net / 100.0 / hours else 0.0
     val floor = rows.count { it.second.netHr?.let { hr -> hr < cfg.targetRate } == true }
     val payouts = shifts.map(::payoutTruth)
@@ -842,7 +842,7 @@ internal fun DeskStatementPaper(
                 shifts.forEach { sh ->
                     val m = operatingMetrics(store, sh)
                     DeskTableRow(
-                        listOf(sh.date to 1f, sh.start to 0.8f, "%.1f".format(sh.hours) to 0.7f, "%.0f".format(m.km) to 0.7f, "RM ${rm(sh.gross)}" to 1f, "RM ${rm(m.net)}" to 1f),
+                        listOf(sh.date to 1f, sh.start to 0.8f, "%.1f".format(sh.hours) to 0.7f, "%.0f".format(m.km) to 0.7f, "RM ${rm(sh.gross)}" to 1f, "RM ${rm(m.netCents)}" to 1f),
                         alignments = listOf(TextAlign.Start, TextAlign.Start, TextAlign.End, TextAlign.End, TextAlign.End, TextAlign.End),
                     )
                 }

@@ -834,3 +834,91 @@ test('GET /dl returns HTML download index referencing latest release APK', async
     assert.ok(html.includes('0.155.0'));
   });
 });
+
+test('POST /api/ops rollback on 409 drop guard does not poison acceptedSet on retry', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    const seedEntries = Array.from({ length: 10 }, (_, i) => ({
+      id: `e-seed-${i}`,
+      date: '2026-12-20',
+      type: 'expense',
+      cat: 'food',
+      amount: 1000,
+      note: 'seed',
+      updated: '2026-12-20T10:00:00Z',
+    }));
+    await fetch(`${baseUrl}/api/data`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ data: { entries: seedEntries, shifts: [] } }),
+    });
+
+    const newEntry = {
+      id: 'e-retry-survives',
+      date: '2026-12-24',
+      type: 'income',
+      cat: 'earnings',
+      amount: 4200,
+      note: 'must survive retry',
+      updated: '2026-12-24T01:00:00Z',
+    };
+    // Batch mixes a valid upsert op-good-1 with a store replace that triggers 409 drop guard
+    const badBatch = await fetch(`${baseUrl}/api/ops`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        ops: [
+          { id: 'op-good-1', entity: 'entry', entityId: newEntry.id, kind: 'upsert', payload: JSON.stringify(newEntry) },
+          { id: 'op-bad-drop', entity: 'store', entityId: 'store', kind: 'replace', payload: JSON.stringify({ entries: [], shifts: [], tomb: { ids: seedEntries.slice(0, 8).map(e => e.id) } }) },
+        ],
+      }),
+    });
+    assert.equal(badBatch.status, 409);
+
+    // Retrying op-good-1 alone must still apply and persist e-retry-survives
+    const retry = await fetch(`${baseUrl}/api/ops`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        ops: [
+          { id: 'op-good-1', entity: 'entry', entityId: newEntry.id, kind: 'upsert', payload: JSON.stringify(newEntry) },
+        ],
+      }),
+    });
+    assert.equal(retry.status, 200);
+    const after = await (await fetch(`${baseUrl}/api/data`, { headers })).json();
+    assert.ok(after.data.entries.some(e => e.id === 'e-retry-survives' && e.amount === 4200));
+  });
+});
+
+test('concurrent POST /api/ops batches serialize cleanly without losing either batch', async () => {
+  await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
+    const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
+    const mk = (id, amount) => ({
+      id,
+      date: '2026-12-24',
+      type: 'expense',
+      cat: 'fuel',
+      amount,
+      note: id,
+      updated: '2026-12-24T01:00:00Z',
+    });
+    const [r1, r2] = await Promise.all([
+      fetch(`${baseUrl}/api/ops`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ ops: [{ id: 'op-c1', entity: 'entry', entityId: 'e-c1', kind: 'upsert', payload: JSON.stringify(mk('e-c1', 2100)) }] }),
+      }),
+      fetch(`${baseUrl}/api/ops`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ ops: [{ id: 'op-c2', entity: 'entry', entityId: 'e-c2', kind: 'upsert', payload: JSON.stringify(mk('e-c2', 3200)) }] }),
+      }),
+    ]);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    const after = await (await fetch(`${baseUrl}/api/data`, { headers })).json();
+    const ids = new Set(after.data.entries.map(e => e.id));
+    assert.ok(ids.has('e-c1') && ids.has('e-c2'), `Expected both concurrent ops persisted, got: ${[...ids]}`);
+  });
+});

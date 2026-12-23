@@ -1005,48 +1005,54 @@ export function createBakiServer(opts = {}) {
     });
   }
 
-  async function applyOperations(ops, { force = false } = {}) {
-    if (!Array.isArray(ops) || ops.length === 0) throw new Error('ops must be a non-empty array');
-    if (ops.length > 500) throw new Error('too many operations');
-    for (const op of ops) {
-      if (!op || typeof op.id !== 'string' || !op.id) throw new Error('operation missing id');
-      if (op.entity !== 'entry' && op.entity !== 'store') throw new Error('unknown operation entity');
-      if (op.kind !== 'upsert' && op.kind !== 'delete' && op.kind !== 'replace') throw new Error('unknown operation kind');
-      if (op.entity === 'store' && op.kind !== 'replace') throw new Error('store operation must replace');
-      if (op.entity === 'entry' && op.kind !== 'upsert' && op.kind !== 'delete') throw new Error('entry operation must upsert/delete');
-      if (op.entity === 'entry' && op.kind === 'upsert') {
-        try { JSON.parse(op.payload); } catch { throw new Error('invalid entry payload'); }
+  let opsApplyQueue = Promise.resolve();
+  function applyOperations(ops, { force = false } = {}) {
+    const run = opsApplyQueue.then(async () => {
+      if (!Array.isArray(ops) || ops.length === 0) throw new Error('ops must be a non-empty array');
+      if (ops.length > 500) throw new Error('too many operations');
+      for (const op of ops) {
+        if (!op || typeof op.id !== 'string' || !op.id) throw new Error('operation missing id');
+        if (op.entity !== 'entry' && op.entity !== 'store') throw new Error('unknown operation entity');
+        if (op.kind !== 'upsert' && op.kind !== 'delete' && op.kind !== 'replace') throw new Error('unknown operation kind');
+        if (op.entity === 'store' && op.kind !== 'replace') throw new Error('store operation must replace');
+        if (op.entity === 'entry' && op.kind !== 'upsert' && op.kind !== 'delete') throw new Error('entry operation must upsert/delete');
+        if (op.entity === 'entry' && op.kind === 'upsert') {
+          try { JSON.parse(op.payload); } catch { throw new Error('invalid entry payload'); }
+        }
+        if (op.entity === 'store') {
+          try { JSON.parse(op.payload); } catch { throw new Error('invalid store payload'); }
+        }
       }
-      if (op.entity === 'store') {
-        try { JSON.parse(op.payload); } catch { throw new Error('invalid store payload'); }
+      // Work on an isolated copy of accepted IDs; promote to opsCache only after save() + saveOps() succeed.
+      const acceptedSet = new Set(await loadOps());
+      const accepted = [];
+      const prevData = (await load()).data || emptyData();
+      let data = prevData;
+      for (const op of ops) {
+        if (acceptedSet.has(op.id)) { accepted.push(op.id); continue; }
+        data = op.entity === 'entry' ? applyEntryOperation(data, op) : applyStoreOperation(data, op);
+        acceptedSet.add(op.id);
+        accepted.push(op.id);
+        if (acceptedSet.size > OPS_MAX) {
+          const oldest = acceptedSet.values().next().value;
+          acceptedSet.delete(oldest);
+        }
       }
-    }
-    const acceptedSet = new Set(await loadOps());
-    const accepted = [];
-    const prevData = (await load()).data || emptyData();
-    let data = prevData;
-    for (const op of ops) {
-      if (acceptedSet.has(op.id)) { accepted.push(op.id); continue; }
-      data = op.entity === 'entry' ? applyEntryOperation(data, op) : applyStoreOperation(data, op);
-      acceptedSet.add(op.id);
-      accepted.push(op.id);
-      if (acceptedSet.size > OPS_MAX) {
-        const oldest = acceptedSet.values().next().value;
-        acceptedSet.delete(oldest);
+      const guard = checkDropGuard(prevData, data, force);
+      if (guard) {
+        const err = new Error(`Refused sudden >50% ${guard.kind} drop (${guard.before} -> ${guard.after}); pass ?force=1 to confirm`);
+        err.status = 409;
+        err.guard = guard;
+        throw err;
       }
-    }
-    const guard = checkDropGuard(prevData, data, force);
-    if (guard) {
-      const err = new Error(`Refused sudden >50% ${guard.kind} drop (${guard.before} -> ${guard.after}); pass ?force=1 to confirm`);
-      err.status = 409;
-      err.guard = guard;
-      throw err;
-    }
-    const isShrinking = data.entries.length < prevData.entries.length || data.shifts.length < prevData.shifts.length;
-    await save(data, { tag: isShrinking ? 'pre-shrink' : '' });
-    await saveOps(acceptedSet);
-    broadcastChange({ version: cache.version, entries: data.entries.length, at: new Date().toISOString() });
-    return accepted;
+      const isShrinking = data.entries.length < prevData.entries.length || data.shifts.length < prevData.shifts.length;
+      await save(data, { tag: isShrinking ? 'pre-shrink' : '' });
+      await saveOps(acceptedSet);
+      broadcastChange({ version: cache.version, entries: data.entries.length, at: new Date().toISOString() });
+      return accepted;
+    });
+    opsApplyQueue = run.catch(() => {});
+    return run;
   }
 
   /* -------------------- per-route chunk storage --------------------

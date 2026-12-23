@@ -13,7 +13,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class MoreTab(val label: String) { MONEY("Money"), SHIFT("Work"), APP("App") }
 
@@ -53,6 +55,7 @@ internal fun MoreScreen(
         }
     }
     var pendingRestore by remember { mutableStateOf<String?>(null) }
+    var pendingRestorePassphrase by remember { mutableStateOf("") }
     var restoreSummary by remember { mutableStateOf<BackupSummary?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
     var backupPassMode by remember { mutableStateOf<String?>(null) }
@@ -164,9 +167,12 @@ internal fun MoreScreen(
                 backupPassMode = null
                 if (mode == "create") {
                     scope.launch {
-                        val json = runCatching { backupBundleJson(repo) }.getOrNull()
-                        val sealed = json?.let { encryptBackup(it, passphrase) }
-                        val check = sealed?.let { decryptBackup(it, passphrase) }?.let(::summarizeBackup)
+                        val (json, sealed, check) = withContext(Dispatchers.Default) {
+                            val j = runCatching { backupBundleJson(repo) }.getOrNull()
+                            val s = j?.let { encryptBackup(it, passphrase) }
+                            val c = s?.let { decryptBackup(it, passphrase) }?.let(::summarizeBackup)
+                            Triple(j, s, c)
+                        }
                         if (json != null && sealed != null && check != null &&
                             check.entries == repo.store.entries.size && check.shifts == repo.store.shifts.size
                         ) {
@@ -183,16 +189,20 @@ internal fun MoreScreen(
                     }
                 } else {
                     val text = encryptedRestore
-                    val decoded = text?.let { decryptBackup(it, passphrase) }
-                    val summary = decoded?.let { summarizeBackup(it) }
-                    if (text == null || decoded == null || summary == null) {
-                        restoreError = "Wrong passphrase or damaged encrypted backup"
-                        encryptedRestore = null
-                        PlatformEffects.haptic(Haptic.Warn)
-                    } else {
-                        encryptedRestore = null
-                        restoreSummary = summary
-                        pendingRestore = decoded
+                    encryptedRestore = null
+                    scope.launch {
+                        val (decoded, summary) = withContext(Dispatchers.Default) {
+                            val d = text?.let { decryptBackup(it, passphrase) }
+                            d to d?.let { summarizeBackup(it) }
+                        }
+                        if (text == null || decoded == null || summary == null) {
+                            restoreError = "Wrong passphrase or damaged encrypted backup"
+                            PlatformEffects.haptic(Haptic.Warn)
+                        } else {
+                            restoreSummary = summary
+                            pendingRestore = decoded
+                            pendingRestorePassphrase = passphrase
+                        }
                     }
                 }
             },
@@ -231,10 +241,12 @@ internal fun MoreScreen(
                 TextButton(
                     onClick = {
                         val text = pendingRestore
+                        val pass = pendingRestorePassphrase
                         restoreSummary = null
                         pendingRestore = null
+                        pendingRestorePassphrase = ""
                         if (text != null) scope.launch {
-                            val added = repo.importJson(text)
+                            val added = repo.importJson(text, pass)
                             PlatformEffects.successFeedback()
                             ActionFeedback.show(if (added > 0) "Restored · $added new records" else "Backup merged · no new records")
                         }

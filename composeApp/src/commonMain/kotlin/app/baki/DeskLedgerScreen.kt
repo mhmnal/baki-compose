@@ -198,7 +198,7 @@ internal fun DeskLedger(
                 catId = "shift",
                 catLabel = "Shift",
                 note = s.note.ifBlank { "${s.start} · ${"%.1f".format(m.hrs)}h · ${"%.0f".format(m.km)} km" },
-                deltaCents = cents(m.net),
+                deltaCents = m.netCents,
                 isShift = true,
                 shift = s,
                 metrics = m,
@@ -385,11 +385,11 @@ internal fun DeskLedger(
                                     val s = row.shift
                                     val m = row.metrics
                                     DeskMetric("GROSS", "RM ${rm(s.gross)}")
-                                    DeskMetric("FUEL", "−RM ${rm(m.fuel)}")
-                                    DeskMetric("WEAR", "−RM ${rm(m.wear)}")
-                                    DeskMetric("COVER", "−RM ${rm(m.grabFee)}")
-                                    if (m.extraCost > 0.005) DeskMetric("TOLLS", "−RM ${rm(m.extraCost)}")
-                                    DeskMetric("OPERATING", "RM ${rm(m.net)}", tint = if (m.net < 0) scheme.error else scheme.tertiary)
+                                    DeskMetric("FUEL", "−RM ${rm(m.fuelCents)}")
+                                    DeskMetric("WEAR", "−RM ${rm(m.wearCents)}")
+                                    DeskMetric("COVER", "−RM ${rm(m.grabFeeCents)}")
+                                    if (m.extraCostCents > 0L) DeskMetric("TOLLS", "−RM ${rm(m.extraCostCents)}")
+                                    DeskMetric("OPERATING", "RM ${rm(m.netCents)}", tint = if (m.netCents < 0L) scheme.error else scheme.tertiary)
                                     Spacer(Modifier.weight(1f))
                                     TextButton(onClick = { nav.openShift(s.date.take(7), s.id) }) {
                                         Text("Inspect shift →", fontWeight = FontWeight.Bold)

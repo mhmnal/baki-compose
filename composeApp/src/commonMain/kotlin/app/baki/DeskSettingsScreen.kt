@@ -126,6 +126,7 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator, sync: DeskSyncStat
     var routeSync by remember(repo.config.syncRoutes) { mutableStateOf(repo.config.syncRoutes) }
     var saved by remember { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<String?>(null) }
+    var pendingRestorePassphrase by remember { mutableStateOf("") }
     var restoreSummary by remember { mutableStateOf<BackupSummary?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
     var backupPassMode by remember { mutableStateOf<String?>(null) }
@@ -521,8 +522,10 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator, sync: DeskSyncStat
                 backupPassMode = null
                 if (mode == "create") {
                     scope.launch {
-                        val json = runCatching { backupBundleJson(repo) }.getOrNull()
-                        val sealed = json?.let { encryptBackup(it, passphrase) }
+                        val (json, sealed) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            val j = runCatching { backupBundleJson(repo) }.getOrNull()
+                            j to j?.let { encryptBackup(it, passphrase) }
+                        }
                         if (json != null && sealed != null) {
                             val saved = PlatformEffects.exportFile("baki-${todayStamp()}-backup.bak", "application/octet-stream", sealed)
                             if (saved) repo.markBackupExported(json)
@@ -531,16 +534,20 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator, sync: DeskSyncStat
                     }
                 } else {
                     val text = encryptedRestore
-                    val decoded = text?.let { decryptBackup(it, passphrase) }
-                    val summary = decoded?.let { summarizeBackup(it) }
-                    if (text == null || decoded == null || summary == null) {
-                        restoreError = "Wrong passphrase or damaged encrypted backup"
-                        encryptedRestore = null
-                        PlatformEffects.haptic(Haptic.Warn)
-                    } else {
-                        encryptedRestore = null
-                        restoreSummary = summary
-                        pendingRestore = decoded
+                    encryptedRestore = null
+                    scope.launch {
+                        val (decoded, summary) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            val d = text?.let { decryptBackup(it, passphrase) }
+                            d to d?.let { summarizeBackup(it) }
+                        }
+                        if (text == null || decoded == null || summary == null) {
+                            restoreError = "Wrong passphrase or damaged encrypted backup"
+                            PlatformEffects.haptic(Haptic.Warn)
+                        } else {
+                            restoreSummary = summary
+                            pendingRestore = decoded
+                            pendingRestorePassphrase = passphrase
+                        }
                     }
                 }
             },
@@ -564,10 +571,12 @@ internal fun DeskSettings(repo: BakiRepo, nav: DeskNavigator, sync: DeskSyncStat
             confirmButton = {
                 TextButton(onClick = {
                     val text = pendingRestore
+                    val pass = pendingRestorePassphrase
                     restoreSummary = null
                     pendingRestore = null
+                    pendingRestorePassphrase = ""
                     if (text != null) scope.launch {
-                        val added = repo.importJson(text)
+                        val added = repo.importJson(text, pass)
                         note(if (added > 0) "Restored $added records" else "Backup merged")
                     }
                 }) { Text("Restore") }

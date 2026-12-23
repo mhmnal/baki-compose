@@ -256,6 +256,7 @@ fun stampChangedSettingsFields(prev: Settings, next: Settings, at: String = nowI
         if (a != b) stamps[key] = at
     }
     check("name", prev.name, next.name)
+    check("cats", prev.cats, next.cats)
     check("profit", prev.profit, next.profit)
     check("gpsCorrection", prev.gpsCorrection, next.gpsCorrection)
     check("budgets", prev.budgets, next.budgets)
@@ -274,6 +275,7 @@ fun stampChangedSettingsFields(prev: Settings, next: Settings, at: String = nowI
     check("coverAnchorMs", prev.coverAnchorMs, next.coverAnchorMs)
     check("dailyNetTargetCents", prev.dailyNetTargetCents, next.dailyNetTargetCents)
     check("vehicleTrackers", prev.vehicleTrackers, next.vehicleTrackers)
+    check("reservedFunds", prev.reservedFunds, next.reservedFunds)
     check("deductReservesFromSafeToSpend", prev.deductReservesFromSafeToSpend, next.deductReservesFromSafeToSpend)
     return if (stamps == next.fieldUpdated) next else next.copy(fieldUpdated = stamps)
 }

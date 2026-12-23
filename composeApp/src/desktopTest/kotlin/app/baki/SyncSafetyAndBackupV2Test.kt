@@ -193,4 +193,81 @@ class SyncSafetyAndBackupV2Test {
         assertTrue(fromNode.startsWith(ENCRYPTED_BACKUP_PREFIX))
         assertEquals(plain, decryptBackup(fromNode, pass), "Kotlin must decrypt Node v2 PBKDF2 backup")
     }
+
+    @Test
+    fun stampChangedSettingsFieldsCoversCatsAndReservedFunds() {
+        val prev = Settings()
+        val addedCat = prev.cats.copy(catsOut = prev.cats.catsOut + Cat("wash2", "Polish", "✨"))
+        val addedFund = prev.reservedFunds + ReservedFund(id = "tyres", name = "Tyres", mode = "sinking", targetCents = 80000L)
+        val stamped = stampChangedSettingsFields(prev, prev.copy(cats = addedCat, reservedFunds = addedFund), at = "2026-12-24T01:00:00Z")
+        assertEquals("2026-12-24T01:00:00Z", stamped.fieldUpdated["cats"])
+        assertEquals("2026-12-24T01:00:00Z", stamped.fieldUpdated["reservedFunds"])
+    }
+
+    @Test
+    fun serverBackupSealedRoutesAreCountedAndRestoredByImportJson() = runBlocking {
+        val secret = "server-backup-secret-0161"
+        val route = ShiftRoute(
+            shiftId = "s-route-0161",
+            date = "2026-12-24",
+            points = listOf(
+                RoutePoint(lat = 3.139, lon = 101.687, t = 1798000000000L, speed = 8.5),
+                RoutePoint(lat = 3.148, lon = 101.695, t = 1798000060000L, speed = 9.2),
+            ),
+        )
+        val routeJson = BakiJson.encodeToString(ShiftRoute.serializer(), route)
+        val sealedBlob = RouteBase64.encode(RouteCrypto.seal(secret, routeJson.encodeToByteArray()))
+        val storePayload = Store(
+            updatedAt = "2026-12-24T01:00:00Z",
+            entries = listOf(Entry("e-r1", "2026-12-24", "expense", "fuel", 3500L, "RON95", updated = "2026-12-24T01:00:00Z")),
+        )
+        val storeJson = BakiJson.encodeToString(Store.serializer(), storePayload).trimEnd('}')
+        val serverBackupJson = """$storeJson,"sealedRoutes":[{"shiftId":"s-route-0161","date":"2026-12-24","blob":"$sealedBlob","at":"2026-12-24T01:00:00Z"}]}"""
+
+        val summary = summarizeBackup(serverBackupJson)
+        assertNotNull(summary)
+        assertEquals(1, summary.routes, "summarizeBackup must count server sealedRoutes")
+
+        val repo = BakiRepo(
+            initial = ClientConfig(storageEngine = "json", serverUrl = "", allowWrites = false, pendingPush = false),
+            customStorage = memoryStorage(),
+        )
+        try {
+            val added = repo.importJson(serverBackupJson, passphrase = secret)
+            assertEquals(1, added)
+            val restoredRoute = RouteStore.route("s-route-0161")
+            assertNotNull(restoredRoute, "importJson must decrypt and restore server sealedRoutes")
+            assertEquals("2026-12-24", restoredRoute.date)
+            assertEquals(2, restoredRoute.points.size)
+        } finally {
+            RouteStore.delete("s-route-0161")
+            repo.close()
+        }
+    }
+
+    @Test
+    fun readOnlyDesktopPreservesRestoredSettingsWhenServerIsBlank() = runBlocking {
+        EphemeralTestServer.start().use { srv ->
+            val restored = Store(
+                updatedAt = "2026-12-24T01:00:00Z",
+                entries = listOf(Entry("e-local", "2026-12-24", "income", "earnings", 9000L, "Local", updated = "2026-12-24T01:00:00Z")),
+                settings = Settings(dailyNetTargetCents = 19500L, fieldUpdated = mapOf("dailyNetTargetCents" to "2026-12-24T01:00:00Z")),
+            )
+            val desk = BakiRepo(
+                initial = ClientConfig(
+                    storageEngine = "json",
+                    serverUrl = srv.baseUrl,
+                    allowWrites = false,
+                    pendingPush = false,
+                ),
+                customStorage = memoryStorage(restored),
+            )
+            try {
+                desk.sync()
+                assertEquals(19500L, desk.store.settings.dailyNetTargetCents, "Blank server must not clobber read-only Desktop settings")
+            } finally {
+                desk.close()
+            }
+        }
+    }
 }

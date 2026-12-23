@@ -500,7 +500,7 @@ fun TodayScreen(
                                 Spacer(Modifier.height(Space.xs))
                                 metrics.forEach { (sh, sm) ->
                                     Text(
-                                        "${sh.start.ifEmpty { sh.date }} · ${"%.1f".format(sh.hours)}h · ${"%.0f".format(sm.km)} km · RM ${rm(sm.net)}",
+                                        "${sh.start.ifEmpty { sh.date }} · ${"%.1f".format(sh.hours)}h · ${"%.0f".format(sm.km)} km · RM ${rm(sm.netCents)}",
                                         color = scheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     )
@@ -827,7 +827,7 @@ private fun DayReceipt(
                         icon = BakiIcons.Car,
                         title = "Shift ${sh.start.ifEmpty { sh.date }}",
                         sub = "${"%.1f".format(sh.hours)}h · ${"%.0f".format(m.km)} km",
-                        amount = "RM ${rm(m.net)}",
+                        amount = "RM ${rm(m.netCents)}",
                         tint = bakiSuccessColor(),
                         receipt = true,
                         shape = m3eGroupShape(index, shifts.size + entries.size),

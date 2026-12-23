@@ -102,7 +102,7 @@ internal fun buildActivityItems(
                         append(sh.start).append(' ')
                         append(sh.note).append(' ')
                         append(rm(sh.gross)).append(' ')
-                        append(rm(m.net))
+                        append(rm(m.netCents))
                     }.lowercase().contains(q)
                 }
                 .forEach { (sh, m) -> items += ActivityItem.ShiftRow(sh, m) }
@@ -578,7 +578,7 @@ private fun ActivityDayReceipt(
                                 RowCard(
                                     title = "Shift ${sh.start.ifBlank { sh.date }}",
                                     sub = "${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h$hrStr",
-                                    amount = "+RM ${rm(m.net)}",
+                                    amount = "+RM ${rm(m.netCents)}",
                                     amountTint = bakiSuccessColor(),
                                     icon = BakiIcons.Car,
                                     actionLabel = if (!truth.isSettled && truth.outstanding > 0L) "RM ${rmCompact(truth.outstanding)} due" else null,
@@ -651,7 +651,7 @@ private fun ActivityShiftWeekReceipt(
                         RowCard(
                             sh.start.ifBlank { "Shift" },
                             "${weekdayShort(sh.date)} ${prettyDateShort(sh.date)} · ${"%.0f".format(m.km)} km · ${"%.1f".format(m.hrs)}h$hrStr",
-                            "RM ${rm(m.net)}",
+                            "RM ${rm(m.netCents)}",
                             scheme.onSurface,
                             actionLabel = if (!truth.isSettled && truth.outstanding > 0L) "RM ${rmCompact(truth.outstanding)} due" else null,
                             onAction = if (!truth.isSettled && truth.outstanding > 0L) { { onPayouts(sh) } } else null,

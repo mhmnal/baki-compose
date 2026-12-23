@@ -432,9 +432,16 @@ class BakiRepo(
                 if (remote != null) {
                     lastMergeConflicts = mergeReport(store, remote).total
                     val baseMerged = mergeStores(store, remote, keepLocalSettings = keepLocalSettings)
-                    // Read-only clients (Desktop) never edit Store.settings locally, so always adopt
-                    // remote settings verbatim (self-heals any pre-0.160 stale default settings).
-                    val merged = if (!config.allowWrites) baseMerged.copy(settings = remote.settings) else baseMerged
+                    // Read-only clients (Desktop) never edit Store.settings locally, so adopt non-empty
+                    // remote settings verbatim (self-heals pre-0.160 stale defaults without clobbering on a blank server).
+                    val remoteHasData = remote.updatedAt.isNotBlank() ||
+                        remote.entries.isNotEmpty() ||
+                        remote.shifts.isNotEmpty() ||
+                        remote.statements.isNotEmpty() ||
+                        remote.bills.isNotEmpty() ||
+                        remote.commitments.isNotEmpty() ||
+                        remote.settings.fieldUpdated.isNotEmpty()
+                    val merged = if (!config.allowWrites && remoteHasData) baseMerged.copy(settings = remote.settings) else baseMerged
                     if (merged != store) {
                         store = merged
                         persistLocal(store, markDirty = false)
@@ -1771,7 +1778,7 @@ class BakiRepo(
     }
 
     /** Merge a backup file into what is already here (never destructive). */
-    suspend fun importJson(text: String): Int {
+    suspend fun importJson(text: String, passphrase: String = ""): Int {
         val (added, shouldPush) = mutex.withLock {
             // Restoring a local backup is deliberately allowed in read-only mode. It mutates this
             // device only; the upload below is still gated by allowWrites.
@@ -1814,6 +1821,24 @@ class BakiRepo(
             }
             bundle?.calibration?.let { runCatching { Calibration.restore(it) } }
             bundle?.routes?.forEach { runCatching { RouteStore.put(it) } }
+            // Also restore server-embedded sealed route blobs (`sealedRoutes` from server `.bakienc` snapshots).
+            val sealedRoutes = extractSealedRoutes(text)
+            if (sealedRoutes.isNotEmpty()) {
+                val secrets = listOf(passphrase, config.routeSecret, config.serverToken)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                for (rec in sealedRoutes) {
+                    val bytes = runCatching { RouteBase64.decode(rec.blob) }.getOrNull() ?: continue
+                    val decoded = secrets.firstNotNullOfOrNull { secret ->
+                        runCatching { RouteCrypto.open(secret, bytes).decodeToString() }.getOrNull()
+                    } ?: continue
+                    runCatching {
+                        val route = BakiJson.decodeFromString(ShiftRoute.serializer(), decoded)
+                        RouteStore.put(route)
+                    }
+                }
+            }
             if (bundle?.config == null) {
                 config = config.copy(lastRestoreAt = nowMillis(), lastRestoreAdded = count)
                 saveConfig(config)

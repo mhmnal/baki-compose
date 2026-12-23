@@ -3,6 +3,24 @@ package app.baki
 /** Full store as pretty JSON — the same shape the server and the web app use. */
 
 @kotlinx.serialization.Serializable
+data class SealedRouteRecord(
+    val shiftId: String,
+    val date: String = "",
+    val blob: String,
+    val at: String = "",
+)
+
+@kotlinx.serialization.Serializable
+private data class ServerSealedRoutesEnvelope(
+    val sealedRoutes: List<SealedRouteRecord> = emptyList(),
+)
+
+/** Extract server-embedded encrypted route blobs (`sealedRoutes`) from a server `.bakienc` payload. */
+fun extractSealedRoutes(text: String): List<SealedRouteRecord> =
+    runCatching { BakiJson.decodeFromString(ServerSealedRoutesEnvelope.serializer(), text).sealedRoutes }
+        .getOrDefault(emptyList())
+
+@kotlinx.serialization.Serializable
 data class BakiBackupBundle(
     val format: String = "baki-backup-v2",
     val exportedAt: String = nowIso(),
@@ -172,7 +190,7 @@ fun summarizeBackup(text: String): BackupSummary? {
         bills = store.bills.count { it.active },
         commitments = store.commitments.count { it.active },
         statements = store.statements.size,
-        routes = bundle?.routes?.size ?: 0,
+        routes = bundle?.routes?.size ?: extractSealedRoutes(text).size,
         hasDeviceConfig = bundle?.config != null,
         bytes = text.length,
     )
