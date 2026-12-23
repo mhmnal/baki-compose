@@ -25,7 +25,7 @@ const BACKUP_CHECK_MS = 6 * 60 * 60 * 1000;
 export function emptyData() {
   return {
     v: 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt: '',
     entries: [],
     shifts: [],
     statements: {},
@@ -596,7 +596,7 @@ export function mergeData(current, incoming, tombstones = {}) {
     const tsBase = baseFieldTs[k] || "";
     if (tsInc && tsBase) return tsInc >= tsBase;
     if (tsInc) return hasBaseFieldMap || !base.updatedAt || tsInc >= String(base.updatedAt);
-    if (tsBase) return !hasIncFieldMap && !!incoming.updatedAt && String(incoming.updatedAt) >= tsBase;
+    if (tsBase) return !hasIncFieldMap && !!incoming.updatedAt && String(incoming.updatedAt) > tsBase;
     return fallbackUseInc;
   };
   const optPosInt = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : null);
@@ -642,9 +642,13 @@ export function mergeData(current, incoming, tombstones = {}) {
     ...(Object.keys(mergedFieldUpdated).length ? { fieldUpdated: mergedFieldUpdated } : {}),
   };
 
+  const baseUp = String(base.updatedAt || '');
+  const incUp = String(incoming.updatedAt || '');
+  const mergedUpdatedAt = (baseUp >= incUp ? baseUp : incUp) || new Date().toISOString();
+
   return {
     v: 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt: mergedUpdatedAt,
     entries: [...byId.values()],
     odometerReadings: [...readingById.values()],
     bills: [...billById.values()],

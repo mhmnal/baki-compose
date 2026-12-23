@@ -340,7 +340,7 @@ class MainActivity : ComponentActivity() {
 
     /** Test-only restore fixture for the isolated .verify package; never present in the normal app. */
     private fun seedVerifyStatements() {
-        if (packageName.endsWith(".verify").not()) return
+        if (!isVerifyPackage(packageName)) return
         val fixture = getExternalFilesDir(null)?.resolve("baki-restore-test.json") ?: java.io.File("/sdcard/Download/baki-restore-test.json")
         if (!fixture.exists()) return
         runCatching {

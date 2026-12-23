@@ -128,6 +128,9 @@ class BakiRepo(
             lastObservedSettings = store.settings
             store
         }
+        if (markDirty && config.allowWrites && !pendingPush) {
+            pendingPush = true
+        }
         storage.save(toSave, markDirty = markDirty, recordOutbox = recordOutbox)
     }
 
@@ -308,8 +311,9 @@ class BakiRepo(
                 acked = op.seq
             }
             if (acked != null) {
+                val hadStoreReplace = pending.any { it.seq <= acked && it.entity == "store" }
                 operationLog.acknowledgeThrough(acked)
-                if (operationLog.pendingCount() == 0) pendingPush = false
+                if (operationLog.pendingCount() == 0 && hadStoreReplace) pendingPush = false
             }
         } catch (_: UnsupportedOperationException) {
             // Old server: fall through to the whole-store push.
@@ -416,15 +420,33 @@ class BakiRepo(
         var plan: PushPlan? = null
         mutex.withLock {
             try {
+                val hasLocalData = store.updatedAt.isNotBlank() ||
+                    store.entries.isNotEmpty() ||
+                    store.shifts.isNotEmpty() ||
+                    store.statements.isNotEmpty() ||
+                    store.bills.isNotEmpty() ||
+                    store.commitments.isNotEmpty() ||
+                    store.tomb.ids.isNotEmpty() ||
+                    operationLog.pendingCount() > 0
+                val keepLocalSettings = config.allowWrites && pendingPush && hasLocalData
                 if (remote != null) {
                     lastMergeConflicts = mergeReport(store, remote).total
-                    val merged = mergeStores(store, remote, keepLocalSettings = pendingPush)
+                    val baseMerged = mergeStores(store, remote, keepLocalSettings = keepLocalSettings)
+                    // Read-only clients (Desktop) never edit Store.settings locally, so always adopt
+                    // remote settings verbatim (self-heals any pre-0.160 stale default settings).
+                    val merged = if (!config.allowWrites) baseMerged.copy(settings = remote.settings) else baseMerged
                     if (merged != store) {
                         store = merged
                         persistLocal(store, markDirty = false)
                     }
+                    if (!config.allowWrites && pendingPush) {
+                        pendingPush = false
+                    } else if (config.allowWrites && pendingPush && !hasLocalData) {
+                        // Brand-new install with no local writes yet: adopt remote settings without pushing defaults back.
+                        pendingPush = false
+                    }
                 }
-                if (config.allowWrites && pendingPush) {
+                if (config.allowWrites && pendingPush && hasLocalData) {
                     val neededDerived = store.entries
                         .filter { it.cat == "grabfee" || it.id.startsWith("statement-auto-") }
                         .map { it.id }

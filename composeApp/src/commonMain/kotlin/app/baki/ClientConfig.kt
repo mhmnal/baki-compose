@@ -69,13 +69,15 @@ fun loadConfig(): ClientConfig {
         runCatching { LocalStore.quarantine(CONFIG_FILE) }
         StoreHealth.loadError = "Client config could not be read; defaults restored."
         null
-    } ?: return ClientConfig(allowWrites = !Caps.isDesktop)
+    } ?: return ClientConfig(allowWrites = !Caps.isDesktop, pendingPush = false)
     val cfg = runCatching { BakiJson.decodeFromString<ClientConfig>(raw) }.getOrElse {
         runCatching { LocalStore.quarantine(CONFIG_FILE) }
         StoreHealth.loadError = "Client config could not be parsed; defaults restored."
-        ClientConfig(allowWrites = !Caps.isDesktop)
+        ClientConfig(allowWrites = !Caps.isDesktop, pendingPush = false)
     }
-    val migrated = migrateStorageEngine(cfg)
+    val migrated = migrateStorageEngine(cfg).let {
+        if (!it.allowWrites && it.pendingPush) it.copy(pendingPush = false) else it
+    }
     if (migrated != cfg) {
         // G6: SQLite is the only production writer. JSON stays as import/backup/test format.
         saveConfig(migrated)
