@@ -1,5 +1,25 @@
 # Baki — current status
 
+## Release — 0.160.0 (2026-12-24)
+
+| | |
+|---|---|
+| Version | **0.160.0** |
+| versionCode | **387** |
+| APK | `dist/baki-compose-0.160.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `dd7936889ef642e813274a2a416f2c51ba75c3f6e8108ae611096dc019326db8` |
+| Tests | **393 tests, 0 failures** |
+| Phone | **0.160.0 R8 installed on Nothing Phone 3a** |
+| Desktop | **0.160.0 installed** |
+| Handoff | `feat/0.160-sync-safety-kdf-tests` |
+
+### Changed
+
+- fix(sync): heal read-only Desktop settings sync, verify-lane isolation, dirty push race, and fresh-server merge timestamps
+- feat(security): upgrade encrypted backups to salted PBKDF2-HMAC-SHA256 v2 and align Export/Desktop reserves to exact cents
+- feat(verify): add live ephemeral-server E2E sync & PBKDF2 interop suite and end-to-end Android SQLCipher restore drill
+- fix(export): preserve legacy CSV gross/payout formatting for release gate
+
 ## Release — 0.159.1 (2026-12-23)
 
 | | |
