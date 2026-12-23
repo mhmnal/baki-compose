@@ -38,8 +38,8 @@ fun exportCsv(store: Store): String {
         val m = operatingMetrics(store, s)
         sb.appendLine(
             listOf(
-                "shift", s.date, s.start, "shift", s.note.csv(), "%.2f".format(s.gross / 100.0),
-                "%.2f".format(s.payouts.sumOf { it.c } / 100.0),
+                "shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0,
+                s.payouts.sumOf { it.c } / 100.0,
                 s.hours, "%.1f".format(m.km), m.band, "%.2f".format(m.netCents / 100.0),
                 "%.2f".format(s.incentive / 100.0),
                 "%.2f".format(s.extra / 100.0),
@@ -222,7 +222,7 @@ fun annualCsv(store: Store, year: Int): String {
     for (s in store.shifts.filter { it.date.startsWith(y) }.sortedBy { it.date }) {
         val m = operatingMetrics(store, s)
         sb.appendLine(
-            listOf("shift", s.date, s.start, "shift", s.note.csv(), "%.2f".format(s.gross / 100.0), s.hours, "%.1f".format(m.km), "%.2f".format(m.netCents / 100.0), "%.2f".format(m.overheadCents / 100.0)).joinToString(","),
+            listOf("shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0, s.hours, "%.1f".format(m.km), "%.2f".format(m.netCents / 100.0), "%.2f".format(m.overheadCents / 100.0)).joinToString(","),
         )
     }
     return sb.toString()
