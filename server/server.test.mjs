@@ -5,7 +5,13 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createBakiServer, mergeData } from './server.mjs';
-import { encryptBackup, decryptBackup, ENCRYPTED_BACKUP_PREFIX } from './backup-crypto.mjs';
+import {
+  encryptBackup,
+  encryptBackupV1Legacy,
+  decryptBackup,
+  ENCRYPTED_BACKUP_PREFIX,
+  ENCRYPTED_BACKUP_PREFIX_V1,
+} from './backup-crypto.mjs';
 
 async function withServer(opts, fn) {
   const dir = await mkdtemp(join(tmpdir(), 'baki-srv-test-'));
@@ -32,15 +38,55 @@ async function withServer(opts, fn) {
   }
 }
 
-test('backup-crypto produces BAKI-BACKUP-1 RT1 AES-GCM envelopes compatible with Compose Export.kt', () => {
+test('backup-crypto produces BAKI-BACKUP-2 salted PBKDF2-HMAC-SHA256 envelopes and decrypts legacy BAKI-BACKUP-1', () => {
   const plain = JSON.stringify({ v: 1, entries: [{ id: 'e1', amount: 1550 }] });
-  const enc = encryptBackup(plain, 'my-secret-passphrase');
-  assert.ok(enc.startsWith(ENCRYPTED_BACKUP_PREFIX));
-  const raw = Buffer.from(enc.slice(ENCRYPTED_BACKUP_PREFIX.length), 'base64');
-  assert.equal(raw.subarray(0, 3).toString('utf8'), 'RT1');
-  assert.equal(raw[3], 12); // 12-byte GCM IV
-  assert.equal(decryptBackup(enc, 'my-secret-passphrase'), plain);
-  assert.throws(() => decryptBackup(enc, 'wrong-passphrase'));
+  const enc1 = encryptBackup(plain, 'my-secret-passphrase');
+  const enc2 = encryptBackup(plain, 'my-secret-passphrase');
+  assert.ok(enc1.startsWith(ENCRYPTED_BACKUP_PREFIX));
+  assert.notEqual(enc1, enc2, 'random salt + IV must produce distinct envelopes');
+  const raw = Buffer.from(enc1.slice(ENCRYPTED_BACKUP_PREFIX.length), 'base64');
+  assert.equal(raw.subarray(0, 3).toString('utf8'), 'BK2');
+  assert.equal(raw[3], 16); // 16-byte random salt
+  assert.equal(raw.readUInt32BE(20), 210_000); // PBKDF2 iterations
+  assert.equal(raw[24], 12); // 12-byte GCM IV
+  assert.equal(decryptBackup(enc1, 'my-secret-passphrase'), plain);
+  assert.throws(() => decryptBackup(enc1, 'wrong-passphrase'));
+
+  // Legacy v1 (BAKI-BACKUP-1: RT1 SHA-256) remains decrypt-compatible.
+  const legacy = encryptBackupV1Legacy(plain, 'my-secret-passphrase');
+  assert.ok(legacy.startsWith(ENCRYPTED_BACKUP_PREFIX_V1));
+  assert.equal(decryptBackup(legacy, 'my-secret-passphrase'), plain);
+});
+
+test('mergeData prevents equal-timestamp legacy push without fieldUpdated from clobbering field-stamped settings', () => {
+  const base = {
+    v: 1,
+    updatedAt: '2026-12-23T10:00:00.000Z',
+    entries: [],
+    shifts: [],
+    settings: {
+      profit: { fuelPrice: 2.05, kmPerLitre: 14.5, wearPerKm: 0.11, targetRate: 22.0, avgSpeed: 32, grabInsurance: 7.5 },
+      dailyFoodCapCents: 2500,
+      fieldUpdated: {
+        profit: '2026-12-23T10:00:00.000Z',
+        dailyFoodCapCents: '2026-12-23T10:00:00.000Z',
+      },
+    },
+  };
+  const freshInstallDefaultPush = {
+    v: 1,
+    updatedAt: '2026-12-23T10:00:00.000Z',
+    entries: [],
+    shifts: [],
+    settings: {
+      profit: { fuelPrice: 1.99, kmPerLitre: 11.0, wearPerKm: 0.09, targetRate: 18.0, avgSpeed: 30, grabInsurance: 7.5 },
+      dailyFoodCapCents: null,
+      fieldUpdated: {},
+    },
+  };
+  const merged = mergeData(base, freshInstallDefaultPush);
+  assert.equal(merged.settings.profit.kmPerLitre, 14.5);
+  assert.equal(merged.settings.dailyFoodCapCents, 2500);
 });
 
 test('auto-migrates legacy routes.json to per-route chunks and supports ETag 304 + updatedAfter delta', async () => {
@@ -327,7 +373,7 @@ test('explicit null on Entry.odo clears odo during mergeData while omitted odo p
 test('explicit null clears nullable Settings fields via HTTP POST /api/data', async () => {
   await withServer({ serverOpts: { token: 'tok' } }, async ({ baseUrl }) => {
     const headers = { 'x-baki-token': 'tok', 'content-type': 'application/json' };
-    await fetch(`${baseUrl}/api/data`, {
+    const seeded = await fetch(`${baseUrl}/api/data`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -344,6 +390,7 @@ test('explicit null clears nullable Settings fields via HTTP POST /api/data', as
         },
       }),
     });
+    assert.equal((await seeded.json()).data.settings.dailyFoodCapCents, 2500);
 
     const cleared = await fetch(`${baseUrl}/api/data`, {
       method: 'POST',

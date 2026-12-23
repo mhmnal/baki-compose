@@ -45,7 +45,13 @@ class BakiSmokeTest {
             assertEquals(expected.shifts, restored.shifts.size)
             return
         }
-        // Self-contained clean-install encrypted restore drill on Android SQLCipher.
+        // Verify isolated .verify / .verify.debug package guard cannot miss debug verify builds.
+        assertTrue(isVerifyPackage("app.baki.compose.verify"))
+        assertTrue(isVerifyPackage("app.baki.compose.verify.debug"))
+        assertTrue(!isVerifyPackage("app.baki.compose"))
+        assertTrue(!isVerifyPackage("app.baki.compose.debug"))
+
+        // Self-contained clean-install encrypted v2 (PBKDF2) restore drill through BakiRepo + Android SQLCipher.
         val sampleStore = Store(
             v = 1,
             updatedAt = "2026-12-21T10:00:00Z",
@@ -67,20 +73,29 @@ class BakiSmokeTest {
         val json = BakiJson.encodeToString(BakiBackupBundle.serializer(), BakiBackupBundle(exportedAt = "2026-12-21T10:00:00Z", store = sampleStore))
         val sealed = encryptBackup(json, pass)
         assertNotNull(sealed)
-        assertTrue(isEncryptedBackup(sealed!!))
+        assertTrue(sealed!!.startsWith(ENCRYPTED_BACKUP_PREFIX))
+        assertTrue(isEncryptedBackup(sealed))
         val opened = decryptBackup(sealed, pass)
         assertNotNull(opened)
-        val restoredBundle = BakiJson.decodeFromString(BakiBackupBundle.serializer(), opened!!)
 
         val dbName = "baki-smoke-restore.db"
         ctx.deleteDatabase(dbName)
         val storage = NormalizedSqliteStorage(dbName, "android-smoke-db-key")
+        val repo = BakiRepo(
+            initial = ClientConfig(storageEngine = "sqlite", serverUrl = "", allowWrites = true, pendingPush = false),
+            customStorage = storage,
+        )
         try {
-            storage.save(restoredBundle.store, markDirty = false, recordOutbox = false)
+            val added = kotlinx.coroutines.runBlocking { repo.importJson(opened!!) }
+            assertTrue("importJson must restore entry and shift into Android SQLCipher", added >= 2)
             val loaded = storage.loadWithOperations(OperationLog("smoke-op.log", "smoke-op.meta"))
-            assertEquals(sampleStore, loaded)
+            assertEquals(1, loaded.entries.size)
+            assertEquals(1, loaded.shifts.size)
+            assertEquals(2_500L, loaded.settings.dailyFoodCapCents)
+            assertTrue(loaded.settings.deductReservesFromSafeToSpend)
+            assertTrue(loaded.settings.reservedFunds.any { it.id == "fuel" && it.targetCents == 20_000L })
         } finally {
-            storage.close()
+            repo.close()
             ctx.deleteDatabase(dbName)
         }
     }
