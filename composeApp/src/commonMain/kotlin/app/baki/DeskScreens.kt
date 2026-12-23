@@ -452,7 +452,9 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator, syn
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                val funds = remember(store, month) { fundStats(store, month) }
+                val buckets = remember(store, month) { reservesAndCaps(store, month) }
+                val reserveBuckets = remember(buckets) { buckets.filter { it.kind == BucketKind.RESERVE } }
+                val capBuckets = remember(buckets) { buckets.filter { it.kind == BucketKind.CAP } }
                 val due = remember(store, month) { Bills.due(store, month) }
                 val unpaid = remember(store, month) { Bills.unpaid(store, month) }
                 val cats = remember(store, month) { expensesByCategory(store, month).take(4) }
@@ -472,24 +474,42 @@ internal fun DeskOverview(repo: BakiRepo, month: String, nav: DeskNavigator, syn
                 DeskCard(Modifier.weight(1f)) {
                     DeskLabel("RESERVES & CAPS")
                     Spacer(Modifier.height(Space.s))
+                    val fuelBucket = reserveBuckets.firstOrNull { it.id == "fuel" }
+                    val wearBucket = reserveBuckets.firstOrNull { it.id == "wear" }
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-                        DeskMetric("FUEL", "RM ${rm(funds.fuel.balance)}")
-                        DeskMetric("WEAR", "RM ${rm(funds.wear.balance)}")
+                        DeskMetric("FUEL", "RM ${rm(fuelBucket?.balanceCents ?: 0L)}")
+                        DeskMetric("WEAR", "RM ${rm(wearBucket?.balanceCents ?: 0L)}")
+                    }
+                    val customReserves = reserveBuckets.filter { it.id != "fuel" && it.id != "wear" }.take(2)
+                    if (customReserves.isNotEmpty()) {
+                        Spacer(Modifier.height(Space.xs))
+                        customReserves.forEach { r ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                Text(r.label, color = scheme.onSurface, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "RM ${rm(r.balanceCents)}",
+                                    color = if (r.warning) scheme.error else scheme.tertiary,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(Space.s))
-                    val caps = remember(store, month) { budgetUsage(store, month).take(3) }
+                    val caps = capBuckets.take(3)
                     if (caps.isEmpty()) {
                         Text("rolling provisions", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     } else {
-                        caps.forEach { b ->
+                        caps.forEach { cap ->
+                            val lim = cap.limitCents ?: 0L
+                            val spent = (lim - cap.balanceCents).coerceAtLeast(0L)
                             val capColor = when {
-                                b.over -> scheme.error
-                                b.fraction >= 0.8 -> scheme.secondary
+                                cap.balanceCents < 0L -> scheme.error
+                                cap.warning -> scheme.secondary
                                 else -> scheme.onSurfaceVariant
                             }
                             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                                Text(categoryLabel(store, b.cat), color = scheme.onSurface, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("RM ${rm(b.spent)} / ${rm(b.limit)}", color = capColor, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                                Text(cap.label, color = scheme.onSurface, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("RM ${rm(spent)} / ${rm(lim)}", color = capColor, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                             }
                         }
                     }

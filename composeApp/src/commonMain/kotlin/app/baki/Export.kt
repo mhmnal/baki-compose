@@ -36,21 +36,20 @@ fun exportCsv(store: Store): String {
     }
     for (s in store.shifts.sortedBy { it.date }) {
         val m = operatingMetrics(store, s)
-        val overhead = overheadPerHour(store, s.date.take(7)) * s.hours
         sb.appendLine(
             listOf(
-                "shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0,
-                s.payouts.sumOf { it.c } / 100.0,
-                s.hours, "%.1f".format(m.km), m.band, "%.2f".format(m.net),
+                "shift", s.date, s.start, "shift", s.note.csv(), "%.2f".format(s.gross / 100.0),
+                "%.2f".format(s.payouts.sumOf { it.c } / 100.0),
+                s.hours, "%.1f".format(m.km), m.band, "%.2f".format(m.netCents / 100.0),
                 "%.2f".format(s.incentive / 100.0),
                 "%.2f".format(s.extra / 100.0),
                 s.reimbursedTolls.toString(),
-                "%.2f".format(m.grabFee),
-                "%.2f".format(m.fuel),
-                "%.2f".format(m.wear),
+                "%.2f".format(m.grabFeeCents / 100.0),
+                "%.2f".format(m.fuelCents / 100.0),
+                "%.2f".format(m.wearCents / 100.0),
                 s.odoStart?.let { "%.1f".format(it) } ?: "",
                 s.odoEnd?.let { "%.1f".format(it) } ?: "",
-                "%.2f".format(overhead),
+                "%.2f".format(m.overheadCents / 100.0),
             ).joinToString(",")
         )
     }
@@ -99,20 +98,20 @@ fun statementHtml(store: Store, month: String): String {
     val shiftRows = shiftMetrics.joinToString("") { (s, m) ->
         "<tr><td>${s.date} ${s.start}</td><td class=n>${"%.1f".format(s.hours)}</td>" +
             "<td class=n>${"%.1f".format(m.km)}</td><td class=n>RM ${rmRaw(s.gross)}</td>" +
-            "<td class=n>RM ${rmRaw(cents(m.net))}</td></tr>"
+            "<td class=n>RM ${rmRaw(m.netCents)}</td></tr>"
     }
-    val totalFuel = shiftMetrics.sumOf { it.second.fuel }
-    val totalWear = shiftMetrics.sumOf { it.second.wear }
-    val totalCover = shiftMetrics.sumOf { it.second.grabFee }
-    val totalTolls = shiftMetrics.sumOf { it.second.extraCost }
-    val totalOpNet = shiftMetrics.sumOf { cents(it.second.net) }
+    val totalFuelCents = shiftMetrics.sumOf { it.second.fuelCents }
+    val totalWearCents = shiftMetrics.sumOf { it.second.wearCents }
+    val totalCoverCents = shiftMetrics.sumOf { it.second.grabFeeCents }
+    val totalTollsCents = shiftMetrics.sumOf { it.second.extraCostCents }
+    val totalOpNet = shiftMetrics.sumOf { it.second.netCents }
     val costSection = if (shifts.isEmpty()) "" else """
 <h2>SHIFT COST BREAKDOWN</h2>
 <table><thead><tr><th>Component</th><th class=n>Amount</th></tr></thead><tbody>
-<tr><td>Fuel est.</td><td class=n>−RM ${rmRaw(cents(totalFuel))}</td></tr>
-<tr><td>Wear est.</td><td class=n>−RM ${rmRaw(cents(totalWear))}</td></tr>
-<tr><td>Grab cover</td><td class=n>−RM ${rmRaw(cents(totalCover))}</td></tr>
-<tr><td>Tolls (unreimbursed)</td><td class=n>−RM ${rmRaw(cents(totalTolls))}</td></tr>
+<tr><td>Fuel est.</td><td class=n>−RM ${rmRaw(totalFuelCents)}</td></tr>
+<tr><td>Wear est.</td><td class=n>−RM ${rmRaw(totalWearCents)}</td></tr>
+<tr><td>Grab cover</td><td class=n>−RM ${rmRaw(totalCoverCents)}</td></tr>
+<tr><td>Tolls (unreimbursed)</td><td class=n>−RM ${rmRaw(totalTollsCents)}</td></tr>
 <tr><td><strong>Operating net</strong></td><td class=n><strong>RM ${rmRaw(totalOpNet)}</strong></td></tr>
 </tbody></table>"""
     val catSection = if (catRows.isEmpty()) "" else """
@@ -179,25 +178,35 @@ fun summarizeBackup(text: String): BackupSummary? {
     )
 }
 
-/** Portable backup envelope: plaintext JSON, or this AES-GCM wrapper when a passphrase is used. */
-const val ENCRYPTED_BACKUP_PREFIX = "BAKI-BACKUP-1:"
+/** Portable backup envelopes: v2 uses salted PBKDF2-HMAC-SHA256 + AES-256-GCM; v1 stays decrypt-compatible. */
+const val ENCRYPTED_BACKUP_PREFIX_V1 = "BAKI-BACKUP-1:"
+const val ENCRYPTED_BACKUP_PREFIX = "BAKI-BACKUP-2:"
 
 fun encryptBackup(json: String, passphrase: String): String? {
     if (passphrase.isBlank()) return null
     return runCatching {
         ENCRYPTED_BACKUP_PREFIX + RouteBase64.encode(
-            RouteCrypto.seal(passphrase, json.encodeToByteArray()),
+            RouteCrypto.sealBackupV2(passphrase, json.encodeToByteArray()),
         )
     }.getOrNull()
 }
 
-fun isEncryptedBackup(text: String): Boolean = text.trimStart().startsWith(ENCRYPTED_BACKUP_PREFIX)
+fun isEncryptedBackup(text: String): Boolean {
+    val trimmed = text.trimStart()
+    return trimmed.startsWith(ENCRYPTED_BACKUP_PREFIX) || trimmed.startsWith(ENCRYPTED_BACKUP_PREFIX_V1)
+}
 
 fun decryptBackup(text: String, passphrase: String): String? {
     if (!isEncryptedBackup(text) || passphrase.isBlank()) return null
+    val trimmed = text.trim()
     return runCatching {
-        val sealed = RouteBase64.decode(text.trim().removePrefix(ENCRYPTED_BACKUP_PREFIX))
-        RouteCrypto.open(passphrase, sealed).decodeToString()
+        if (trimmed.startsWith(ENCRYPTED_BACKUP_PREFIX)) {
+            val sealed = RouteBase64.decode(trimmed.removePrefix(ENCRYPTED_BACKUP_PREFIX))
+            RouteCrypto.openBackupV2(passphrase, sealed).decodeToString()
+        } else {
+            val sealed = RouteBase64.decode(trimmed.removePrefix(ENCRYPTED_BACKUP_PREFIX_V1))
+            RouteCrypto.open(passphrase, sealed).decodeToString()
+        }
     }.getOrNull()
 }
 
@@ -212,9 +221,8 @@ fun annualCsv(store: Store, year: Int): String {
     }
     for (s in store.shifts.filter { it.date.startsWith(y) }.sortedBy { it.date }) {
         val m = operatingMetrics(store, s)
-        val overhead = overheadPerHour(store, s.date.take(7)) * s.hours
         sb.appendLine(
-            listOf("shift", s.date, s.start, "shift", s.note.csv(), s.gross / 100.0, s.hours, "%.1f".format(m.km), "%.2f".format(m.net), "%.2f".format(overhead)).joinToString(","),
+            listOf("shift", s.date, s.start, "shift", s.note.csv(), "%.2f".format(s.gross / 100.0), s.hours, "%.1f".format(m.km), "%.2f".format(m.netCents / 100.0), "%.2f".format(m.overheadCents / 100.0)).joinToString(","),
         )
     }
     return sb.toString()
@@ -228,7 +236,7 @@ fun annualSummaryHtml(store: Store, year: Int): String {
     val shifts = store.shifts.filter { it.date.startsWith(y) }
     val km = shifts.sumOf { shiftKm(it, store.settings.profit) }
     val hours = shifts.sumOf { it.hours }
-    val opNet = shifts.sumOf { cents(operatingMetrics(store, it).net) }
+    val opNet = shifts.sumOf { operatingMetrics(store, it).netCents }
     val rows = months.joinToString("") { (m, t) ->
         "<tr><td>${m}</td><td class=n>RM ${rmRaw(t.income)}</td><td class=n>RM ${rmRaw(t.expense)}</td><td class=n>RM ${rmRaw(t.net)}</td></tr>"
     }
