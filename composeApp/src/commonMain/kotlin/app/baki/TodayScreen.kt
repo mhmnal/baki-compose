@@ -164,35 +164,46 @@ fun TodayScreen(
     val targetCents = (targetHours * cfg.targetRate * 100).roundToLong()
     val liveActive = live != null && day == today
     val livePaused = liveActive && isPaused(live!!)
-    val heroMood = when {
-        t.net < 0L -> BloomMood.NEGATIVE
-        livePaused -> BloomMood.PAUSED
-        targetCents > 0L && operating.net >= targetCents -> BloomMood.TARGET_HIT
-        else -> BloomMood.NORMAL
+    val anchoredCashCents = remember(store) {
+        cashTruth(store, null).cashNet + store.settings.cashOffsetCents
+    }
+    val hero = remember(day, today, t, shifts, liveActive, livePaused, targetCents, operating.net, anchoredCashCents) {
+        computeTodayHeroState(
+            day = day,
+            today = today,
+            totals = t,
+            hasShifts = shifts.isNotEmpty(),
+            liveActive = liveActive,
+            livePaused = livePaused,
+            targetCents = targetCents,
+            operatingNetCents = operating.net,
+            anchoredCashCents = anchoredCashCents,
+        )
     }
 
     M3eContractingHeroScaffold(
         listState = listState,
         resetKey = day,
-        compactLabel = if (day == today) "Today's take" else "Take · ${prettyDate(day)}",
-        compactCents = t.net,
+        compactLabel = hero.compactLabel,
+        compactCents = hero.displayCents,
         accentAmount = true,
         topBar = { DayPill(day, today, onDay) },
         expandedHero = {
             Column(Modifier.fillMaxWidth()) {
                 PhoneSectionLabel(
-                    if (day == today) "today's take" else "that day's take",
+                    hero.sectionLabel,
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(Space.xs))
                 TodayCover(
-                    cents = t.net,
+                    cents = hero.displayCents,
                     reducedMotion = reduced,
                     largeText = largeText,
-                    description = if (day == today) "Today's take" else "Take for ${prettyDate(day)}",
+                    description = hero.description,
                     live = liveActive,
                     stampKey = stampKey,
-                    mood = heroMood,
+                    mood = hero.mood,
+                    caption = hero.cushionCaption,
                 )
             }
         },
@@ -578,6 +589,7 @@ fun TodayScreen(
                 store = store,
                 cfg = cfg,
                 netCents = t.net,
+                offDutySpendCents = if (hero.isOffDutySpend) t.expense else null,
                 reduceMotion = LocalReducedMotion.current,
                 onEditEntry = onEditEntry,
                 onDeleteEntry = onDeleteEntry,
@@ -805,6 +817,7 @@ private fun DayReceipt(
     store: Store,
     cfg: Profit,
     netCents: Long,
+    offDutySpendCents: Long? = null,
     reduceMotion: Boolean,
     onEditEntry: (Entry) -> Unit,
     onDeleteEntry: (Entry) -> Unit,
@@ -817,7 +830,7 @@ private fun DayReceipt(
         ConnectedGroup(
             header = "${if (day == today) "Today" else day} · ${shifts.size + entries.size} ${if (shifts.size + entries.size == 1) "line" else "lines"}",
             itemSpacing = GroupTokens.LedgerGap,
-            trailingHeaderText = "RM ${rm(netCents)}",
+            trailingHeaderText = if (offDutySpendCents != null) "RM ${rm(offDutySpendCents)} spent" else "RM ${rm(netCents)}",
         ) {
         shifts.forEachIndexed { index, sh ->
             key(sh.id) {
@@ -1003,6 +1016,64 @@ private fun CompactTodayTake(day: String, today: String, cents: Long, onClick: (
     }
 }
 
+internal data class TodayHeroState(
+    val isOffDutySpend: Boolean,
+    val sectionLabel: String,
+    val compactLabel: String,
+    val description: String,
+    val displayCents: Long,
+    val mood: BloomMood,
+    val cushionCaption: String? = null,
+)
+
+/**
+ * Computes the Today Hero presentation.
+ * - Off-duty days (no shifts, no live shift, no income, >0 spend): calm "Spent today" mode
+ *   with unsigned spend amount, NORMAL mood, and a quiet Cash-on-Hand cushion caption.
+ * - Working days: shows cash net ("Today's take"), reserving NEGATIVE mood strictly for
+ *   actual shift operating losses (never for paying a bill or refuelling after a profitable shift).
+ */
+internal fun computeTodayHeroState(
+    day: String,
+    today: String,
+    totals: Totals,
+    hasShifts: Boolean,
+    liveActive: Boolean,
+    livePaused: Boolean,
+    targetCents: Long,
+    operatingNetCents: Long,
+    anchoredCashCents: Long,
+): TodayHeroState {
+    val isToday = day == today
+    val isOffDutySpend = !hasShifts && !liveActive && totals.income == 0L && totals.expense > 0L
+    if (isOffDutySpend) {
+        return TodayHeroState(
+            isOffDutySpend = true,
+            sectionLabel = if (isToday) "spent today" else "spent · ${prettyDate(day)}",
+            compactLabel = if (isToday) "Spent today" else "Spent · ${prettyDate(day)}",
+            description = if (isToday) "Spent today" else "Spent on ${prettyDate(day)}",
+            displayCents = totals.expense,
+            mood = BloomMood.NORMAL,
+            cushionCaption = "Cash on hand · RM ${rm(anchoredCashCents)}",
+        )
+    }
+    val mood = when {
+        hasShifts && operatingNetCents < 0L -> BloomMood.NEGATIVE
+        livePaused -> BloomMood.PAUSED
+        targetCents > 0L && operatingNetCents >= targetCents -> BloomMood.TARGET_HIT
+        else -> BloomMood.NORMAL
+    }
+    return TodayHeroState(
+        isOffDutySpend = false,
+        sectionLabel = if (isToday) "today's take" else "that day's take",
+        compactLabel = if (isToday) "Today's take" else "Take · ${prettyDate(day)}",
+        description = if (isToday) "Today's take" else "Take for ${prettyDate(day)}",
+        displayCents = totals.net,
+        mood = mood,
+        cushionCaption = null,
+    )
+}
+
 @Composable
 private fun TodayCover(
     cents: Long,
@@ -1012,6 +1083,7 @@ private fun TodayCover(
     live: Boolean = false,
     stampKey: Int = 0,
     mood: BloomMood = BloomMood.NORMAL,
+    caption: String? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
         BakiCoverBoard(Modifier.fillMaxWidth(), bloom = if (live) BloomKind.LIVE else BloomKind.TODAY, mood = mood, sharedKey = "baki-money-hero") {
@@ -1031,17 +1103,32 @@ private fun TodayCover(
                         ),
                 )
             }
-            HeroAmount(
-                cents = cents, reducedMotion = reducedMotion,
-                fontFamily = bakiDisplayVariableFontFamily(800, heroDigitWidthFor(cents), opticalSize = 96f),
-                currencyFontFamily = bakiDisplayVariableFontFamily(400, 100f, opticalSize = 36f),
-                decimalFontFamily = bakiDisplayVariableFontFamily(550, 100f, opticalSize = 48f),
-                ink = board.ink,
-                decimalInk = board.ink.copy(alpha = 0.94f), largeText = largeText,
-                height = if (largeText) null else 156.dp,
-                description = description,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(Modifier.fillMaxWidth()) {
+                HeroAmount(
+                    cents = cents, reducedMotion = reducedMotion,
+                    fontFamily = bakiDisplayVariableFontFamily(800, heroDigitWidthFor(cents), opticalSize = 96f),
+                    currencyFontFamily = bakiDisplayVariableFontFamily(400, 100f, opticalSize = 36f),
+                    decimalFontFamily = bakiDisplayVariableFontFamily(550, 100f, opticalSize = 48f),
+                    ink = board.ink,
+                    decimalInk = board.ink.copy(alpha = 0.94f), largeText = largeText,
+                    height = if (largeText) null else if (caption != null) 136.dp else 156.dp,
+                    description = description,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (caption != null) {
+                    Text(
+                        caption,
+                        color = board.ink.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.m),
+                    )
+                }
+            }
         }
     }
 }
