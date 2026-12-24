@@ -1,5 +1,22 @@
 # Baki — current status
 
+## Release — 0.162.0 (2026-12-24)
+
+| | |
+|---|---|
+| Version | **0.162.0** |
+| versionCode | **389** |
+| APK | `dist/baki-compose-0.162.0.apk` · R8 · **8624388 bytes** |
+| SHA-256 | `334cd0168fee7d324d539fec5980eb0d2b607853d3beae5a9170169c17aba2ab` |
+| Tests | **403 tests, 0 failures** |
+| Phone | **0.162.0 R8 installed on Nothing Phone 3a** |
+| Desktop | **0.162.0 installed** |
+| Handoff | `feat/0.162-calm-off-duty-today-hero` |
+
+### Changed
+
+- feat(today): calm off-duty Spent today Hero mode with cash cushion and operating-loss-only red mood
+
 ## Release — 0.161.0 (2026-12-24)
 
 | | |
